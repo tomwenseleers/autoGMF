@@ -1,0 +1,66 @@
+# Run from the repository root. No data downloads or fitting.
+# Check the archived values quoted in the manuscript and website.
+read_res <- function(name) read.csv(file.path("benchmarks/results",paste0(name,".csv")))
+source("benchmarks/cutoffs.R")
+a <- read_res("atlas")
+b <- read_res("atlas_summary")
+stopifnot(nrow(a)==192L, nrow(b)==12L, all(table(a$id,a$algorithm)==1L),
+          !any(a$bound), all(a$k-a$matched==a$FP),all(a$truth-a$matched==a$FN),
+          all(abs(a$F1-2*a$matched/(a$k+a$truth))<1e-10),
+          all(tapply(a$truth,a$sample,function(x)length(unique(x)))==1L))
+for(j in seq_len(nrow(b))){
+  x <- a[a$algorithm==b$algorithm[j] & a$spacing==b$spacing[j],]
+  stopifnot(nrow(x)==16L, setequal(x$sample,1:16),sum(x$truth)==8000L,
+    sum(x$k)==b$k[j], sum(x$matched)==b$matched[j],
+    sum(x$FP)==b$FP[j], sum(x$FN)==b$FN[j],
+    sum(x$k==x$truth)==b$exact[j], mean(abs(x$k-x$truth))==b$MAE[j],
+    abs(2*sum(x$matched)/sum(x$k+x$truth)-b$F1[j])<1e-10)
+}
+stopifnot(with(subset(b,spacing=="regular" & algorithm=="chen_li_global"),
+               k==8027L && matched==7995L && MAE==1.6875),
+          with(subset(b,spacing=="ri" & algorithm=="prediction_global"),
+               k==8010L && matched==7147L && MAE==6.625))
+o <- read_res("ordered_families")
+stopifnot(nrow(o)==240L,all(o$exact),!any(o$bound),all(table(o$ic,o$family)==10L))
+s <- read_res("spikes")
+stopifnot(nrow(s)==1680L*6, all(s$exact==(s$selected==s$truth)))
+for(met in c("prediction","support","simulated","edge","chen_li","known_rank")){
+  d <- subset(s,method==met & level==2.4)
+  cat(met,sum(d$exact),mean(d$loss),"\n")
+}
+stopifnot(sum(subset(s,method=="simulated" & level==2.4)$exact)==201L,
+          sum(subset(s,method=="prediction" & level==2.4)$exact)==0L)
+cs <- rbind(cutoffs(centred=FALSE),cutoffs(),cutoffs(p=7680))
+stopifnot(isTRUE(all.equal(cs,read_res("cutoffs"))))
+for(p in c(960,7680)){
+  z <- read_res(if(p==960)"sparse_pca" else "sparse_wide")
+  masks <- read_res(paste0("loadings_",p))
+  stopifnot(nrow(z)==if(p==960)640L else 240L,
+            all(table(z$method,z$level,z$rep)==1L),all(z$exact==(z$k==z$truth)))
+  h <- merge(z,masks,by=c("method","level","rep","k"))
+  stopifnot(nrow(h)==nrow(masks), all(h$cosine+1e-12>=h$min_cosine))
+  d <- subset(z,method=="spca_prediction")
+  hits <- as.numeric(tapply(d$exact,d$level,sum))
+  stopifnot(all(hits==if(p==960)c(20,0,1,4,15,20,20,20) else c(20,5,20)))
+  if(p==7680)stopifnot(sum(subset(h,level==.8 & method=="spca_prediction")$exact_masks)==50)
+}
+f <- read_res("families")
+stopifnot(nrow(f)==360L,all(f$hit[f$truth==0]),
+          all(tapply(f$hit[f$truth>0],f$ic[f$truth>0],sum)==107))
+d <- read_res("ablation")
+stopifnot(with(subset(d,ic=="support" & how=="adaptive"),
+               sum(exact[amp==0])==24 && sum(exact[amp==.55])==19),
+          sum(subset(d,ic=="support" & how=="nominal" & amp==.55)$exact)==10)
+cf <- subset(read_res("confirmation"),amplitude>0)
+h <- merge(subset(cf,ic=="prediction"),subset(cf,ic=="shrink"),by=c("panel","seed","amplitude"))
+stopifnot(nrow(h)==72L,all(h$k.x==h$k.y),sum(h$risk.x>h$risk.y)==64L,
+          all(h$risk.x[h$k.x==0]==h$risk.y[h$k.x==0]))
+w <- subset(read_res("parts"),data=="swimmer")
+l <- subset(read_res("lcd"),law=="bernoulli" & noise==.10)
+stopifnot(all(w$k[w$noise<=.10]==16),all(w$mean_J[w$noise<=.10]==1),
+          all(w$k[w$noise==.15 & w$ic=="support"]==1),
+          all(tapply(l$hit,l$ic,sum)[c("chen_li","prediction","support")]==c(11,6,2)))
+tm <- read_res("scaling_repeat")
+stopifnot(nrow(tm)==50L,all(tm$seconds>0),
+          all(tm$k[tm$regime=="SVD_sparse"]==c(15,6,5,5)))
+message("All result checks passed.")

@@ -6,6 +6,12 @@ if(!length(target))target <- "families"
 tasks <- c("families","spikes","panels","blocks","confirmation","ablation",
            "parts","lcd","spectra","chromatography","svd")
 if("all"%in%target)target <- tasks
+if ("chromatography" %in% target) {
+  source("benchmarks/atlas.R")
+  run_atlas()
+  collect_atlas()
+  target <- setdiff(target,"chromatography")
+}
 stopifnot(all(target%in%tasks))
 dir.create("cache",showWarnings=FALSE)
 dir.create("runs",showWarnings=FALSE)
@@ -28,13 +34,6 @@ for(task in target){
     parts={run_parts("cache/swimmer.tsv.gz");combine("parts_",32)},
     lcd={lcd();combine("lcd_",48)},
     spectra=run_spectra("cache"),
-    chromatography={
-      run_chrom()
-      z <- combine("chrom_toy_",5)
-      z$set <- "toy"
-      z[,c("set","id","algorithm","n","p","truth","k","matched","FP","FN","precision","recall",
-           "F1","med_time","med_spec","med_abs_rel","seconds","bound")]
-    },
     svd=speed()
   )
   write.csv(d,file.path("runs/results",paste0(task,".csv")),row.names=FALSE)

@@ -1,5 +1,4 @@
-// Windowed nonnegative identity-Poisson rank search.
-// The data and the background are in unit-dispersion count equivalents.
+// Windowed nonnegative matrix factorisation with an additive mean.
 // [[Rcpp::plugins(cpp17)]]
 #include <Rcpp.h>
 #include "penalty.h"
@@ -51,15 +50,69 @@ void floor_est(const NumericMatrix &Y, NumericMatrix &B) {
 inline double llgain(double y,double b,double h) {
  return 2*((y>0?y*std::log1p(h/b):0)-h);
 }
-struct Point {double x,b,y;};
+// The Poisson engine uses count equivalents, all other families use
+// observations in their original units. The deviance includes w / phi.
+struct Noise {
+ int id;
+ double phi, theta, upper;
+ NumericMatrix trials;
+ Rcpp::List callbacks;
+ Noise(int id_,double phi_,double theta_,double upper_,NumericMatrix trials_,
+       Rcpp::List callbacks_):
+   id(id_),phi(phi_),theta(theta_),upper(upper_),trials(trials_),callbacks(callbacks_){}
+ double weight(int i,int j) const {
+   return trials.size()==1 ? trials[0]/phi : trials(i,j)/phi;
+ }
+ double variance(double m) const {
+   switch(id){
+     case 0: return 1.;
+     case 1: return m;
+     case 2: return m*(1.-m);
+     case 3: return m*m;
+     case 4: return m*m*m;
+     case 5: return m*(1.+m/theta);
+     default: {
+       Function v=callbacks["variance"];
+       double ans=as<double>(v(m));
+       if(!(ans>0. && std::isfinite(ans)))stop("Undefined variance at an ordered mean.");
+       return ans;
+     }
+   }
+ }
+ double dev(double y,double m) const {
+   double d=y-m;
+   switch(id){
+     case 0: return d*d;
+     case 1: return 2*(m-y+(y>0?y*std::log(y/m):0.));
+     case 2: return 2*((y>0?y*std::log(y/m):0.)+
+                   (y<1?(1-y)*(std::log1p(-y)-std::log1p(-m)):0.));
+     case 3: return 2*(d/m-std::log(y/m));
+     case 4: return d*d/(y*m*m);
+     case 5: return 2*((y>0?y*std::log(y/m):0.)-(y+theta)*std::log1p(d/(m+theta)));
+     default: {
+       Function fun=callbacks["dev.resids"];
+       double ans=as<double>(fun(y,m,1.));
+       if(!std::isfinite(ans))stop("Undefined ordered deviance. Check the family and bounds.");
+       return ans;
+     }
+   }
+ }
+ double gain(double y,double b,double h,double w)const {
+   if(id==1)return llgain(y,b,h);
+   if(id==0)return w*h*(2*(y-b)-h);
+   return w*(dev(y,b)-dev(y,b+h));
+ }
+};
+struct Point {double x,b,y,w;};
 struct Workspace {
  NumericMatrix Y,eta,base;
+ const Noise& noise;
  int mode=0;bool local=true;double alpha=.05;
  int n,p,R;
  double tu,tv,charge;
  std::vector<Point> buf;
- Workspace(NumericMatrix y,NumericMatrix b,int radius,double su,double sv,double tax):
-   Y(y),eta(clone(b)),base(b),n(y.nrow()),p(y.ncol()),R(radius),tu(su),tv(sv),charge(tax) {buf.reserve(std::max(2*R+1,p));}
+ Workspace(NumericMatrix y,NumericMatrix b,int radius,double su,double sv,double tax,const Noise& law):
+   Y(y),eta(clone(b)),base(b),noise(law),n(y.nrow()),p(y.ncol()),R(radius),tu(su),tv(sv),charge(tax) {buf.reserve(std::max(2*R+1,p));}
  double pen(const Part& a,double* diag=nullptr) const {
    int s=nnz(a.u),t=nnz(a.v);
    if(!s||!t)return 0.;
@@ -71,7 +124,7 @@ struct Workspace {
    for(int j=0;j<p;++j)if(a.v[j]>0){
      double r=0;
      for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0){
-       double u=a.u[i-a.l],v=a.v[j],w=1./(base(i,j)+u*v);
+       double u=a.u[i-a.l],v=a.v[j],w=noise.weight(i,j)/noise.variance(base(i,j)+u*v);
        q[i-a.l]+=w*v*v;
        r+=w*u*u;
      }
@@ -87,11 +140,50 @@ struct Workspace {
  void add(const Part& a,double sign) {
    for(int j=0;j<p;++j) if(a.v[j]>0)
      for(int i=a.l;i<a.r;++i) if(a.u[i-a.l]>0)
-        eta(i,j)=std::max(1e-12,eta(i,j)+sign*a.v[j]*a.u[i-a.l]);
+        eta(i,j)=std::max(noise.id==1?1e-12:base(i,j),eta(i,j)+sign*a.v[j]*a.u[i-a.l]);
  }
- // The exact one-dimensional concave log likelihood decides zero versus
- // positive. Solve its decreasing score by safeguarded Newton iterations.
+ // A noncanonical identity link need not give a concave likelihood.
+ // Fisher scoring proposes a feasible coefficient. Keep only an actual
+ // improvement, and finally compare to deleting this particular entry.
+ double choose_other(double old,double cost) const {
+   if(buf.empty())return 0.;
+   double upper=noise.upper;
+   if(std::isfinite(upper)){
+     upper=INFINITY;
+     for(const auto& z:buf)
+       upper=std::min(upper,std::max(0.,(noise.upper-z.b)/z.x));
+   }
+   auto gain=[&](double v){
+     double a=0;
+     for(const auto& z:buf) a+=noise.gain(z.y,z.b,z.x*v,z.w);
+     return a;
+   };
+   double v=std::min(upper,old), value=v==0. ? 0. : gain(v);
+   for(int it=0;it<8;++it){
+     double g=0.,h=0.;
+     for(const auto& z:buf){
+       const double m=z.b+v*z.x;
+       const double a=z.w*z.x/noise.variance(m);
+       g+=a*(z.y-m);h+=a*z.x;
+     }
+     if(!(h>0.)||!std::isfinite(g)||!std::isfinite(h))break;
+     double next=std::max(0.,std::min(upper,v+g/h));
+     if(next==v)break;
+     double alt=gain(next);
+     for(int bt=0;bt<24 && (!std::isfinite(alt)||alt<value);++bt){
+       next=.5*(next+v);
+       alt=gain(next);
+     }
+     if(!std::isfinite(alt)||alt<value)break;
+     const bool done=noise.id==0 || alt-value<=1e-9*(1.+std::abs(value));
+     v=next;value=alt;
+     if(done)break;
+   }
+   return value>cost?v:0.;
+ }
+ // For Poisson the score is decreasing and admits a finite upper bracket.
  double choose(double old,double cost) const {
+   if(noise.id!=1)return choose_other(old,cost);
    double total=0,area=0,at0=0,extra=0;
    for(auto z:buf){
      total+=z.x;area+=z.y;at0+=z.x*z.y/z.b;extra+=z.y-z.b;
@@ -129,8 +221,8 @@ struct Workspace {
      buf.clear();
      for(int k:active){
        int row=a.l+(pixel?k:j),col=pixel?j:k;
-       double base=std::max(1e-12,eta(row,col)-x[k]*old);
-       buf.push_back({x[k],base,Y(row,col)});
+       double b=std::max(noise.id==1?1e-12:base(row,col),eta(row,col)-x[k]*old);
+       buf.push_back({x[k],b,Y(row,col),noise.weight(row,col)});
      }
      double v=choose(old,pixel?tv:tu);
      if(v!=old) {
@@ -148,7 +240,8 @@ struct Workspace {
    for(int j=0;j<p;++j) if(a.v[j]>0)
      for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0) {
        double x=a.v[j]*a.u[i-a.l];
-       val+=llgain(Y(i,j),std::max(1e-12,eta(i,j)-x),x);
+       val+=noise.gain(Y(i,j),std::max(noise.id==1?1e-12:base(i,j),eta(i,j)-x),
+                       x,noise.weight(i,j));
      }
    return val;
  }
@@ -156,7 +249,7 @@ struct Workspace {
    double v=0;
    for(R_xlen_t i=0;i<Y.size();++i) {
      double y=Y[i],m=eta[i];
-     v+=2*(m-y+(y>0?y*std::log(y/m):0.));
+     v+=noise.dev(y,m)*noise.weight(i%n,i/n);
    }
    for(auto &a:parts)v+=pen(a);
    return v;
@@ -176,7 +269,9 @@ struct Workspace {
        pulse[i]=v/9.;
      }
      for(int i=0;i<n;++i)if((i==0||pulse[i]>pulse[i-1])&&(i==n-1||pulse[i]>=pulse[i+1])){
-       double z=pulse[i]/std::sqrt(eta(i,j)+1);
+       double sd=noise.id==1 ? std::sqrt(eta(i,j)+1) :
+                       std::sqrt(noise.variance(eta(i,j))/noise.weight(i,j));
+       double z=pulse[i]/sd;
        if(z<cutoff)continue;
        double w=std::log1p(z);
        votes[i]+=w;
@@ -203,7 +298,8 @@ struct Workspace {
      for(int i=std::max(a.l,c-std::min(R,20));i<std::min(a.r,c+std::min(R,20)+1);i++){
        x.clear();
        for(int j:support){
-         double v=std::max(1.,Y(c,j)-eta(c,j));
+         double floor=noise.id==1?1.:std::sqrt(noise.variance(eta(c,j))/noise.weight(c,j));
+         double v=std::max(floor,Y(c,j)-eta(c,j));
          double s=0;
          for(int d=-1;d<=1;d++) {
            int l=std::min(n-1,std::max(0,i+d));
@@ -249,7 +345,7 @@ struct Workspace {
    return removed;
  }
  // Joint nonnegative least-squares initialisation, keeping the seed
- // profiles fixed. Only the subsequent Poisson iterations are scored.
+ // profiles fixed. Bound the mean even during this initialisation.
  void init(std::vector<Part>& v) {
    for(int it=0;it<5;++it)for(auto &a:v){
      double den=std::inner_product(a.u.begin(),a.u.end(),a.u.begin(),0.);
@@ -257,6 +353,9 @@ struct Workspace {
        double g=0.;
        for(int i=a.l;i<a.r;++i) g+=a.u[i-a.l]*(Y(i,j)-eta(i,j));
        double t=std::max(0.,a.v[j]+g/den);
+       if(std::isfinite(noise.upper))
+         for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0.)
+             t=std::min(t,std::max(0.,a.v[j]+(noise.upper-eta(i,j))/a.u[i-a.l]));
        for(int i=a.l;i<a.r;++i) eta(i,j)+=(t-a.v[j])*a.u[i-a.l];
        a.v[j]=t;
      }
@@ -266,9 +365,11 @@ struct Workspace {
 }
 // [[Rcpp::export]]
 List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int radius,int cap,
-                 double priceU,double priceV,double charge,int sweeps,int rounds,double cutoff,bool merge,int mode=0,bool local=true,double alpha=0.05) {
+                 double priceU,double priceV,double charge,int sweeps,int rounds,double cutoff,bool merge,int mode,bool local,double alpha,
+                 int family,double phi,double theta,double upper,NumericMatrix trials,List callbacks) {
+ Noise law(family,phi,theta,upper,trials,callbacks);
  if(automatic)floor_est(y,background);
- Workspace w(y,background,radius,priceU,priceV,charge);
+ Workspace w(y,background,radius,priceU,priceV,charge,law);
  w.mode=mode;w.local=local;w.alpha=alpha;
  std::vector<Part> parts;
  Vec obj,ranks,stage,born;

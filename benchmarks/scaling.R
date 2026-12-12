@@ -9,16 +9,22 @@ library(Matrix)
 suppressPackageStartupMessages(library(NMF))
 
 time_one <- function(expr, reps = 3L) {
-  # One warm-up + median of reps
-  res <- force(expr())
+  # Choose the batch size from a warm-up. Never amend short timings by hand.
+  # Reset the seed for repeated measurements of a stochastic calculation.
+  state <- .Random.seed
+  start <- Sys.time()
+  res <- expr()
+  batch <- if(as.numeric(difftime(Sys.time(),start,units="secs"))<.025)20L else 1L
   ts <- numeric(reps)
-  for (i in seq_len(reps)) {
+  for(i in seq_len(reps)){
+    assign(".Random.seed",state,envir=.GlobalEnv)
     gc(FALSE)
-    t0 <- proc.time()[3]
-    res <- expr()
-    ts[i] <- proc.time()[3] - t0
+    start <- Sys.time()
+    for(j in seq_len(batch))res <- expr()
+    ts[i] <- as.numeric(difftime(Sys.time(),start,units="secs"))/batch
   }
-  list(seconds = median(ts), res = res)
+  stopifnot(all(is.finite(ts)),min(ts)>0,length(res)==1L)
+  list(seconds=median(ts),res=res)
 }
 
 run_scaling <- function() {
@@ -89,7 +95,7 @@ run_scaling <- function() {
     Y <- matrix(rpois(n * p, exp(eta)), n, p)
     reps <- if (n <= 240L) 2L else 1L
 
-    # 1. bestrankGMF (single-pass automatic rank + certified Newton)
+    # 1. bestrankGMF (automatic rank with checked Newton proposals)
     r1 <- time_one(function() {
       f <- bestrankGMF(Y, poisson(), X = X, Z = Z, max_rank = cap, ic = "prediction")
       f$k
@@ -238,8 +244,8 @@ run_scaling <- function() {
 }
 
 if (sys.nframe() == 0L) {
-  dir.create("benchmarks/results", recursive = TRUE, showWarnings = FALSE)
+  dir.create("runs/results", recursive = TRUE, showWarnings = FALSE)
   res <- run_scaling()
-  write.csv(res, "benchmarks/results/scaling.csv", row.names = FALSE)
+  write.csv(res, "runs/results/scaling_repeat.csv", row.names = FALSE)
   print(res)
 }

@@ -117,14 +117,11 @@ gmf_nb <- function(theta=NULL,link="log") {
   P$pilot_rank <- z$k
   P
 }
-#' Unified Generalised Matrix Factorisation with Automatic Rank Recovery
+#' Generalised matrix factorisation with automatic component selection
 #'
-#' A unified exponential-family matrix factorisation framework with automatic
-#' best-rank recovery. By choosing the noise distribution (\code{family}),
-#' link function, nonnegativity constraint (\code{nonnegative}), sparsity
-#' structure (\code{sparse}), and centring or covariate designs (\code{center},
-#' \code{X}, \code{Z}, \code{offset}), a single penalized-deviance formulation
-#' encompasses:
+#' Fit a low-rank linear predictor and select the number of terms by
+#' penalised deviance. The fitted count depends on the noise model,
+#' admissible factors and criterion. Common choices include
 #' \itemize{
 #'   \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
 #'     \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
@@ -139,7 +136,7 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'     and offsets.
 #'   \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
 #'     Euclidean (\code{gaussian}), generalised KL / I-divergence
-#'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma}), logistic
+#'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}), logistic
 #'     binary (\code{binomial("logit")}), or negative-binomial losses, with
 #'     optional entrywise sparsity.
 #'   \item \strong{Windowed Multichannel NMF}: \code{ordered = TRUE} for
@@ -150,11 +147,10 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' With inverse link \eqn{h}, the fitted mean matrix is \eqn{\mu = h(\eta)},
 #' where
 #' \deqn{\eta = O + c_0 \mathbf{1}\mathbf{1}^\top + X A^\top + B Z^\top + U V^\top.}
-#' Model order is chosen by minimising the scaled deviance plus Fisher-information
-#' component charges. Unconstrained Gaussian identity models use an adaptive
-#' doubling partial SVD (\pkg{RSpectra}); all general, sparse, and constrained
-#' models use compiled 1-D cyclic conditional Fisher/Newton scoring with
-#' closed-form Gaussian updates and self-bounded log-curvature step certification.
+#' Dense Gaussian SVD selects among truncated decompositions. Other
+#' models use a local search. In particular, an estimated number of terms
+#' in a nonnegative model need not equal the matrix rank. A Newton step
+#' may be checked analytically or by evaluating the actual deviance.
 #'
 #' @param y Numeric matrix. Use proportions for binomial responses. Sparse
 #'   input (\code{Matrix::dgCMatrix}) is supported for uncentred Gaussian SVD.
@@ -165,18 +161,26 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   for dense factors, \code{TRUE} or \code{"both"} for sparse scores and
 #'   loadings, \code{"loadings"} (or \code{c(FALSE, TRUE)}) for sparse loadings
 #'   with dense scores (Sparse PCA), or \code{"scores"} (or \code{c(TRUE, FALSE)})
-#'   for sparse scores with dense loadings.
+#'   for sparse scores with dense loadings. With sparse scores centring
+#'   fits column intercepts without projecting the scores, which would
+#'   generally destroy their zeros. Ordered fits always sparsify both sides.
 #' @param max_rank Search ceiling. Defaults to the smaller dimension or,
-#'   for ordered data, the ceiling of one third of the scan count.
+#'   for ordered data, the ceiling of one third of the scan count. Dense
+#'   signed dimensions exclude designs and centring. An explicit larger
+#'   component budget is permitted for sparse or nonnegative factors.
 #' @param intercept Include a scalar intercept. Defaults to \code{TRUE} for general
 #'   models without designs, centring, or offsets, except Gaussian identity and
 #'   ordered fits.
 #' @param offset Scalar or matrix on the link scale. Ordered fits estimate a
-#'   background when this is \code{NULL}.
+#'   background for Poisson and quasi-Poisson when this is \code{NULL}.
+#'   For other ordered families supply a fixed nonnegative background
+#'   in the mean domain, strictly positive for Gamma, inverse Gaussian
+#'   and NB2, and strictly between zero and one for binomial models.
 #' @param trials Positive integer binomial trial totals, scalar or matrix.
 #' @param dispersion Positive scale. If omitted, estimate by a spectral or
 #'   pilot method where applicable. Ordered quasi-counts require a scale
-#'   unless a noninteger count lattice can be verified.
+#'   unless a noninteger count lattice can be verified. Supply a scale for
+#'   ordered Gaussian, Gamma, inverse Gaussian and quasi-binomial fits.
 #' @param ic Information criterion. Use \code{"prediction"} for reconstruction
 #'   or \code{"support"} for component detection. Two alternative penalties
 #'   are implemented for comparison. \code{"fgd"} uses the fixed
@@ -197,7 +201,15 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   of the null Pearson residuals to estimate a spectral inflation factor.
 #'   The result is a sensitivity analysis under fitted nuisance effects.
 #' @param permutations Number of sign randomizations for block calibration.
-#' @param ordered Use the localized identity Poisson or quasi-Poisson solver.
+#' @param ordered Fit nonnegative components in moving windows with an
+#'   identity link. The ordered solver always uses sparse profiles and
+#'   spectra. Gaussian, Poisson, binomial, Gamma, inverse Gaussian, NB2
+#'   with fixed size, quasi-Poisson and quasi-binomial have native code.
+#'   Other scalar families require a variance, unit deviance, dispersion
+#'   and finite admissible \code{bounds}. R callbacks are slower.
+#' @param peak_cutoff Positive threshold for smoothed channel maxima
+#'   in ordered fits. Lower values propose more windows. This proposal
+#'   threshold does not replace the information criterion.
 #'   Requires nonnegativity and always applies entrywise selection.
 #' @param scope Window or full-matrix pricing for ordered data.
 #' @param radius Window half-width in scans.
@@ -214,7 +226,7 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   inputs and ordered fits.
 #' @param compiled Use compiled general sweeps. Set \code{FALSE} to use custom R
 #'   variance or link functions with built-in names. Ordered fits require \code{TRUE}.
-#' @param bounds Pair of additional predictor bounds for the general solver.
+#' @param bounds Pair of predictor bounds, required for custom ordered fits.
 #' @details
 #' The criterion is the residual deviance divided by the dispersion plus the
 #' sum of the component penalties. In a Gaussian SVD a component reduces the
@@ -289,9 +301,9 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
        ic=c("prediction","support","fgd","chen_li"),X=NULL,Z=NULL,alpha=.05,
        ordered=FALSE,scope=c("local","global"),radius=40L,null_draws=0L,
        blocks=NULL,permutations=39L,
-       sweeps=if(ordered)10L else if(nonnegative && (isFALSE(sparse)||identical(sparse,"none")))12L else 6L,
+       sweeps=if(ordered)10L else if(nonnegative && !any(.parse_sparse(sparse)))12L else 6L,
        cycles=2L,anchors=3L,rounds=1L,
-       init=NULL,tol=1.e-6,center=FALSE,materialize=NULL,compiled=TRUE,bounds=NULL) {
+       init=NULL,tol=1.e-6,center=FALSE,materialize=NULL,compiled=TRUE,bounds=NULL,peak_cutoff=6) {
   ic <- match.arg(ic)
   scope <- match.arg(scope)
   stopifnot(length(alpha)==1L,alpha>0,alpha<1)
@@ -320,7 +332,9 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!thin){y <- as.matrix(y);storage.mode(y)<-"double"}
   if(!all(is.finite(if(thin)y@x else y)))stop("All observations must be finite.")
   whole <- function(x,low=0)length(x)==1L&&is.finite(x)&&x>=low&&x==floor(x)
-  if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else min(n,p)
+  if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else if(nonnegative)min(n,p) else
+    min(n-if(sparse_u)0L else ncol(dx$Q)+as.integer(center),
+        p-if(sparse_v)0L else ncol(dz$Q))
   if(is.null(materialize))materialize <- !ordered&&!thin
   stopifnot(whole(max_rank),whole(sweeps,1),whole(cycles,1),whole(anchors),
        whole(rounds),length(tol)==1L,is.finite(tol),tol>=0,
@@ -343,34 +357,56 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
      ans$family <- f;ans$criterion <- ic;ans$alpha <- alpha
      ans$scope <- if(ordered)scope else NULL
      ans$trials <- trials
+     ans$sparse <- if(ordered)c(TRUE,TRUE) else unname(sp)
+     ans$max_rank <- max_rank
      class(ans) <- "bestrankGMF"
      ans
   }
   if(ordered){
-    if(!nn || !family$family %in% c("poisson","quasipoisson") || family$link!="identity" ||
-       intercept||center||!is.null(init)||!is.null(bounds)||any(trials!=1)||!compiled)
-      stop("Ordered fitting requires nonnegative identity Poisson or quasi-Poisson, a fixed background and compiled=TRUE.")
+    if(!nn || family$link!="identity" || intercept || center || !is.null(init) || !compiled)
+      stop("Ordered fitting requires nonnegative=TRUE, an identity link, no intercept or init, and compiled=TRUE.")
     if(ic=="fgd")stop("Ordered fits support prediction, support or chen_li.")
+    if(sparse_u!=sparse_v)stop("Ordered fits use sparse time profiles and spectra together.")
     if(thin)y <- as.matrix(y)
-    if(any(y<0))stop("Intensity cannot be negative.")
-    if(family$family=="poisson"){
-      if(any(abs(y-round(y))>1.e-6)||(!is.null(dispersion)&&dispersion!=1))stop("Use quasipoisson for noninteger intensities.")
-      dispersion <- 1
-    }
+    if(length(trials)!=1L && !identical(dim(trials),dim(y)))
+      stop("Use a scalar trial count or a matrix matching y.")
+    if(!is.numeric(trials)||any(!is.finite(trials))||any(trials<1|trials!=floor(trials)))
+      stop("Supply positive integer trial counts.")
+    if(length(peak_cutoff)!=1L || !is.finite(peak_cutoff) || peak_cutoff<=0)
+      stop("Use a positive peak_cutoff.")
     method <- "fixed"
-    if(is.null(dispersion)) {
+    count <- family$family %in% c("poisson","quasipoisson")
+    if(count && !is.null(bounds))stop("Ordered Poisson fits use their natural mean bounds.")
+    if(!count && is.null(offset))
+      stop("Supply a fixed nonnegative background via offset for this ordered family.")
+    if(is.null(dispersion) && family$family=="quasipoisson"){
       unit <- if(any(y>0))min(y[y>0]) else 1
       if(unit>1 && abs(unit-round(unit))>1.e-6 &&
          max(abs(y/unit-round(y/unit)))<1.e-6){
         dispersion <- unit; method <- "observed lattice"
-      } else {
-        stop("Supply dispersion for ordered quasi-counts unless scaled by a verifiable noninteger count unit.")
-      }
+      } else stop("Supply dispersion for ordered quasi-counts unless scaled by a verifiable noninteger count unit.")
+    }
+    # Reuse the response-domain, dispersion and NB2 checks of the general path.
+    P <- .model(family,y,trials,offset,TRUE,ic,TRUE,FALSE,dispersion,TRUE,
+                sweeps,cycles,anchors,tol,bounds)
+    if(P$autoNB) stop("Specify the negative-binomial size for ordered data.")
+    if(P$autoPhi || (P$id<0L && is.null(dispersion)))
+      stop("Supply dispersion for this ordered family.")
+    if(!count) {
+      if(!is.numeric(offset)||!(length(offset)==1L || identical(dim(offset),dim(y))) ||
+         !all(is.finite(offset)) || min(offset)<max(0,P$lo) || max(offset)>P$hi ||
+         !isTRUE(P$f$valideta(c(offset))) || !isTRUE(P$f$validmu(c(offset))))
+        stop("The ordered background must be a scalar or matching matrix in the mean domain.")
+      if(P$id<0L && (!is.finite(P$hi) || !isTRUE(P$f$validmu(c(min(offset),P$hi))) ||
+                     !isTRUE(P$f$valideta(c(min(offset),P$hi)))))
+        stop("Provide finite, admissible mean bounds for an ordered custom family.")
     }
     price <- if(scope=="global")c(log(c(n,p))*log(log(n*p)),max(n,p)*log(min(n,p))) else NULL
-    ans <- .ordered(y,dispersion,offset,max_rank,radius,sweeps,rounds,prices=price,materialize=materialize,ic=ic,scope=scope,alpha=alpha)
+    ans <- .ordered(y,P$phi,offset,max_rank,radius,sweeps,rounds,cutoff=peak_cutoff,
+                 prices=price,materialize=materialize,ic=ic,scope=scope,alpha=alpha,P=P)
     ans$dispersion_method <- method
-    return(finish(ans))
+    if(P$id==5L){ ans$theta <- P$theta; ans$theta_estimated <- FALSE }
+    return(finish(ans,P$f))
   }
   if(!nn && !any_sparse)max_rank <- min(max_rank,n-ncol(dx$Q)-as.integer(center),p-ncol(dz$Q))
   if(is.null(offset))off <- 0 else{
@@ -441,6 +477,8 @@ predict.bestrankGMF <- function(object,rows=NULL,cols=NULL,type=c("response","li
   if(is.null(rows))rows <- seq_len(nrow(object$U))
   if(is.null(cols))cols <- seq_len(nrow(object$V))
   U <- object$U[rows,,drop=FALSE];V <- object$V[cols,,drop=FALSE]
+  if(shrink && (isTRUE(object$constrained)||any(object$sparse)||object$criterion!="prediction"))
+    stop("Shrinkage requires a signed dense prediction fit.")
   if(shrink && object$k){
     if(is.null(object$shrunken))stop("Shrinkage requires a signed dense prediction fit.")
     U <- object$shrunken$U[rows,,drop=FALSE]

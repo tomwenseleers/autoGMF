@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,6 +35,13 @@
       <small>Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.1" id="bestrankgmf-021">bestrankGMF 0.2.1<a class="anchor" aria-label="anchor" href="#bestrankgmf-021"></a></h2>
+<ul><li>Extended ordered fitting to Gaussian, binomial, quasi-binomial, Gamma, inverse Gaussian and fixed-size NB2 additive means. A scalar custom family can use bounded R callbacks.</li>
+<li>Added <code><a href="../reference/gcms_id_spectra.html">gcms_id_spectra()</a></code> to retrieve and verify the external GCMS-ID archive and a reproducible 16-sample comparison.</li>
+<li>Made sparse score centring explicit, allowed compensated median shifts, aligned default ceilings with dense projected dimensions, and checked shrinkage eligibility for zero-rank fits.</li>
+<li>Reused the C++ step buffers, resolved floating-point ties in Gaussian screening and added direct tests of observed curvature and feasibility.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.0" id="bestrankgmf-020">bestrankGMF 0.2.0<a class="anchor" aria-label="anchor" href="#bestrankgmf-020"></a></h2>
 <ul><li>Unified <code>sparse</code> specification: accepts <code>FALSE</code>/<code>"none"</code>, <code>TRUE</code>/<code>"both"</code>, <code>"loadings"</code> (or <code>c(FALSE, TRUE)</code> for Sparse PCA with dense centred scores and sparse loadings), and <code>"scores"</code> (or <code>c(TRUE, FALSE)</code>).</li>

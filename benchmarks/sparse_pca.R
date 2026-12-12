@@ -1,11 +1,12 @@
 # Sparse PCA vs. dense SVD phase-transition benchmark under the sparse spiked
 # covariance model (n = 96, p = 960, k0 = 3 disjoint 12-variable spikes).
-# Demonstrates breaking the dense BBP phase transition (c = 1) using
+# Compare both sides of the asymptotic dense separation point (c = 1) using
 # bestrankGMF(..., sparse = "loadings", center = TRUE).
 library(bestrankGMF)
 
-run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L) {
-  levels <- c(0, 0.5, 0.8, 1.0, 1.3, 1.8, 2.4, 4.0)
+run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L,
+                            levels = c(0, 0.5, 0.8, 1.0, 1.3, 1.8, 2.4, 4.0),
+                            seed_base = 710000L, loading_check = FALSE) {
   V0 <- matrix(0, p, 3L)
   for (h in 1:3) V0[(1:12) + (h - 1L) * 12L, h] <- rep(c(1, -1), 6L) / sqrt(12)
   true_supp <- 1:36
@@ -14,7 +15,7 @@ run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L) {
   for (lev in levels) {
     k0 <- if (lev == 0) 0L else 3L
     for (r in seq_len(reps)) {
-      set.seed(710000L + round(lev * 100) * 100L + r)
+      set.seed(seed_base + round(lev * 100) * 100L + r)
       U0 <- matrix(rnorm(n * 3L), n, 3L)
       Fmat <- if (k0 == 0L) matrix(0, n, p) else sqrt(lev * sqrt(p / n)) * tcrossprod(U0, V0)
       mu_col <- rnorm(p, sd = 0.5)
@@ -43,6 +44,21 @@ run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L) {
         } else {
           prec <- rec <- f1 <- if (k0 == 0L) NA_real_ else 0
         }
+        if (loading_check && grepl("^spca_", name) && k0 > 0) {
+          # One-to-one matching of loading vectors. A missed term contributes
+          # zero to the cosine and Jaccard averages; signs are immaterial.
+          cost <- J <- matrix(0,max(k0,fit$k),max(k0,fit$k))
+          if(fit$k > 0L) {
+            v <- sweep(fit$V,2,sqrt(colSums(fit$V^2)),"/")
+            cost[1:3,seq_len(fit$k)] <- abs(crossprod(V0,v))
+            I <- crossprod(1*(V0!=0),1*(v!=0))
+            J[1:3,seq_len(fit$k)] <- I/(outer(colSums(V0!=0),colSums(v!=0),"+")-I)
+          }
+          idx <- cbind(1:3,as.integer(clue::solve_LSAP(cost,maximum=TRUE))[1:3])
+          return(data.frame(p,level=lev,rep=r,method=name,k=fit$k,
+                            cosine=mean(cost[idx]),min_cosine=min(cost[idx]),
+                            Jaccard=mean(J[idx]),exact_masks=sum(J[idx]==1)))
+        }
         data.frame(
           level = lev, rep = r, method = name, truth = k0, k = fit$k,
           exact = as.integer(fit$k == k0), loss = loss,
@@ -60,13 +76,15 @@ run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L) {
         quote(bestrankGMF(Y, sparse = "loadings", center = TRUE, dispersion = 1, ic = "support", max_rank = 8L)))
     }
   }
+  if (loading_check) out <- Filter(function(x) 'cosine' %in% names(x),out)
   do.call(rbind, out)
 }
 
 if (sys.nframe() == 0L) {
-  dir.create("benchmarks/results", recursive = TRUE, showWarnings = FALSE)
+  dir.create("runs/results", recursive = TRUE, showWarnings = FALSE)
   res <- run_sparse_pca(reps = 20L)
-  write.csv(res, "benchmarks/results/sparse_pca.csv", row.names = FALSE)
-  agg <- aggregate(cbind(exact, f1, loss, seconds) ~ method + level, res, mean, na.rm = TRUE)
+  write.csv(res, "runs/results/sparse_pca.csv", row.names = FALSE)
+  agg <- aggregate(res[c('exact','f1','loss','seconds')], res[c('method','level')],
+                   mean, na.rm = TRUE)
   print(agg)
 }

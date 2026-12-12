@@ -3,9 +3,9 @@
 \docType{package}
 \name{bestrankGMF-package}
 \alias{bestrankGMF-package}
-\title{bestrankGMF: Unified Generalised Matrix Factorisation with Automatic Rank Recovery}
+\title{bestrankGMF: Generalised Matrix Factorisation with Automatic Component Selection}
 \description{
-A unified exponential-family matrix factorisation framework with automatic best-rank recovery. Encompasses truncated SVD, PCA, sparse PCA, exponential-family generalised matrix factorisation (GMF), nonnegative and sparse NMF (Euclidean, KL, Itakura-Saito, binary/logistic, and negative binomial), and windowed multichannel spectral deconvolution within a single Fisher-information penalized-deviance criterion. Supports row and column covariates, offsets, trial weights, spectral shrinkage, and fast C++17 cyclic Fisher/Newton scoring with adaptive partial SVD.
+Select the number of components in a generalised matrix factorisation by penalised deviance. Fit a truncated singular value decomposition, sparse principal components, a nonnegative mixture or a windowed multichannel model. Include row and column covariates, offsets and binomial trial totals. Compare criteria for reconstruction and detection, shrink fitted singular values or assess component deletions on independent observations.
 }
 \seealso{
 Useful links:

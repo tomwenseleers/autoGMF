@@ -1,6 +1,4 @@
-# Generate high-resolution (300 DPI) IEEE-TSP-grade publication figures for both
-# the manuscript (bestrankGMF-paper/source/figures) and the R package / website
-# (bestrankGMF/man/figures).
+# Figures for the package, website and manuscript. Run from the repository root.
 suppressPackageStartupMessages({
   library(bestrankGMF)
   library(ggplot2)
@@ -168,7 +166,7 @@ p1c <- ggplot(df_p1c, aes(x = sr, y = eff, colour = r)) +
   scale_y_continuous(limits = c(0.15, 1.04), labels = percent_format(accuracy = 1)) +
   labs(
     title = "C   Strength-gated effective dimension",
-    subtitle = expression(paste("Linear gate ", omega(S) == (1 - E[0]/S)["+"], " prevents null overfitting")),
+    subtitle = expression(paste("Weight on the information adjustment  ", omega(S) == (1 - E[0]/S)[" + "])),
     x = expression(paste("Relative Fisher signal strength  ", S / E[0])),
     y = expression(paste("Effective dimension fraction  ", a(S) / m))
   ) +
@@ -251,8 +249,7 @@ p2b <- ggplot(sp_sum, aes(x = level, y = loss_m, colour = label, linetype = labe
                 width = 0.12, linewidth = 0.5, linetype = "solid", alpha = 0.85) +
   geom_line(data = filter(sp_sum, level > 0), linewidth = 0.95) +
   geom_point(size = 1.9) +
-  annotate("text", x = 2.55, y = 2.25, label = "GD optimal risk\n(2.90 vs. 4.35)",
-           hjust = 0, size = 2.7, colour = TEAL, fontface = "bold") +
+
   scale_colour_manual(values = sp_cols) +
   scale_linetype_manual(values = sp_ltys) +
   scale_x_continuous(breaks = c(0, 1, 2.4, 4, 6, 8)) +
@@ -303,8 +300,7 @@ p2c <- ggplot(spca_sum, aes(x = level, y = exact_m, colour = label, linetype = l
   geom_vline(xintercept = 1, colour = "#8DA1B0", linetype = "dotted", linewidth = 0.55) +
   geom_line(data = filter(spca_sum, level > 0), linewidth = 1.0) +
   geom_point(size = 2.0) +
-  annotate("text", x = 2.55, y = 0.56, label = "Sparse PCA breaks\ndense BBP barrier\n(75% at c = 1.3;\n100% at c >= 1.8)",
-           hjust = 0, vjust = 0.5, size = 2.65, colour = TEAL, fontface = "bold") +
+
   scale_colour_manual(values = spca_cols) +
   scale_linetype_manual(values = spca_ltys) +
   scale_x_continuous(breaks = c(0, 0.5, 1.0, 1.8, 2.4, 4.0)) +
@@ -325,14 +321,13 @@ p2d <- ggplot(spca_sum, aes(x = level, y = loss_m, colour = label, linetype = la
                 width = 0.08, linewidth = 0.5, linetype = "solid", alpha = 0.85) +
   geom_line(data = filter(spca_sum, level > 0), linewidth = 1.0) +
   geom_point(size = 2.0) +
-  annotate("text", x = 2.45, y = 0.65, label = "Up to 12x lower error\n(F1 = 0.997 at c = 2.4)",
-           hjust = 0, size = 2.7, colour = TEAL, fontface = "bold") +
+
   scale_colour_manual(values = spca_cols) +
   scale_linetype_manual(values = spca_ltys) +
   scale_x_continuous(breaks = c(0, 0.5, 1.0, 1.8, 2.4, 4.0)) +
   labs(
     title = "D   Sparse PCA vs. dense SVD: reconstruction risk",
-    subtitle = "Kraft-inequality loading penalty eliminates 924 noise columns",
+    subtitle = "Mean loss and approximate pointwise 95% intervals",
     x = "Relative signal strength c",
     y = expression(paste("Normalised loss  ", "||", hat(F) - F, "||"[F]^2 / (n + p)))
   ) +
@@ -346,13 +341,13 @@ save_fig(fig2, "signal", width = 11.4, height = 8.4)
 # ==============================================================================
 # FIGURE 3: Cross-Regime Time Complexity & Runtime Scaling (scaling.png)
 # ==============================================================================
-sc <- read_res("scaling")
+sc <- read_res("scaling_repeat")
 
 # Panel A: SVD dense & sparse
 sc_svd <- sc %>%
   filter(regime %in% c("SVD_dense", "SVD_sparse")) %>%
   mutate(label = recode(method,
-    bestrankGMF = "bestrankGMF dense (adaptive Krylov)",
+    bestrankGMF = "bestrankGMF dense",
     Full_SVD_GD = "Full SVD + GD threshold",
     bestrankGMF_sparse = "bestrankGMF sparse (0.5% nnz)"
   ))
@@ -360,15 +355,12 @@ sc_svd <- sc %>%
 p3a <- ggplot(sc_svd, aes(x = n, y = seconds, colour = label, shape = label, linetype = label)) +
   geom_line(linewidth = 0.95) +
   geom_point(size = 2.4) +
-  annotate("text", x = 1400, y = 6.2, label = "11.2x faster\n(0.66s vs 7.37s at n = 3,000)",
-           hjust = 0.5, size = 2.65, colour = TEAL, fontface = "bold") +
-  annotate("text", x = 8000, y = 0.0075, label = "64M sparse entries\nin 0.12s",
-           hjust = 1, size = 2.65, colour = INDIGO, fontface = "bold") +
+
   scale_x_log10(breaks = c(250, 500, 1000, 2000, 5000, 8000), labels = comma) +
   scale_y_log10(breaks = c(0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10),
                 labels = function(x) ifelse(x < 1, paste0(round(x * 1000), " ms"), paste0(x, " s"))) +
   scale_colour_manual(values = c(
-    "bestrankGMF dense (adaptive Krylov)" = TEAL,
+    "bestrankGMF dense" = TEAL,
     "bestrankGMF sparse (0.5% nnz)" = INDIGO,
     "Full SVD + GD threshold" = CORAL
   )) +
@@ -376,7 +368,7 @@ p3a <- ggplot(sc_svd, aes(x = n, y = seconds, colour = label, shape = label, lin
   scale_shape_manual(values = c(16, 17, 15)) +
   labs(
     title = "A   Truncated SVD automatic rank scaling",
-    subtitle = expression(paste("Adaptive Krylov ", O(nnz(Y) %.% k^"*"), " vs. full SVD ", O(n^3))),
+    subtitle = "Square matrices with five signal components",
     x = "Matrix side length n (n x n, log scale)",
     y = "Wall-clock time (log scale)"
   ) +
@@ -388,7 +380,7 @@ p3a <- ggplot(sc_svd, aes(x = n, y = seconds, colour = label, shape = label, lin
 sc_gmf <- sc %>%
   filter(regime == "GMF_Poisson") %>%
   mutate(label = recode(method,
-    bestrankGMF = "bestrankGMF (single-pass certified Newton)",
+    bestrankGMF = "bestrankGMF",
     sgdGMF_Onatski_AIRWLS = "sgdGMF (Onatski + AIRWLS)",
     sgdGMF_CV3 = "sgdGMF (3-fold CV, k = 1..7)"
   ))
@@ -396,16 +388,13 @@ sc_gmf <- sc %>%
 p3b <- ggplot(sc_gmf, aes(x = entries, y = seconds, colour = label, shape = label, linetype = label)) +
   geom_line(linewidth = 0.95) +
   geom_point(size = 2.4) +
-  annotate("text", x = 35000, y = 22, label = "15.4x slower at 400x300\n(31.5s vs 2.05s)",
-           hjust = 0, vjust = 0.5, size = 2.65, colour = CORAL, fontface = "bold") +
-  annotate("text", x = 255000, y = 1.15, label = "Exact k = 3/3\nat all 4 sizes",
-           hjust = 1, size = 2.65, colour = TEAL, fontface = "bold") +
+
   scale_x_log10(breaks = c(10800, 43200, 120000, 270000),
                 labels = c("120x90", "240x180", "400x300", "600x450")) +
   scale_y_log10(breaks = c(0.2, 0.5, 1, 2, 5, 10, 30),
                 labels = function(x) paste0(x, " s")) +
   scale_colour_manual(values = c(
-    "bestrankGMF (single-pass certified Newton)" = TEAL,
+    "bestrankGMF" = TEAL,
     "sgdGMF (Onatski + AIRWLS)" = GOLD,
     "sgdGMF (3-fold CV, k = 1..7)" = CORAL
   )) +
@@ -437,8 +426,7 @@ sc_nmf <- sc %>%
 p3c <- ggplot(sc_nmf, aes(x = entries, y = seconds, colour = label, shape = label, linetype = label)) +
   geom_line(linewidth = 0.9) +
   geom_point(size = 2.3) +
-  annotate("text", x = 43200, y = 38, label = "139x slower (25.7s)", hjust = 0.45, size = 2.6, colour = MAGENTA, fontface = "bold") +
-  annotate("text", x = 43200, y = 0.105, label = "0.185s (exact k = 4)", hjust = 0.5, size = 2.6, colour = TEAL, fontface = "bold") +
+
   scale_x_log10(breaks = c(10800, 43200, 120000, 270000),
                 labels = c("120x90", "240x180", "400x300", "600x450")) +
   scale_y_log10(breaks = c(0.1, 0.3, 1, 3, 10, 30), limits = c(0.08, 52),
@@ -455,7 +443,7 @@ p3c <- ggplot(sc_nmf, aes(x = entries, y = seconds, colour = label, shape = labe
   scale_shape_manual(values = c(16, 17, 1, 15, 0, 18)) +
   labs(
     title = "C   Nonnegative matrix factorisation (NMF)",
-    subtitle = "Single-pass automatic rank vs. CV & rank surveys (k0 = 4, Kmax = 8)",
+    subtitle = "Four signal components, search up to eight",
     x = "Matrix dimensions n x p (log scale)",
     y = "Wall-clock time (log scale)"
   ) +
@@ -471,7 +459,7 @@ sc_spca <- sc %>%
     h_off = ifelse(p == 100, 0.15, ifelse(p == 250, 0.35, 0.5))
   )
 p3d <- ggplot(sc_spca, aes(x = p, y = seconds)) +
-  geom_smooth(method = "lm", formula = y ~ x, se = FALSE, colour = "#B0C4D4", linetype = "dashed", linewidth = 0.65) +
+
   geom_line(colour = INDIGO, linewidth = 1.05) +
   geom_point(colour = INDIGO, size = 2.8) +
   geom_text(aes(label = sprintf("k = %d/%d\n(%.0f ms)", k, truth, seconds * 1000),
@@ -481,8 +469,8 @@ p3d <- ggplot(sc_spca, aes(x = p, y = seconds)) +
   scale_y_continuous(limits = c(-0.02, 0.36), breaks = c(0, 0.1, 0.2, 0.3),
                      labels = function(x) paste0(round(x * 1000), " ms")) +
   labs(
-    title = "D   High-dimensional Sparse PCA linear scaling",
-    subtitle = expression(paste("Closed-form ", italic(L)[0], " Gaussian C++ kernel: ", O(npK^2), " (n = 100)")),
+    title = "D   Sparse PCA with 100 observations",
+    subtitle = "Estimated and planted numbers of components",
     x = "Number of variables p",
     y = "Wall-clock time"
   ) +
@@ -563,7 +551,7 @@ p4b <- ggplot(abl, aes(x = how_label, y = rate, fill = ic_label)) +
   scale_y_continuous(limits = c(0, 1.18), breaks = seq(0, 1, 0.25), labels = percent_format(accuracy = 1)) +
   labs(
     title = "B   Information-gating ablation (scRNA counts)",
-    subtitle = "Strength gating prevents null collapse & boosts weak detection (10/24 -> 19/24)",
+    subtitle = "Each condition combines two depths and 12 seeds per depth",
     x = "Effective dimension rule", y = "Exact rank rate"
   ) +
   theme_tsp(9.8) +
@@ -618,62 +606,20 @@ save_fig(p4c + labs(title = "Reduction in twice marginal KL per entry after spec
 # ==============================================================================
 # FIGURE 5: Parts-Based Binary NMF — Visual Swimmer & LCD Masks (parts_nmf.png)
 # ==============================================================================
-# Construct canonical Donoho-Stodden 32x32 Swimmer (4 limbs x 4 poses + torso = 256 images,
-# ordinary rank 13, nonnegative rank 16) cleanly without external download.
-build_swimmer <- function() {
-  draw_seg <- function(mat, r0, c0, r1, c1) {
-    steps <- max(abs(r1 - r0), abs(c1 - c0)) * 2L + 1L
-    rr <- unique(round(seq(r0, r1, length.out = steps)))
-    cc <- round(seq(c0, c1, length.out = steps))
-    rr <- round(seq(r0, r1, length.out = steps))
-    for (k in seq_along(rr)) {
-      r <- rr[k]; c <- cc[k]
-      mat[r, c] <- 1
-      if (r < 32) mat[r + 1, c] <- 1
-    }
-    mat
-  }
-  torso <- matrix(0, 32, 32)
-  torso[12:21, 15:18] <- 1
-  # 4 limbs: top-left, top-right, bottom-left, bottom-right, each with 4 distinct angles
-  limbs <- list(
-    list(c(12, 14, 5, 6),   c(12, 14, 9, 4),   c(13, 14, 14, 4),  c(14, 14, 18, 6)),
-    list(c(12, 19, 5, 27),  c(12, 19, 9, 29),  c(13, 19, 14, 29), c(14, 19, 18, 27)),
-    list(c(21, 14, 29, 7),  c(21, 14, 26, 4),  c(20, 14, 21, 4),  c(21, 14, 29, 12)),
-    list(c(21, 19, 29, 26), c(21, 19, 26, 29), c(20, 19, 21, 29), c(21, 19, 29, 21))
-  )
-  # Ensure the 16 limb masks are pairwise disjoint and disjoint from torso
-  masks <- list()
-  for (l in 1:4) {
-    for (pos in 1:4) {
-      m <- matrix(0, 32, 32)
-      v <- limbs[[l]][[pos]]
-      m <- draw_seg(m, v[1], v[2], v[3], v[4])
-      m[torso == 1] <- 0
-      masks[[length(masks) + 1L]] <- m
-    }
-  }
-  # Remove any overlapping pixels across different positions so supports are strictly separable
-  occ <- Reduce("+", masks)
-  for (h in seq_along(masks)) masks[[h]][occ > 1] <- 0
-  # Build all 4^4 = 256 poses
-  grid <- expand.grid(a = 1:4, b = 1:4, c = 1:4, d = 1:4)
-  Y0 <- matrix(0, 256, 1024)
-  for (i in 1:256) {
-    img <- torso + masks[[grid$a[i]]] + masks[[4 + grid$b[i]]] +
-           masks[[8 + grid$c[i]]] + masks[[12 + grid$d[i]]]
-    Y0[i, ] <- as.vector(img > 0)
-  }
-  list(Y0 = Y0, torso = torso, masks = masks)
-}
-
-sw <- build_swimmer()
+# Use the actual first 10% replicate from parts.R.
+source("benchmarks/parts.R")
+dir.create("inputs", showWarnings = FALSE)
+truth <- swimmer("inputs/swimmer.tsv.gz")
+sw <- list(Y0 = truth$y, torso = matrix(as.integer(1:1024 %in% truth$trunk), 32, 32))
 stopifnot(qr(sw$Y0)$rank == 13L)
-set.seed(2026)
+set.seed(890000 + 101 * 101 + 10)
 Y_noisy <- matrix(rbinom(length(sw$Y0), 1, 0.10 + 0.80 * sw$Y0), nrow = 256)
-sw_fit <- bestrankGMF(Y_noisy, binomial("logit"), nonnegative = TRUE, sparse = TRUE,
-                      max_rank = 20L, sweeps = 5L, cycles = 3L)
-cat(sprintf("Swimmer 10%% flip visual fit: k = %d (truth = 16)\n", sw_fit$k))
+set.seed(120001)
+sw_fit <- bestrankGMF(Y_noisy, binomial(), nonnegative = TRUE, sparse = TRUE,
+                       dispersion = 1, max_rank = 22L, sweeps = 5L, cycles = 3L)
+masks <- sw_fit$V > 0
+masks[truth$trunk, ] <- FALSE
+stopifnot(sw_fit$k == 16L, match_masks(truth$truth, masks)[["mean_J"]] == 1)
 
 # Build clean mosaic of 4 noisy 10%-flipped input poses + 16 recovered limb masks!
 tile_df <- list()
@@ -694,7 +640,7 @@ p5a1 <- ggplot(df_noisy, aes(x = col, y = 33 - row, fill = val)) +
   facet_wrap(~panel, nrow = 1) +
   coord_fixed() +
   scale_fill_gradient(low = "#F7FAFC", high = INK) +
-  labs(title = "A   Corrupted binary Swimmer inputs (10% pixel flips; ordinary rank 13, NN-rank 16)") +
+  labs(title = "A   Swimmer with 10% pixel flips. The clean images have rank 13 and nonnegative rank 16.") +
   theme_void(base_size = 9.5) +
   theme(
     plot.title = element_text(face = "bold", colour = INK, margin = margin(b = 5)),
@@ -725,7 +671,7 @@ p5a2 <- ggplot(df_masks, aes(x = col, y = 33 - row, fill = val)) +
   facet_wrap(~comp, nrow = 2) +
   coord_fixed() +
   scale_fill_gradient(low = "#F7FAFC", high = TEAL) +
-  labs(title = sprintf("B   Automatically recovered sparse binary NMF masks (k = %d, zero supervision)", sw_fit$k)) +
+  labs(title = "B   The 16 fitted loadings, with the common torso omitted for display") +
   theme_void(base_size = 9.5) +
   theme(
     plot.title = element_text(face = "bold", colour = INK, margin = margin(b = 5)),
@@ -800,86 +746,42 @@ fig5 <- p5a1 / p5a2 / (p5b | p5c) + plot_layout(heights = c(0.75, 1.15, 1.25))
 save_fig(fig5, "parts_nmf", width = 11.4, height = 9.4)
 
 # ==============================================================================
-# FIGURE 6: High-Order GC-MS Spectral Deconvolution (chromatography.png)
-# ==============================================================================
-# Panel A: Visual zoomed deconvolution of heavily overlapping co-eluting peaks
-set.seed(2026)
-n_sc <- 260L; p_ion <- 80L
-centres <- c(38, 45, 51, 88, 95, 101, 108, 148, 154, 162, 198, 205, 212, 220)
-widths  <- c(3.2, 2.8, 3.5, 3.0, 2.6, 3.4, 2.9, 3.1, 2.5, 3.6, 3.0, 2.8, 3.2, 2.9)
-areas   <- c(5500, 3200, 4600, 6200, 2800, 5100, 3700, 4900, 2400, 5800, 4200, 3500, 6000, 2900)
-H_true <- sapply(seq_along(centres), function(h) dnorm(seq_len(n_sc), centres[h], widths[h]) * areas[h])
-S_true <- matrix(0, length(centres), p_ion)
-for (h in seq_along(centres)) {
-  act <- sample.int(p_ion, sample(8:14, 1))
-  w <- rexp(length(act))
-  S_true[h, act] <- w / sum(w)
-}
-Y_gc <- matrix(rpois(n_sc * p_ion, 0.25 + H_true %*% S_true), n_sc, p_ion)
-gc_fit <- bestrankGMF(Y_gc, poisson("identity"), nonnegative = TRUE, ordered = TRUE,
-                      scope = "local", radius = 25L, offset = 0.25, max_rank = 40L)
-cat(sprintf("GC-MS visual deconvolution: recovered k = %d (planted = %d)\n", gc_fit$k, length(centres)))
-
-# Assemble observed TIC, fitted TIC, and resolved individual compound elution profiles
-obs_tic <- rowSums(Y_gc)
-fit_tic <- rowSums(predict(gc_fit))
-comp_mat <- as.matrix(gc_fit$U) # since colSums(V) == 1, U[, h] is exact total ion elution profile!
-comp_df <- do.call(rbind, lapply(seq_len(ncol(comp_mat)), function(h) {
-  data.frame(scan = seq_len(n_sc), intensity = comp_mat[, h], comp = factor(h))
-}))
-tic_df <- data.frame(scan = seq_len(n_sc), obs = obs_tic, fit = fit_tic)
-
-peak_pal <- rep(c(TEAL, CORAL, INDIGO, GOLD, "#2E8B57", MAGENTA, "#1D78B4"), length.out = max(1, ncol(comp_mat)))
-
-p6a <- ggplot() +
-  geom_area(data = comp_df, aes(x = scan, y = intensity, fill = comp, group = comp),
-            alpha = 0.32, position = "identity", show.legend = FALSE) +
-  geom_line(data = comp_df, aes(x = scan, y = intensity, colour = comp, group = comp),
-            linewidth = 0.55, alpha = 0.9, show.legend = FALSE) +
-  geom_line(data = tic_df, aes(x = scan, y = obs), colour = "#8BA0B0", linewidth = 0.65) +
-  geom_line(data = tic_df, aes(x = scan, y = fit), colour = INK, linewidth = 0.75, linetype = "22") +
-  scale_fill_manual(values = peak_pal) +
-  scale_colour_manual(values = peak_pal) +
-  annotate("text", x = 5, y = max(obs_tic) * 1.19,
-           label = sprintf("Observed TIC (grey) vs. reconstructed TIC (dashed navy)  |  %d co-eluting compounds resolved into pure profiles (truth = %d)",
-                           gc_fit$k, length(centres)),
-           hjust = 0, vjust = 1, size = 2.75, colour = INK, fontface = "bold") +
-  scale_y_continuous(limits = c(0, max(obs_tic) * 1.24)) +
-  labs(
-    title = "A   Multichannel GC-MS deconvolution of overlapping co-eluting peaks",
-    subtitle = "Windowed identity-Poisson NMF separates overlapping elution profiles without unimodality constraints",
-    x = "Retention scan index", y = "Total ion intensity"
-  ) +
-  theme_tsp(9.8)
-
-# Panel B: Pooled F1, Precision, Recall across 26 500-compound chromatograms
-ch_sum <- read_res("chromatography_summary") %>%
-  separate(algorithm, into = c("ic", "scope"), sep = "_(?=[^_]+$)") %>%
-  mutate(
-    ic_label = factor(recode(ic, prediction = "Prediction", support = "Support", chen_li = "Chen-Li"),
-                      levels = c("Prediction", "Support", "Chen-Li")),
-    scope_label = factor(ifelse(scope == "global", "Global pricing (L = 0)", "Local window pricing (L = log n)"),
-                         levels = c("Global pricing (L = 0)", "Local window pricing (L = log n)")),
-    set_label = factor(recode(set, toy = "Synthetic\n(5 x 500)", pool = "Library pool\n(5 x 500)",
-                              sample = "Archive\n(16 x 500)"),
-                       levels = c("Synthetic\n(5 x 500)", "Library pool\n(5 x 500)", "Archive\n(16 x 500)"))
-  )
-
-p6b <- ggplot(ch_sum, aes(x = set_label, y = F1, fill = ic_label)) +
-  geom_col(position = position_dodge(width = 0.74), width = 0.66) +
-  geom_text(aes(label = sprintf("%.3f", F1)),
-            position = position_dodge(width = 0.74), vjust = -0.35, size = 2.55,
-            colour = INK, fontface = "bold") +
-  facet_wrap(~scope_label) +
-  scale_fill_manual(values = c("Prediction" = TEAL, "Support" = CORAL, "Chen-Li" = SLATE)) +
-  scale_y_continuous(limits = c(0, 1.12), breaks = seq(0, 1, 0.25)) +
-  labs(
-    title = "B   500-compound chromatogram benchmarks (K = 500 > p = 258 channels)",
-    subtitle = "Pooled F1 across 26 full-scale 10,000-scan chromatograms (13,000 planted compounds)",
-    x = NULL, y = "Pooled F1 score"
-  ) +
-  theme_tsp(9.8) +
-  theme(legend.position = "bottom")
-
-fig6 <- p6a / p6b + plot_layout(heights = c(1.05, 1.0))
-save_fig(fig6, "chromatography", width = 11.4, height = 7.8)
+# FIGURE 6. Six fits per sample. Only the placement of peaks changes.
+at <- read_res("atlas")
+pool <- read_res("atlas_summary")
+spacing <- c(regular = "Evenly spaced reference times", ri = "Reference times from retention indices")
+rules <- c(prediction_global = "Prediction", support_global = "Support", chen_li_global = "Chen-Li")
+cols <- c(Truth = INK, Prediction = TEAL, Support = CORAL, "Chen-Li" = INDIGO)
+a <- at |> filter(algorithm %in% names(rules)) |>
+  mutate(method = unname(rules[algorithm]))
+a <- bind_rows(a, a |> filter(method == "Prediction") |> mutate(method = "Truth", k = truth)) |>
+  mutate(method = factor(method, names(cols)), design = unname(.env$spacing[.data$spacing]))
+p6a <- ggplot(a, aes(sample, k, colour = method, shape = method, linetype = method)) +
+  geom_line(linewidth = .6) + geom_point(size = 2) +
+  facet_wrap(~design, scales = "free_y") + scale_colour_manual(values = cols) +
+  scale_x_continuous(breaks = 1:16) +
+  scale_shape_manual(values = c(1,16,17,15)) + scale_linetype_manual(values = c("solid","solid","42","22")) +
+  labs(title = "A   How many peaks were fitted in each sample?",
+       subtitle = "Global penalties. Each of 1,000 compounds occurs in eight of the 16 samples. Vertical scales differ.",
+       x = "Sample", y = "Peaks") + theme_tsp() + theme(legend.position = "bottom")
+b <- pool |>
+  mutate(design = unname(.env$spacing[.data$spacing]), rule = sub("_(local|global)$", "", algorithm),
+         rule = recode(rule, prediction = "Prediction", support = "Support", chen_li = "Chen-Li"),
+         label = paste(rule, ifelse(grepl("local", algorithm), "local", "global")),
+         label = factor(label, rev(c("Prediction global","Support global","Chen-Li global",
+                                      "Prediction local","Support local","Chen-Li local")))) |>
+  pivot_longer(c(FP,FN), names_to = "type", values_to = "count") |>
+  mutate(type = factor(type, c("FP","FN"), c("Unmatched fitted peaks","Missed peaks")))
+pd <- position_dodge(width = .76)
+p6b <- ggplot(b, aes(x = count, y = label, fill = type)) +
+  geom_col(position = pd, width = .66, orientation = "y") +
+  geom_text(aes(label = comma(count)), position = pd, hjust = -.22, size = 3, colour = INK) +
+  facet_wrap(~design, scales = "free_x") +
+  scale_x_continuous(labels = comma, expand = expansion(mult = c(0,.22))) +
+  scale_fill_manual(values = c(CORAL,TEAL)) +
+  labs(title = "B   How many of these peaks could be matched?",
+       subtitle = "One-to-one matching requires both the spectral and elution-profile cosines to reach 0.70. Horizontal scales differ.",
+       x = "Number of peaks across the 16 samples", y = NULL) +
+  theme_tsp() + theme(legend.position = "bottom")
+fig6 <- (p6a / p6b) + plot_layout(heights = c(1, 1.15))
+save_fig(fig6, "chromatography", width = 11.4, height = 8.1)

@@ -159,8 +159,38 @@
   }
   list(U=U,V=V,eta=eta)
 }
+# A constant score (loading) shift is absorbed exactly by a column
+# (row) intercept. The median is only a proposal for a sparser origin.
+# Re-screen at that origin and compare the complete criterion.
+.shift_sparse <- function(P,z) {
+  if(!P$design || P$nn || !P$sparse || !z$k)return(z)
+  for(scores in c(TRUE,FALSE)){
+    if(!(if(scores)P$sparse_u else P$sparse_v))next
+    Q <- if(scores)P$X else P$Z
+    if(!ncol(Q))next
+    a <- colSums(Q)
+    if(max(abs(Q%*%a-1))>1e-10)next
+    coef <- if(scores)z$U else z$V
+    delta <- apply(coef,2,median)
+    if(!any(delta!=0))next
+    alt <- z
+    if(scores){
+      alt$U <- sweep(z$U,2,delta)
+      alt$A <- z$A+tcrossprod(drop(z$V%*%delta),a)
+    }else{
+      alt$V <- sweep(z$V,2,delta)
+      alt$B <- z$B+tcrossprod(drop(z$U%*%delta),a)
+    }
+    step <- .sweep(P,z$eta,alt$U,alt$V,P$price,1L,if(scores)2L else 1L)
+    cand <- .state(P,step$U,step$V,z$a,step$eta,alt)
+    if(is.finite(cand$gic) && cand$gic<z$gic)z <- cand
+    if(!z$k)break
+  }
+  z
+}
 # Revisit all terms using exact deviance to guard each sweep.
 .refit <- function(P,z,sweeps) {
+  z <- .shift_sparse(P,z)
   if(!z$k)return(z)
   for(i in seq_len(sweeps)){
     step <- .sweep(P,z$eta,z$U,z$V,P$price,P$cycles)

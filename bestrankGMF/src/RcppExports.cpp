@@ -44,8 +44,8 @@ BEGIN_RCPP
 END_RCPP
 }
 // ordered_fit
-List ordered_fit(NumericMatrix y, NumericMatrix background, bool automatic, int radius, int cap, double priceU, double priceV, double charge, int sweeps, int rounds, double cutoff, bool merge, int mode, bool local, double alpha);
-RcppExport SEXP _bestrankGMF_ordered_fit(SEXP ySEXP, SEXP backgroundSEXP, SEXP automaticSEXP, SEXP radiusSEXP, SEXP capSEXP, SEXP priceUSEXP, SEXP priceVSEXP, SEXP chargeSEXP, SEXP sweepsSEXP, SEXP roundsSEXP, SEXP cutoffSEXP, SEXP mergeSEXP, SEXP modeSEXP, SEXP localSEXP, SEXP alphaSEXP) {
+List ordered_fit(NumericMatrix y, NumericMatrix background, bool automatic, int radius, int cap, double priceU, double priceV, double charge, int sweeps, int rounds, double cutoff, bool merge, int mode, bool local, double alpha, int family, double phi, double theta, double upper, NumericMatrix trials, List callbacks);
+RcppExport SEXP _bestrankGMF_ordered_fit(SEXP ySEXP, SEXP backgroundSEXP, SEXP automaticSEXP, SEXP radiusSEXP, SEXP capSEXP, SEXP priceUSEXP, SEXP priceVSEXP, SEXP chargeSEXP, SEXP sweepsSEXP, SEXP roundsSEXP, SEXP cutoffSEXP, SEXP mergeSEXP, SEXP modeSEXP, SEXP localSEXP, SEXP alphaSEXP, SEXP familySEXP, SEXP phiSEXP, SEXP thetaSEXP, SEXP upperSEXP, SEXP trialsSEXP, SEXP callbacksSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -64,7 +64,13 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type mode(modeSEXP);
     Rcpp::traits::input_parameter< bool >::type local(localSEXP);
     Rcpp::traits::input_parameter< double >::type alpha(alphaSEXP);
-    rcpp_result_gen = Rcpp::wrap(ordered_fit(y, background, automatic, radius, cap, priceU, priceV, charge, sweeps, rounds, cutoff, merge, mode, local, alpha));
+    Rcpp::traits::input_parameter< int >::type family(familySEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< double >::type theta(thetaSEXP);
+    Rcpp::traits::input_parameter< double >::type upper(upperSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type trials(trialsSEXP);
+    Rcpp::traits::input_parameter< List >::type callbacks(callbacksSEXP);
+    rcpp_result_gen = Rcpp::wrap(ordered_fit(y, background, automatic, radius, cap, priceU, priceV, charge, sweeps, rounds, cutoff, merge, mode, local, alpha, family, phi, theta, upper, trials, callbacks));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -72,7 +78,7 @@ END_RCPP
 static const R_CallMethodDef CallEntries[] = {
     {"_bestrankGMF_coordinate_sweep", (DL_FUNC) &_bestrankGMF_coordinate_sweep, 10},
     {"_bestrankGMF_white_edges", (DL_FUNC) &_bestrankGMF_white_edges, 3},
-    {"_bestrankGMF_ordered_fit", (DL_FUNC) &_bestrankGMF_ordered_fit, 15},
+    {"_bestrankGMF_ordered_fit", (DL_FUNC) &_bestrankGMF_ordered_fit, 21},
     {NULL, NULL, 0}
 };
 

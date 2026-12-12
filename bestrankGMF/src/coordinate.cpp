@@ -2,6 +2,7 @@
 #include <Rcpp.h>
 #include <vector>
 #include <cmath>
+#include <limits>
 #include <algorithm>
 namespace {
 struct Model {
@@ -61,7 +62,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
   int n=y.nrow(),p=y.ncol(),k=U.ncol();
   std::vector<int> rows;
   rows.reserve(std::max(n,p));
-  std::vector<double> gvec, hvec, lowvec, highvec;
+  std::vector<double> gvec, hvec, lowvec, highvec, stepv;
+  std::vector<int> fb;
   const bool gauss_exact = (M.family==0 && M.link==0 && !std::isfinite(M.lo) && !std::isfinite(M.hi));
   const bool logcurv_family = (M.family==1 && M.link==1) ||
                               (M.family==2 && M.link==4) ||
@@ -114,6 +116,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     if(pass==0)Rcpp::checkUserInterrupt();
     double maxchange=0.;
     const double price=M.phi*prices[score?0:1];
+    // Prefer zero at a floating-point tie with the Gaussian L0 price.
+    const double threshold=price*(1.+8.*std::numeric_limits<double>::epsilon());
     const int ncoef = score ? n : p;
     const int nlen  = score ? p : n;
     for(int q=0;q<k;++q) {
@@ -138,14 +142,14 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               hvec[j]+=wj*xi2;
             }
           }
-          std::vector<double> stepv(n,0.);
+          stepv.assign(n,0.);
           bool anychg=false;
           for(int j=0;j<n;++j){
             double h=hvec[j];
             if(!(h>0.)||!std::isfinite(gvec[j]))continue;
             double old=b[j], v=old+gvec[j]/h;
             if(positive && v<0.)v=0.;
-            if(price>0. && h*v*v<=price)v=0.;
+            if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;
             if(st!=0.){
               b[j]=v; stepv[j]=st; anychg=true;
@@ -172,7 +176,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             if(!(h>0.)||!std::isfinite(g))continue;
             double old=b[j], v=old+g/h;
             if(positive && v<0.)v=0.;
-            if(price>0. && h*v*v<=price)v=0.;
+            if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;
             if(st!=0.){
               for(int i:rows) ej[i]+=x[i]*st;
@@ -236,8 +240,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               }
             }
           }
-          std::vector<double> stepv(n,0.);
-          std::vector<int> fb;
+          stepv.assign(n,0.);
+          fb.clear();
           bool anychg=false;
           for(int j=0;j<n;++j){
             double h=hvec[j], g=gvec[j];

@@ -2,7 +2,7 @@
 % Please edit documentation in R/bestrankGMF.R
 \name{bestrankGMF}
 \alias{bestrankGMF}
-\title{Unified Generalised Matrix Factorisation with Automatic Rank Recovery}
+\title{Generalised matrix factorisation with automatic component selection}
 \usage{
 bestrankGMF(
   y,
@@ -24,8 +24,8 @@ bestrankGMF(
   null_draws = 0L,
   blocks = NULL,
   permutations = 39L,
-  sweeps = if (ordered) 10L else if (nonnegative && (isFALSE(sparse) || identical(sparse,
-    "none"))) 12L else 6L,
+  sweeps = if (ordered) 10L else if (nonnegative && !any(.parse_sparse(sparse))) 12L else
+    6L,
   cycles = 2L,
   anchors = 3L,
   rounds = 1L,
@@ -34,7 +34,8 @@ bestrankGMF(
   center = FALSE,
   materialize = NULL,
   compiled = TRUE,
-  bounds = NULL
+  bounds = NULL,
+  peak_cutoff = 6
 )
 }
 \arguments{
@@ -50,23 +51,31 @@ Ordered input is densified.}
 for dense factors, \code{TRUE} or \code{"both"} for sparse scores and
 loadings, \code{"loadings"} (or \code{c(FALSE, TRUE)}) for sparse loadings
 with dense scores (Sparse PCA), or \code{"scores"} (or \code{c(TRUE, FALSE)})
-for sparse scores with dense loadings.}
+for sparse scores with dense loadings. With sparse scores centring
+fits column intercepts without projecting the scores, which would
+generally destroy their zeros. Ordered fits always sparsify both sides.}
 
 \item{max_rank}{Search ceiling. Defaults to the smaller dimension or,
-for ordered data, the ceiling of one third of the scan count.}
+for ordered data, the ceiling of one third of the scan count. Dense
+signed dimensions exclude designs and centring. An explicit larger
+component budget is permitted for sparse or nonnegative factors.}
 
 \item{intercept}{Include a scalar intercept. Defaults to \code{TRUE} for general
 models without designs, centring, or offsets, except Gaussian identity and
 ordered fits.}
 
 \item{offset}{Scalar or matrix on the link scale. Ordered fits estimate a
-background when this is \code{NULL}.}
+background for Poisson and quasi-Poisson when this is \code{NULL}.
+For other ordered families supply a fixed nonnegative background
+in the mean domain, strictly positive for Gamma, inverse Gaussian
+and NB2, and strictly between zero and one for binomial models.}
 
 \item{trials}{Positive integer binomial trial totals, scalar or matrix.}
 
 \item{dispersion}{Positive scale. If omitted, estimate by a spectral or
 pilot method where applicable. Ordered quasi-counts require a scale
-unless a noninteger count lattice can be verified.}
+unless a noninteger count lattice can be verified. Supply a scale for
+ordered Gaussian, Gamma, inverse Gaussian and quasi-binomial fits.}
 
 \item{ic}{Information criterion. Use \code{"prediction"} for reconstruction
 or \code{"support"} for component detection. Two alternative penalties
@@ -82,8 +91,12 @@ intercept or centring is allowed with designs.}
 \item{alpha}{Tail level in \code{(0,1)} for the support penalty. It is not a
 guaranteed error rate after adaptive non-Gaussian fitting.}
 
-\item{ordered}{Use the localized identity Poisson or quasi-Poisson solver.
-Requires nonnegativity and always applies entrywise selection.}
+\item{ordered}{Fit nonnegative components in moving windows with an
+identity link. The ordered solver always uses sparse profiles and
+spectra. Gaussian, Poisson, binomial, Gamma, inverse Gaussian, NB2
+with fixed size, quasi-Poisson and quasi-binomial have native code.
+Other scalar families require a variance, unit deviance, dispersion
+and finite admissible \code{bounds}. R callbacks are slower.}
 
 \item{scope}{Window or full-matrix pricing for ordered data.}
 
@@ -123,7 +136,12 @@ inputs and ordered fits.}
 \item{compiled}{Use compiled general sweeps. Set \code{FALSE} to use custom R
 variance or link functions with built-in names. Ordered fits require \code{TRUE}.}
 
-\item{bounds}{Pair of additional predictor bounds for the general solver.}
+\item{bounds}{Pair of predictor bounds, required for custom ordered fits.}
+
+\item{peak_cutoff}{Positive threshold for smoothed channel maxima
+in ordered fits. Lower values propose more windows. This proposal
+threshold does not replace the information criterion.
+Requires nonnegativity and always applies entrywise selection.}
 }
 \value{
 An object of class \code{bestrankGMF}. Components include count
@@ -133,12 +151,9 @@ An object of class \code{bestrankGMF}. Components include count
   report component prices in \code{calibration} when terms survive.
 }
 \description{
-A unified exponential-family matrix factorisation framework with automatic
-best-rank recovery. By choosing the noise distribution (\code{family}),
-link function, nonnegativity constraint (\code{nonnegative}), sparsity
-structure (\code{sparse}), and centring or covariate designs (\code{center},
-\code{X}, \code{Z}, \code{offset}), a single penalized-deviance formulation
-encompasses:
+Fit a low-rank linear predictor and select the number of terms by
+penalised deviance. The fitted count depends on the noise model,
+admissible factors and criterion. Common choices include
 \itemize{
   \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
     \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
@@ -153,7 +168,7 @@ encompasses:
     and offsets.
   \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
     Euclidean (\code{gaussian}), generalised KL / I-divergence
-    (\code{poisson("identity")}), Itakura--Saito (\code{Gamma}), logistic
+    (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}), logistic
     binary (\code{binomial("logit")}), or negative-binomial losses, with
     optional entrywise sparsity.
   \item \strong{Windowed Multichannel NMF}: \code{ordered = TRUE} for
@@ -165,11 +180,10 @@ encompasses:
 With inverse link \eqn{h}, the fitted mean matrix is \eqn{\mu = h(\eta)},
 where
 \deqn{\eta = O + c_0 \mathbf{1}\mathbf{1}^\top + X A^\top + B Z^\top + U V^\top.}
-Model order is chosen by minimising the scaled deviance plus Fisher-information
-component charges. Unconstrained Gaussian identity models use an adaptive
-doubling partial SVD (\pkg{RSpectra}); all general, sparse, and constrained
-models use compiled 1-D cyclic conditional Fisher/Newton scoring with
-closed-form Gaussian updates and self-bounded log-curvature step certification.
+Dense Gaussian SVD selects among truncated decompositions. Other
+models use a local search. In particular, an estimated number of terms
+in a nonnegative model need not equal the matrix rank. A Newton step
+may be checked analytically or by evaluating the actual deviance.
 
 
 The criterion is the residual deviance divided by the dispersion plus the

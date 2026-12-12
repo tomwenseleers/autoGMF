@@ -9,12 +9,11 @@ repo:
     user: https://github.com/
 destination: ../docs
 home:
-  title: "bestrankGMF — Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery"
+  title: "bestrankGMF — Generalised matrix factorisation with automatic component selection"
   description: >
-    A unified penalized-deviance framework for Truncated SVD, PCA, Sparse PCA,
-    Exponential-Family GMF, Nonnegative Matrix Factorisation (Euclidean, KL,
-    Itakura-Saito, Binary), and Windowed Spectral Deconvolution with automatic
-    best-rank recovery and fast C++17 certified Newton scoring.
+    Estimate how many components to retain in a truncated SVD, sparse PCA,
+    a generalised matrix factorisation or a nonnegative mixture.
+    Compare reconstruction and detection criteria on simulated and measured data.
 template:
   bootstrap: 5
   math-rendering: katex
@@ -48,10 +47,11 @@ navbar:
       href: articles/benchmarks.html
 reference:
 - title: Unified Factorisation & Prediction
-  desc: Fit truncated SVD, PCA, Sparse PCA, Exponential-Family GMF, NMF, and windowed spectral models with automatic rank recovery.
+  desc: Fit truncated SVD, PCA, Sparse PCA, Exponential-Family GMF, NMF, and windowed spectral models with automatic rank selection.
   contents:
   - bestrankGMF
   - gmf_nb
+  - gcms_id_spectra
   - predict.bestrankGMF
   - print.bestrankGMF
 - title: Fisher Calibration & Split-Sample Validation

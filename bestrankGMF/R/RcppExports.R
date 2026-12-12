@@ -9,7 +9,7 @@ white_edges <- function(n, p, draws) {
     .Call(`_bestrankGMF_white_edges`, n, p, draws)
 }
 
-ordered_fit <- function(y, background, automatic, radius, cap, priceU, priceV, charge, sweeps, rounds, cutoff, merge, mode = 0L, local = TRUE, alpha = 0.05) {
-    .Call(`_bestrankGMF_ordered_fit`, y, background, automatic, radius, cap, priceU, priceV, charge, sweeps, rounds, cutoff, merge, mode, local, alpha)
+ordered_fit <- function(y, background, automatic, radius, cap, priceU, priceV, charge, sweeps, rounds, cutoff, merge, mode, local, alpha, family, phi, theta, upper, trials, callbacks) {
+    .Call(`_bestrankGMF_ordered_fit`, y, background, automatic, radius, cap, priceU, priceV, charge, sweeps, rounds, cutoff, merge, mode, local, alpha, family, phi, theta, upper, trials, callbacks)
 }
 

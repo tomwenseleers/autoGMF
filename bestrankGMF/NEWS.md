@@ -1,3 +1,10 @@
+# bestrankGMF 0.2.1
+
+* Extended ordered fitting to Gaussian, binomial, quasi-binomial, Gamma, inverse Gaussian and fixed-size NB2 additive means. A scalar custom family can use bounded R callbacks.
+* Added `gcms_id_spectra()` to retrieve and verify the external GCMS-ID archive and a reproducible 16-sample comparison.
+* Made sparse score centring explicit, allowed compensated median shifts, aligned default ceilings with dense projected dimensions, and checked shrinkage eligibility for zero-rank fits.
+* Reused the C++ step buffers, resolved floating-point ties in Gaussian screening and added direct tests of observed curvature and feasibility.
+
 # bestrankGMF 0.2.0
 
 * Unified `sparse` specification: accepts `FALSE`/`"none"`, `TRUE`/`"both"`, `"loadings"` (or `c(FALSE, TRUE)` for Sparse PCA with dense centred scores and sparse loadings), and `"scores"` (or `c(TRUE, FALSE)`).

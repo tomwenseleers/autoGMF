@@ -1,20 +1,19 @@
 Package: bestrankGMF
 Type: Package
-Title: Unified Generalised Matrix Factorisation with Automatic Rank Recovery
-Version: 0.2.0
+Title: Generalised Matrix Factorisation with Automatic Component Selection
+Version: 0.2.1
 Authors@R: person("Tom", "Wenseleers", role = c("aut", "cre"),
     email = "tom.wenseleers@kuleuven.be")
-Description: A unified exponential-family matrix factorisation framework with
-    automatic best-rank recovery. Encompasses truncated SVD, PCA, sparse PCA,
-    exponential-family generalised matrix factorisation (GMF), nonnegative and
-    sparse NMF (Euclidean, KL, Itakura-Saito, binary/logistic, and negative
-    binomial), and windowed multichannel spectral deconvolution within a single
-    Fisher-information penalized-deviance criterion. Supports row and column
-    covariates, offsets, trial weights, spectral shrinkage, and fast C++17
-    cyclic Fisher/Newton scoring with adaptive partial SVD.
+Description: Select the number of components in a generalised matrix
+    factorisation by penalised deviance. Fit a truncated singular value
+    decomposition, sparse principal components, a nonnegative mixture
+    or a windowed multichannel model. Include row and column covariates,
+    offsets and binomial trial totals. Compare criteria for reconstruction
+    and detection, shrink fitted singular values or assess component
+    deletions on independent observations.
 Depends: R (>= 4.1.0)
 Imports: Matrix, Rcpp, MASS, methods, stats, utils
-Suggests: RSpectra, testthat (>= 3.0.0), mgcv, pkgdown, knitr, rmarkdown
+Suggests: digest, RSpectra, testthat (>= 3.0.0), mgcv, pkgdown, knitr, rmarkdown
 LinkingTo: Rcpp
 SystemRequirements: C++17
 URL: https://tomwenseleers.github.io/bestrankGMF/, https://github.com/tomwenseleers/bestrankGMF

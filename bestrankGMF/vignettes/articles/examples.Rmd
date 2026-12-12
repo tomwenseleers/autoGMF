@@ -1,15 +1,9 @@
 ---
-title: "Unified Matrix Factorisation in R: Special Cases and Workflows"
+title: "Fitting and interpreting a factorisation"
 output: rmarkdown::html_document
 ---
 
-`bestrankGMF` unifies classical and modern low-rank matrix factorisations across arbitrary **exponential dispersion families** under a single penalized-deviance criterion with **automatic best-rank recovery**. This article walks through executable workflows for every major special case:
-
-1. **Truncated SVD & PCA** (with Gavish–Donoho optimal shrinkage and Wishart null calibration)
-2. **High-Dimensional Sparse PCA** (breaking the dense BBP barrier with Kraft-coded loading sparsity)
-3. **Exponential-Family GMF** (Negative-Binomial scRNA counts and diploid genotypes with covariates & offsets)
-4. **Nonnegative Matrix Factorisation (NMF)** across Bregman divergences (Euclidean, KL-Poisson, Itakura–Saito Gamma, and sparse Binary/Logistic NMF)
-5. **Windowed Multichannel Spectral Deconvolution** (GC–MS peaks where $K > \min(n,p)$)
+We start with a matrix whose signal is the sum of two rank-one terms. For Gaussian errors this gives a simple way to compare the rank chosen for reconstruction with the number of detectable terms. We then change the noise model, introduce covariates and impose sparsity or nonnegativity where appropriate.
 
 ```{r setup, message=FALSE}
 library(bestrankGMF)
@@ -23,33 +17,33 @@ M <- tcrossprod(U, V)
 
 ## 1. Truncated SVD and Principal Component Analysis
 
-With `family = gaussian("identity")` and unconstrained dense factors, `bestrankGMF()` uses an adaptive doubling Krylov partial SVD (`RSpectra`) running in $O(\mathrm{nnz}(Y)k_0)$ time instead of a full $O(np\min(n,p))$ decomposition. Pass `center = TRUE` for PCA; column means are fitted as nuisance parameters and excluded from the rank.
+With `gaussian("identity")` and signed dense factors, the fitted signal is a truncated SVD. The software tries a partial SVD for large problems and can fall back to a full decomposition. Setting `center = TRUE` removes column means before the rank is selected.
 
 ```{r gaussian}
 draw <- function() M + matrix(rnorm(n * p), n)
 Y <- draw()
 
-# Prediction-optimal PCA (exact Gavish-Donoho hard threshold)
+# Gavish–Donoho hard threshold on the centred matrix
 f <- bestrankGMF(Y, dispersion = 1, center = TRUE)
 f
 head(f$trace)
 
-# Exact finite-sample Wishart null detection
+# Simulated Gaussian null threshold with known variance
 g <- bestrankGMF(Y, dispersion = 1, center = TRUE,
                  ic = "support", null_draws = 499)
 g
 
-# Split-sample conditional deletion confirmation (Theorem IV.5)
+# Test the frozen component deletions on independent observations
 validate_terms(g, draw())
 
-# Optimal Frobenius singular value shrinkage strictly lowers reconstruction MSE
+# Compare the two reconstructions on this particular realisation
 c(raw = mean((predict(f) - M)^2),
   shrunk = mean((predict(f, shrink = TRUE) - M)^2))
 ```
 
 ## 2. High-Dimensional Sparse PCA
 
-Setting `sparse = "loadings"` (equivalently `c(FALSE, TRUE)`) with `center = TRUE` yields **automatic-rank Sparse PCA**: scores $U$ remain dense and column-centred ($X^\top U = 0$) while loadings $V$ undergo exact closed-form $\ell_0$ selection in C++17, priced with the Kraft-inequality loading code length $L(J) = \log p + \log\binom{p}{t}$ and seeded by diagonal-screened singular vectors.
+Here only 36 of the 360 variables carry a signal. We can make the loadings sparse with `sparse = "loadings"`, leaving the scores dense and centred. The columns need not be mutually orthogonal in this model.
 
 ```{r sparse-pca}
 set.seed(2026)
@@ -72,7 +66,7 @@ c(
 )
 ```
 
-Notice how dense SVD (`dense_fit`) misses the weak sparse spikes entirely in $p = 360$ dimensions, whereas `bestrankGMF(..., sparse = "loadings", center = TRUE)` recovers the exact rank $k = 3$ and nearly every one of the 36 active variables with almost zero false positives.
+The count and the list of selected variables answer different questions. In this example we know that variables 1–36 are active and can count both false inclusions and missed variables. With `sparse = "scores"`, column intercepts can still be fitted but nonzero scores need not sum to zero. A sparse model can retain a fully populated factor if it has the lower criterion.
 
 ## 3. Exponential-Family GMF with Covariates and Offsets
 
@@ -116,12 +110,7 @@ fit_g
 
 ## 4. Nonnegative Matrix Factorisation Across Bregman Divergences
 
-Setting `nonnegative = TRUE` turns `bestrankGMF()` into an automatic-rank NMF framework spanning multiple divergences without cross-validation grids:
-
-* **Euclidean NMF**: `family = gaussian("identity"), nonnegative = TRUE` (exact closed-form HALS C++17 kernel)
-* **Generalised KL / I-Divergence NMF**: `family = poisson("identity"), nonnegative = TRUE`
-* **Itakura–Saito NMF**: `family = Gamma("log"), nonnegative = TRUE` (certified 1-pass observed Newton!)
-* **Sparse Binary / Logistic NMF**: `family = binomial("logit"), nonnegative = TRUE, sparse = TRUE`
+For an additive nonnegative mixture, squared error, generalised Kullback–Leibler divergence and Itakura–Saito divergence correspond to Gaussian, Poisson and Gamma noise with an **identity** link. With a log link the same Gamma deviance would apply to a multiplicative mean. A logit link similarly gives additive effects on the log odds.
 
 ```{r nmf-families}
 set.seed(11)
@@ -138,44 +127,41 @@ fit_kl <- bestrankGMF(Y_kl, poisson("identity"), nonnegative = TRUE,
 fit_kl
 colSums(fit_kl$V > 0)
 
-# Itakura-Saito (Gamma log-link) NMF for positive skewed spectral intensities
-mu_is <- exp(0.4 + 0.04 * tcrossprod(L, R))
+# Gamma variation around a positive additive mean
+mu_is <- 0.4 + tcrossprod(L, R)
 Y_is <- matrix(rgamma(n * p, shape = 25, scale = mu_is / 25), n)
-fit_is <- bestrankGMF(Y_is, Gamma("log"), nonnegative = TRUE, dispersion = 0.04, max_rank = 6)
+fit_is <- bestrankGMF(Y_is, Gamma("identity"), nonnegative = TRUE,
+                       offset = 0.4, dispersion = 0.04, max_rank = 6)
 fit_is
 ```
 
-## 5. Windowed Multichannel Spectral Deconvolution (GC–MS)
+## 5. Separating overlapping peaks in 16 GC/MS samples
 
-In multichannel spectroscopy or GC–MS chromatography, hundreds of compounds co-elute over narrow retention intervals, so the number of chemical components can exceed the number of ion channels ($K > p$). Setting `ordered = TRUE` activates the windowed identity-Poisson C++17 solver with safeguarded 1-D concave Newton updates and overlapping peak merges.
+The experiment contains 1,000 compounds. Each occurs in eight of the samples, giving 8,000 peaks in total. We fit each chromatogram separately. The spectra and retention indices enter the simulation only. The fit receives an intensity matrix with 10,000 rows (scans) and 550 columns (mass channels).
 
-```{r chromatography}
-set.seed(82)
-t_scan <- seq_len(1000)
-centres <- seq(40, 960, length.out = 25)
-H <- vapply(centres, function(z) dnorm(t_scan, z, 3), numeric(1000))
-S <- matrix(rexp(25 * 64), 25)
-S[S < 2] <- 0
-Y_gc <- matrix(rpois(64000, 0.2 + H %*% (120 * S)), 1000)
+From the repository root, install `digest` and `clue` and run the following code to fit the first sample. The simulation uses a Poisson model, so the fitted mean is the background plus a sum of nonnegative contributions. For each contribution the software selects scans within a window and a subset of mass channels.
 
-fit_peak <- function(scope) bestrankGMF(Y_gc, poisson("identity"),
-    nonnegative = TRUE, ordered = TRUE, offset = 0.2, radius = 20,
-    max_rank = 60, scope = scope)
-
-local_fit  <- fit_peak("local")
-global_fit <- fit_peak("global")
-c(planted = length(centres), local = local_fit$k, global = global_fit$k)
+```r
+library(bestrankGMF)
+source("benchmarks/atlas.R")
+design <- atlas_design()
+d <- atlas_sample(design, 1, "regular")
+fit <- bestrankGMF(d$y, poisson("identity"), nonnegative = TRUE,
+                   ordered = TRUE, scope = "global", radius = 40L,
+                   max_rank = 1500L, ic = "chen_li")
+fit$k
 ```
 
-```{r profile, fig.width=9, fig.height=3.4, dpi=200, fig.alt="Observed and reconstructed total ion chromatogram over the first 300 scans."}
-i <- 1:300
-par(mar = c(4, 4.2, 1.8, 1), fg = "#0F2537", col.axis = "#4A6074", col.lab = "#0F2537")
-plot(i, rowSums(Y_gc[i, ]), type = "l", col = "#9CB0BD", lwd = 1.4,
-     xlab = "Retention scan", ylab = "Total ion intensity",
-     main = "Windowed identity-Poisson deconvolution (first 300 scans)", bty = "l")
-lines(i, rowSums(predict(local_fit, rows = i)), col = "#00798C", lwd = 2.1, lty = 2)
-legend("topright", c("Observed TIC", "Reconstructed TIC (local pricing)"),
-       col = c("#9CB0BD", "#00798C"), lwd = c(1.4, 2.1), lty = c(1, 2), bty = "n")
+The identity link expresses additivity on the measurement scale. The variance depends on the instrument. For approximately constant variance one can use `gaussian()`. For positive signals with a roughly constant coefficient of variation one can use `Gamma("identity")`. These models require a supplied background and dispersion. See `?bestrankGMF` for other families.
+
+### Reproducing all 16 samples
+
+The [simulation script](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/atlas.R) downloads predicted spectra on demand via `gcms_id_spectra()`. From the repository root, after installing `digest` and `clue`, the following commands reproduce the 16 samples and the more crowded design. The script saves a checkpoint per fit.
+
+```r
+source("benchmarks/atlas.R")
+run_atlas()
+collect_atlas()
 ```
 
-See the [Benchmarks & Scaling](benchmarks.html) article for full-scale 500-compound GC–MS deconvolution across 258 channels, 16-part noisy Swimmer recovery, and empirical runtime comparisons against competing packages.
+See the [benchmarks](benchmarks.html) for the per-sample counts, one-to-one matches and limitations.

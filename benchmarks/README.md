@@ -1,20 +1,55 @@
 # Reproducing the benchmarks
 
-Run the scripts from the repository root with `bestrankGMF` installed. The [archived tables](results) contain the results behind the [benchmark article](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html). Raw measurements are excluded. [Data sources and input requirements](DATA.md) describe what can be regenerated directly.
+Run the scripts from the repository root with `bestrankGMF` installed. See [the data notes](DATA.md) for attribution and availability. To verify the numerical summaries without fitting any models, run
+
+```sh
+Rscript --vanilla benchmarks/check_results.R
+```
+
+## The 16 GC/MS samples
+
+The only external data needed for this experiment are the predicted spectra and retention indices downloaded by `gcms_id_spectra()`. Install `digest` and `clue`, then run
+
+```sh
+Rscript --vanilla benchmarks/atlas.R
+```
+
+There are six fits per sample in each of two layouts. The script reuses completed CSV files under `runs/atlas`. For separate workers, pass disjoint sample numbers as arguments, e.g. `Rscript --vanilla benchmarks/atlas.R 1 3 5 7`. Cache the verified archive before starting concurrent workers. After all workers finish, rerun without arguments to check and pool the 192 fits. To compare versions, use a fresh output directory with `run_atlas(output=...)` and pass it to `collect_atlas(output=...)`. The [archived table](results/atlas.csv) and [totals](results/atlas_summary.csv) are based on the 0.2.0 Poisson solver and the new importer. Repeating sample 1 in both layouts with 0.2.1 gave the same counts and matches in all 12 fits. Wall times include concurrent workers.
+
+## Gaussian models, ordered families and elapsed time
+
+```sh
+Rscript --vanilla benchmarks/cutoffs.R
+Rscript --vanilla benchmarks/sparse_pca.R
+Rscript --vanilla benchmarks/sparse_wide.R
+Rscript --vanilla benchmarks/loadings.R
+Rscript --vanilla benchmarks/ordered_families.R
+Rscript --vanilla benchmarks/scaling.R
+```
+
+* `cutoffs.R` computes the separation point, the hard threshold and the two sparse penalties. `sparse_pca.R` uses 20 replicates per strength and four methods. The archived 640 rows are from 0.2.0. Rerunning these on 0.2.1 reproduced all counts and the losses and F1 scores to numerical precision.
+* `sparse_wide.R` is a follow-up on 96 by 7,680 matrices with fresh seeds. `loadings.R` reruns the two Gaussian simulations to assess individual loading vectors by maximum total absolute cosine, verifies the fitted counts against the published tables, and reports cosine, Jaccard similarity and the number of exactly recovered sets. Missing terms receive zero credit. The union-of-variables F1 is a different measure. The dense comparator for that measure ranks the variables and keeps 36 when a component is present.
+* `ordered_families.R` checks the ordered solver on eight additive variance models, using specified backgrounds, trial totals and dispersions. These are high-signal checks of the fitting and loss calculations.
+* `scaling.R` writes `scaling_repeat.csv`. The old `scaling.csv` is a historical timing run. The repeat used R 4.5.0 on Windows, with `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` set to 1 before starting R. Each timing is the median of one to three post-warm-up observations on one matrix, using batches for fast calls. The budgets, offsets and refits differ. For example, the NMF survey starts at two components and the NNLM cross-validation timings omit a final refit. Use these times to judge the size of feasible problems on similar hardware.
+
+## Other simulations and measured spectra
+
+Use these optional packages as needed. [Historical versions](results/versions.csv) and [review versions](results/versions_review.csv) are recorded separately. Some dependencies may need to be installed from their archives.
 
 ```r
-install.packages(c("RSpectra", "sgdGMF", "R.matlab", "clue", "ragg",
-                   "irlba", "rsvd", "RcppML"))
+install.packages(c("RSpectra", "sgdGMF", "R.matlab", "clue", "digest",
+                   "irlba", "rsvd", "RcppML", "NMF", "NNLM",
+                   "ragg", "ggplot2", "dplyr", "tidyr", "patchwork", "scales"))
 ```
 
 ```sh
 Rscript --vanilla benchmarks/run.R families
 Rscript --vanilla benchmarks/run.R spikes ablation confirmation
-Rscript --vanilla benchmarks/run.R all
+Rscript --vanilla benchmarks/run.R panels blocks parts lcd spectra svd
 Rscript --vanilla benchmarks/figures.R
 ```
 
-The runner writes to `runs/results`. The figure script reads the archived `benchmarks/results` tables and writes package figures. Use a fresh checkout for a new run if you change the software or simulation settings. The runner reuses individual completed CSV files. The packages for the SVD comparison have version-dependent interfaces. The recorded versions are in `results/versions.csv`. For performance experiments run one process and set `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to one before starting R.
+The runner writes to `runs/results`. `run.R all` also includes the full `atlas.R` experiment. The additional stand-alone scripts listed above run separately. The figure script reads the archived `benchmarks/results` tables and re-fits the first 10% Swimmer replicate from the public input. It writes the PNGs for the package and local manuscript. The original simulation grid, panels, confirmation, ablations, images, spectral data and SVD package comparisons use the initial archived results. See the scripts for the exact options and the [benchmark article](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) for interpretation.
 
 | Task | Design | Primary endpoint |
 |---|---|---|
@@ -27,12 +62,10 @@ The runner writes to `runs/results`. The figure script reads the archived `bench
 | `parts` | 16 separable mixtures and 16 noisy Swimmer imagesets | Rank and matched loading masks |
 | `lcd` | 12 draws per flip rate on the public display matrix | Rank and matched masks under logit Bernoulli and logit Gaussian |
 | `spectra` | Two scenes, synthetic remixes and a fluorescence tensor | Count, reconstruction error, projection on the fitted score space |
-| `chromatography` | Five independently simulated libraries with 500 of 1,000 spectra | One-to-one component recovery |
 | `svd` | Dense and sparse matrices with a clear spectral gap | Elapsed time and relative singular value error |
+| `chromatography` | 16 samples, 1,000 compounds, 8,000 peaks and two retention layouts | Count errors and one-to-one matches |
 
-The two genomics intensities share latent factors within each seed. The two genotype models share structure. Strengths in the spike study use paired draws. Treat seed as the independent unit within a condition. Results across methods and intensities are paired. The experiments are exploratory and have no preregistered primary test. Wall times outside the dedicated SVD study include concurrent jobs and should not be used to rank implementations.
+The two nonzero signal intensities share latent factors within each seed. The two genotype models share structure. Strengths in the spike study use paired draws. Treat seed as the independent unit within a condition. Results across methods and intensities are paired. The experiments are exploratory and have no preregistered primary test. The SVD and runtime scripts are dedicated timing studies. Other results may include concurrent jobs.
 
 The `sgdGMF` comparisons use `sgdgmf.rank` with `type.reg = "glm"`, then `sgdgmf.fit` with AIRWLS and at most 50 iterations when the selected count lies in 1–7. Outside this interval the selected number is reported unchanged and model risk is missing. All 60 OHT ranks were outside the interval. Its risks are absent. An estimated common size and an omission of both nuisance designs are separate controls. For negative-binomial risk use the exact mean-to-mean formula in `simulate.R`. All log scores use natural logarithms.
-
-The ordered test also records 16 earlier synthetic archive matrices, five library-pool mixtures and one additional full-library mixture. The fixed Chen–Li rows for these sets come from the earlier solver with the same algorithm. A rerun through the package on one pool and one archive matrix reproduced all 12 counts and matched totals across the three criteria and two scopes. The independent public simulation can be run without these inputs. The calibration study used R 4.5 on 64-bit Windows. Some fits used the equivalent pre-optimisation implementation of rectangle deletion.
 
