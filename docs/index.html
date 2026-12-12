@@ -64,7 +64,7 @@
 <li>
 <strong>Signal-weighted effective dimensions</strong>: <span class="math inline">\omega(S) = (1 - E_0/S)_+</span> adjusts component penalties for uneven Fisher information across rows and columns above the noise edge <span class="math inline">E_0</span>, avoiding overfitting under pure noise.</li>
 <li>
-<strong>Fast linear-in-rank C++17 computation</strong>: adaptive doubling Krylov partial SVD (<code>RSpectra</code>) on the spectral path, provably monotone one-step Newton/Fisher cyclic updates costing <span class="math inline">O(np(k+q+r))</span> per sweep on the general path, and windowed updates on ordered 1-D grids.</li>
+<strong>Fast linear-in-rank C++17 computation with OpenMP</strong>: matrix-free adaptive doubling Krylov partial SVD (<code>RSpectra</code>) on sparse inputs—supporting column centring (<code>center = TRUE</code>), correlation PCA (<code>scale = TRUE</code>), and <code>X</code>/<code>Z</code> design projections <strong>without densifying</strong>—paired with OpenMP-parallelised (<code>ncores</code> argument, default half of detected CPU cores) provably monotone one-step Newton/Fisher cyclic updates costing <span class="math inline">O(np(k+q+r))</span> per sweep on the general path, and parallelised windowed updates on ordered 1-D grids.</li>
 </ol>
 <hr>
 <div class="section level2">
@@ -101,18 +101,26 @@
 <td>Adaptive doubling Krylov partial SVD</td>
 </tr>
 <tr>
-<td><strong>PCA</strong></td>
+<td><strong>Covariance PCA</strong></td>
 <td>Gaussian (Frobenius)</td>
 <td>Identity</td>
 <td><code>center = TRUE</code></td>
-<td>Projected Krylov SVD (<span class="math inline">X = \mathbf{1}_n</span>)</td>
+<td>Matrix-free Krylov SVD (no sparse densification)</td>
+</tr>
+<tr>
+<td><strong>Correlation PCA</strong></td>
+<td>Gaussian (Frobenius)</td>
+<td>Identity</td>
+<td><code>center = TRUE, scale = TRUE</code></td>
+<td>Matrix-free standardised Krylov SVD (<code>prcomp</code> scale)</td>
 </tr>
 <tr>
 <td><strong>Sparse PCA</strong></td>
 <td>Gaussian (Frobenius)</td>
 <td>Identity</td>
-<td><code>center = TRUE, sparse = "loadings"</code></td>
-<td>Kraft-coded exact <span class="math inline">\ell_0</span> C++17 cyclic + screening</td>
+<td>
+<code>center = TRUE, sparse = "loadings"</code> (+ optional <code>scale = TRUE</code>)</td>
+<td>Kraft-coded exact <span class="math inline">\ell_0</span> OpenMP C++17 cyclic</td>
 </tr>
 <tr>
 <td><strong>Biclustering / Sparse SVD</strong></td>
@@ -208,6 +216,10 @@
 <li>
 <strong>Euclidean &amp; Poisson-KL NMF</strong>: <code>0.163 s</code> (exact <span class="math inline">k = 4</span>) vs. <code>0.620 s</code> for <code>RcppML</code> 3-rep CV (<strong>3.8×</strong>), <code>6.34 s</code> for <code>NNLM</code> 3-fold CV (<strong>39×</strong>), and <code>24.64 s</code> for <code>NMF</code> Lee rank surveys (<strong>151×</strong>, <code>k = 2</code>) at <span class="math inline">240 \times 180</span>; Poisson-KL NMF selects exact <span class="math inline">k = 4</span> across all four sizes in <code>0.44–12.3 s</code> (<strong>2.8×–10.8×</strong> faster than <code>NNLM</code> MKL CV).</li>
 <li>
+<strong>Matrix-free sparse PCA &amp; correlation PCA (zero densification)</strong>: On a <span class="math inline">2{,}500 \times 2{,}500</span> sparse matrix (<code>0.73 MB</code> vs. <code>47.7 MB</code> dense), matrix-free <code>center = TRUE, scale = TRUE</code> recovers exact <span class="math inline">k = 5</span> in <strong><code>23 ms</code></strong> vs. <code>2.65 s</code> for dense <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale()</a></code> + full SVD (<strong>114× faster</strong>). On a <span class="math inline">94{,}655 \times 32{,}738</span> sparse matrix (<code>18.2 MB</code> sparse vs. <strong><code>23.6 GB</code></strong> if densified), matrix-free centred PCA finishes in <strong><code>0.49 s</code></strong> and correlation PCA in <strong><code>2.07 s</code></strong> (<code>k = 5</code>). Across 40 heterogeneous-scale replicates (10 noise columns with <span class="math inline">20\times</span> larger SD), correlation PCA (<code>scale = TRUE</code>) recovers <strong>40/40</strong> exact rank vs. <strong>0/40</strong> for unscaled covariance PCA.</li>
+<li>
+<strong>OpenMP multithreading (<code>ncores</code>)</strong>: Compiled C++17 updates scale deterministically across CPU cores (default <code>ncores = max(1L, round(parallel::detectCores() / 2))</code>; <code>8</code> cores on a 16-core machine) with bit-for-bit identical ranks: on <code>8</code> cores vs. <code>1</code> core, <strong>Itakura–Saito (Gamma) NMF</strong> speeds up <strong>3.9×</strong> (<code>21.2 s</code> → <strong><code>5.48 s</code></strong> at <span class="math inline">600 \times 450</span>), <strong>Poisson-KL NMF</strong> speeds up <strong>3.7–3.8×</strong> (<code>19.2 s</code> → <strong><code>5.23 s</code></strong>), <strong>10,000-cell NB2-NMF</strong> speeds up <strong>3.3×</strong> (<code>15.1 s</code> → <strong><code>4.62 s</code></strong>), and <strong>Poisson GMF</strong> speeds up <strong>2.7–2.8×</strong> (<code>2.08 s</code> → <strong><code>0.78 s</code></strong> at <span class="math inline">400 \times 300</span>, <strong>30×</strong> faster than 3-fold <code>sgdGMF</code> CV).</li>
+<li>
 <strong>High-dimensional Sparse PCA</strong>: linear <span class="math inline">O(np)</span> scaling from <strong>34 ms</strong> (<span class="math inline">p = 100</span>) to <strong>275 ms</strong> (<span class="math inline">p = 2{,}000</span>).</li>
 </ul>
 </div>
@@ -228,12 +240,12 @@
 <p>On the full 10-population human PBMC single-cell RNA-seq atlas (<a href="https://doi.org/10.1038/ncomms14049" class="external-link">Zheng et al., 2017</a>; <code>60,001,026</code> nonzeros), direct sparse SVD across all 32,738 genes takes <code>29.6 s</code>. Grouping genes into 64 KL-Bregman metagenes on a label-free pilot takes <code>3.57 s</code> (preserving every cell’s exact UMI total and additive structure while shrinking <code>723 MB</code> sparse counts to <code>48.5 MB</code> dense), allowing NB2-NMF across <strong>all 94,655 cells</strong> to finish in <strong>6.5 minutes</strong> (<code>11</code> components; <code>9–10</code> in three converged pilots). Across balanced 400-cell evaluations, 10-nearest-neighbour same-population purity rises from <strong>46.4%</strong> (all 32,738 genes; <code>25.9%</code> among T cells) to <strong>70.3%</strong> after metagene grouping and <strong>70.8%</strong> in the 11 NB2-NMF dimensions (<code>54.7%</code> among T cells; <a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-to-94655-human-blood-cells">Single-Cell Analysis</a>).</p>
 </div>
 <div class="section level3">
-<h3 id="id_5-reproducible-16-sample-8000-peak-gcms-deconvolution">5. Reproducible 16-Sample, 8,000-Peak GC/MS Deconvolution<a class="anchor" aria-label="anchor" href="#id_5-reproducible-16-sample-8000-peak-gcms-deconvolution"></a>
+<h3 id="id_5-reproducible-gcms-deconvolution-16-separate-500-peak-chromatograms">5. Reproducible GC/MS Deconvolution (16 Separate ~500-Peak Chromatograms)<a class="anchor" aria-label="anchor" href="#id_5-reproducible-gcms-deconvolution-16-separate-500-peak-chromatograms"></a>
 </h3>
 <div class="float">
 <img src="reference/figures/chromatography.png" alt="Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks"><div class="figcaption">Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks</div>
 </div>
-<p>Across 16 simulated GC/MS chromatograms (<span class="math inline">10{,}000 \text{ scans} \times 550 \text{ mass channels}</span>, 1,000 compounds from the public <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID Natural Products Atlas</a>, 8,000 planted peaks), identity-link Poisson <code>bestrankGMF(ordered = TRUE)</code>—with no peak-shape assumptions and <span class="math inline">K &gt; p</span>—matched <strong>7,995 / 8,000</strong> peaks (<span class="math inline">F_1 = 0.9977</span>, <code>MAE = 1.69</code> peaks/sample) under global Chen–Li on evenly spaced times. Under crowded retention-index co-elution, global prediction fitted <code>8,010</code> peaks with <code>7,147</code> one-to-one spectral+elution matches (<span class="math inline">F_1 = 0.8928</span>), showing why joint spectral and profile matching is needed alongside peak counts (<a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#reproducible-8000-peak-gcms-deconvolution">GC/MS Benchmark</a>).</p>
+<p>Across 16 separate replicate GC/MS chromatograms (<span class="math inline">10{,}000 \text{ scans} \times 550 \text{ mass channels}</span> each, containing <code>479–517</code> peaks per sample drawn from 1,000 compounds in the public <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID Natural Products Atlas</a>, <code>8,000</code> peak occurrences total across the 16 individual runs), identity-link Poisson <code>bestrankGMF(ordered = TRUE)</code>—fitted <strong>sample by sample</strong> with no peak-shape assumptions (<code>5.0 s</code> per chromatogram on 8 cores)—matched <strong>7,995 / 8,000</strong> peaks (<span class="math inline">F_1 = 0.9977</span>, <code>MAE = 1.69</code> peaks/sample) under global Chen–Li on evenly spaced times. Under crowded retention-index co-elution, global prediction fitted <code>8,010</code> peaks with <code>7,147</code> one-to-one spectral+elution matches (<span class="math inline">F_1 = 0.8928</span>, <code>13.7 s</code> per chromatogram on 8 cores), showing why joint spectral and profile matching is needed alongside peak counts (<a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#reproducible-gcms-deconvolution">GC/MS Benchmark</a>).</p>
 <hr>
 </div>
 </div>
@@ -319,7 +331,11 @@
 <span><span class="co"># 2. Exact finite-sample Wishart support detection (499 bidiagonal draws)</span></span>
 <span><span class="va">supp</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, ic <span class="op">=</span> <span class="st">"support"</span>, null_draws <span class="op">=</span> <span class="fl">499</span><span class="op">)</span></span>
 <span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>pred_k <span class="op">=</span> <span class="va">pred</span><span class="op">$</span><span class="va">k</span>, supp_k <span class="op">=</span> <span class="va">supp</span><span class="op">$</span><span class="va">k</span>, mse_raw <span class="op">=</span> <span class="va">mse_raw</span>, mse_shrunk <span class="op">=</span> <span class="va">mse_shrunk</span><span class="op">)</span></span></code></pre></div>
+<span><span class="co"># 3. Correlation PCA (standardised variables; matrix-free on sparse dgCMatrix)</span></span>
+<span><span class="va">cor_pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, center <span class="op">=</span> <span class="cn">TRUE</span>, scale <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>pred_k <span class="op">=</span> <span class="va">pred</span><span class="op">$</span><span class="va">k</span>, supp_k <span class="op">=</span> <span class="va">supp</span><span class="op">$</span><span class="va">k</span>, cor_k <span class="op">=</span> <span class="va">cor_pca</span><span class="op">$</span><span class="va">k</span>,</span>
+<span>  mse_raw <span class="op">=</span> <span class="va">mse_raw</span>, mse_shrunk <span class="op">=</span> <span class="va">mse_shrunk</span><span class="op">)</span></span></code></pre></div>
 </div>
 <div class="section level3">
 <h3 id="high-dimensional-sparse-pca">High-Dimensional Sparse PCA<a class="anchor" aria-label="anchor" href="#high-dimensional-sparse-pca"></a>

@@ -1,0 +1,9 @@
+"layout","ic","ncores","k","seconds"
+"regular","chen_li",1,517,11.33
+"regular","chen_li",4,517,6.26
+"regular","chen_li",8,517,5
+"regular","chen_li",16,517,5.45
+"ri","prediction",1,499,24.74
+"ri","prediction",4,499,15.96
+"ri","prediction",8,499,13.74
+"ri","prediction",16,499,14.46

@@ -4,6 +4,9 @@
 #include <cmath>
 #include <limits>
 #include <algorithm>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 namespace {
 struct Model {
   // 0 Gaussian, 1 Poisson, 2 binomial, 3 Gamma, 4 IG, 5 NB2.
@@ -18,7 +21,7 @@ struct Model {
       case 2: d=-1./(e*e);return 1./e;
       case 3: d=2*e;return e*e;
       case 4: a=std::exp(-std::abs(e)); d=a/((1.+a)*(1.+a)); return e>=0?1./(1.+a):a/(1.+a);
-      case 5: d=R::dnorm(e,0.,1.,0);return R::pnorm(e,0.,1.,1,0);
+      case 5: d=std::exp(-0.5*e*e)*0.39894228040143267794; return 0.5*std::erfc(-e*0.70710678118654752440);
       case 6: a=std::exp(e);d=a*std::exp(-a);return -std::expm1(-a);
       case 7: d=1./(M_PI*(1+e*e));return .5+std::atan(e)/M_PI;
       default: m=1./std::sqrt(e);d=-m/(2*e);return m;
@@ -49,17 +52,21 @@ struct Model {
 };
 }
 // One alternating Fisher/Newton scoring sweep. All other components stay in
-// the offset. Residual changes are made only after exact deviance certification
+// the offset. Residual changes are made only after exact deviance guarantees
 // (closed-form Gaussian, self-bounded log-curvature for canonical/log links)
-// or an explicit backtracking check.
+// or an explicit backtracking check. OpenMP parallelises independent rows or
+// columns while keeping floating-point summation order identical to 1 thread.
 // [[Rcpp::export]]
 Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     Rcpp::NumericMatrix eta0,Rcpp::NumericMatrix U0,Rcpp::NumericMatrix V0,
-    Rcpp::NumericVector cfg,Rcpp::NumericVector prices,bool positive,int cycles,int side=0) {
+    Rcpp::NumericVector cfg,Rcpp::NumericVector prices,bool positive,int cycles,int side=0,
+    int ncores=1) {
   Model M(cfg);
   auto U=Rcpp::clone(U0),V=Rcpp::clone(V0),eta=Rcpp::clone(eta0);
   if(y.size()>2147483647)Rcpp::stop("Dense coordinate kernel requires fewer than 2^31 cells.");
   int n=y.nrow(),p=y.ncol(),k=U.ncol();
+  if(ncores<1)ncores=1;
+  const bool use_omp = (ncores > 1) && (static_cast<long long>(n) * p >= 4096LL);
   std::vector<int> rows;
   rows.reserve(std::max(n,p));
   std::vector<double> gvec, hvec, lowvec, highvec, stepv;
@@ -72,7 +79,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
   const double *py=y.begin(), *pw=w.begin();
   double *pe=eta.begin();
 
-  auto fallback_update = [&](bool score, int j, const double* x, double* b, double price, double& maxchange) {
+  auto fallback_update = [&](bool score, int j, const double* x, double* b, double price) -> double {
     auto idx=[&](int i){return score?j+i*n:i+j*n;};
     double old=b[j],g=0,h=0,loss=0,zero=0;
     double lower=positive?0.:-INFINITY, upper=INFINITY;
@@ -87,7 +94,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
       double l=(M.lo-base)/x[i],u=(M.hi-base)/x[i];
       lower=std::max(lower,std::min(l,u));upper=std::min(upper,std::max(l,u));
     }
-    if(!(h>0.)||!std::isfinite(g)||lower>upper)return;
+    if(!(h>0.)||!std::isfinite(g)||lower>upper)return 0.;
     if(old==0)zero=loss;
     double v=std::max(lower,std::min(upper,old+g/h)),value=loss;
     for(int bt=0;bt<=25;++bt){
@@ -103,12 +110,14 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
       v=.5*(old+v);
     }
     if(price>0 && zero-value<=price)v=0.;
-    if(v==old) return;
+    if(v==old) return 0.;
+    double chg=0.;
     for(int i:rows){
       pe[idx(i)]+=x[i]*(v-old);
-      maxchange=std::max(maxchange,std::abs(x[i]*(v-old)));
+      chg=std::max(chg,std::abs(x[i]*(v-old)));
     }
     b[j]=v;
+    return chg;
   };
 
   for(bool score:{false,true}) for(int pass=0;pass<cycles;++pass) {
@@ -126,6 +135,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
       rows.clear();
       for(int i=0;i<nlen;++i) if(x[i]!=0.)rows.push_back(i);
       if(rows.empty()){std::fill(b,b+ncoef,0.);continue;}
+      const int nrows = static_cast<int>(rows.size());
 
       // Fast path 1: Exact closed-form Gaussian identity (dense, nonnegative, or L0-sparse).
       if(gauss_exact){
@@ -133,6 +143,25 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
         for(int i:rows) maxx=std::max(maxx,std::abs(x[i]));
         if(score){
           gvec.assign(n,0.); hvec.assign(n,0.);
+#ifdef _OPENMP
+          #pragma omp parallel num_threads(ncores) if(use_omp && n >= 64)
+          {
+            int tid = omp_get_thread_num();
+            int nth = omp_get_num_threads();
+            int j0 = (n * tid) / nth;
+            int j1 = (n * (tid + 1)) / nth;
+            for(int ri=0; ri<nrows; ++ri){
+              int i = rows[ri];
+              const double xi=x[i], xi2=xi*xi;
+              const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
+              for(int j=j0;j<j1;++j){
+                double wj=wi[j];
+                gvec[j]+=wj*xi*(yi[j]-ei[j]);
+                hvec[j]+=wj*xi2;
+              }
+            }
+          }
+#else
           for(int i:rows){
             const double xi=x[i], xi2=xi*xi;
             const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
@@ -142,6 +171,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               hvec[j]+=wj*xi2;
             }
           }
+#endif
           stepv.assign(n,0.);
           bool anychg=false;
           for(int j=0;j<n;++j){
@@ -157,18 +187,38 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             }
           }
           if(anychg){
+#ifdef _OPENMP
+            #pragma omp parallel num_threads(ncores) if(use_omp && n >= 64)
+            {
+              int tid = omp_get_thread_num();
+              int nth = omp_get_num_threads();
+              int j0 = (n * tid) / nth;
+              int j1 = (n * (tid + 1)) / nth;
+              for(int ri=0; ri<nrows; ++ri){
+                int i = rows[ri];
+                const double xi=x[i];
+                double *ei=pe+i*n;
+                for(int j=j0;j<j1;++j) if(stepv[j]!=0.) ei[j]+=xi*stepv[j];
+              }
+            }
+#else
             for(int i:rows){
               const double xi=x[i];
               double *ei=pe+i*n;
               for(int j=0;j<n;++j) if(stepv[j]!=0.) ei[j]+=xi*stepv[j];
             }
+#endif
           }
         } else {
+#ifdef _OPENMP
+          #pragma omp parallel for schedule(static) num_threads(ncores) reduction(max:maxchange) if(use_omp && p >= 32)
+#endif
           for(int j=0;j<p;++j){
             const double *yj=py+j*n, *wj=pw+j*n;
             double *ej=pe+j*n;
             double g=0., h=0.;
-            for(int i:rows){
+            for(int ri=0;ri<nrows;++ri){
+              int i=rows[ri];
               double xi=x[i], wi=wj[i];
               g+=wi*xi*(yj[i]-ej[i]);
               h+=wi*xi*xi;
@@ -179,7 +229,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;
             if(st!=0.){
-              for(int i:rows) ej[i]+=x[i]*st;
+              for(int ri=0;ri<nrows;++ri){int i=rows[ri]; ej[i]+=x[i]*st;}
               b[j]=v;
               maxchange=std::max(maxchange,maxx*std::abs(st));
             }
@@ -188,11 +238,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
         continue;
       }
 
-      // Fast path 2: Self-bounded log-curvature 1-pass certified Newton descent.
-      // For log-Poisson, logit-Binomial, log-NB2 (observed Hessian), and log-Gamma
-      // (observed Hessian), |d/deta log f''(eta)| <= 1 everywhere. Thus for any
-      // feasible projected Newton step with r = ||x||_inf * |Delta| <= 1.75,
-      // (exp(r)-1-r)/r^2 < 1 guarantees exact deviance descent without backtracking.
+      // Fast path 2: Self-bounded log-curvature 1-step monotone Newton descent.
       const bool certify = (price==0.) && logcurv_family;
       if(certify){
         double maxx=0.;
@@ -200,6 +246,56 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
         if(score){
           gvec.assign(n,0.); hvec.assign(n,0.);
           lowvec.assign(n,INFINITY); highvec.assign(n,-INFINITY);
+#ifdef _OPENMP
+          #pragma omp parallel num_threads(ncores) if(use_omp && n >= 64)
+          {
+            int tid = omp_get_thread_num();
+            int nth = omp_get_num_threads();
+            int j0 = (n * tid) / nth;
+            int j1 = (n * (tid + 1)) / nth;
+            for(int ri=0; ri<nrows; ++ri){
+              int i = rows[ri];
+              const double xi=x[i];
+              const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
+              if(M.family==1){
+                for(int j=j0;j<j1;++j){
+                  double e=ei[j], mu=std::exp(e), wx=xi*wi[j];
+                  gvec[j]+=wx*(yi[j]-mu);
+                  hvec[j]+=wx*xi*mu;
+                  if(e<lowvec[j])lowvec[j]=e;
+                  if(e>highvec[j])highvec[j]=e;
+                }
+              } else if(M.family==2){
+                for(int j=j0;j<j1;++j){
+                  double e=ei[j], a=std::exp(-std::abs(e));
+                  double mu=e>=0.?1./(1.+a):a/(1.+a), v=mu*(1.-mu), wx=xi*wi[j];
+                  gvec[j]+=wx*(yi[j]-mu);
+                  hvec[j]+=wx*xi*v;
+                  if(e<lowvec[j])lowvec[j]=e;
+                  if(e>highvec[j])highvec[j]=e;
+                }
+              } else if(M.family==5){
+                const double th=M.theta;
+                for(int j=j0;j<j1;++j){
+                  double e=ei[j], mu=std::exp(e), inv=1./(th+mu);
+                  double t=th*inv, pr=mu*inv, wx=xi*wi[j];
+                  gvec[j]+=wx*t*(yi[j]-mu);
+                  hvec[j]+=wx*xi*(yi[j]+th)*t*pr;
+                  if(e<lowvec[j])lowvec[j]=e;
+                  if(e>highvec[j])highvec[j]=e;
+                }
+              } else { // Gamma log
+                for(int j=j0;j<j1;++j){
+                  double e=ei[j], ye=yi[j]*std::exp(-e), wx=xi*wi[j];
+                  gvec[j]+=wx*(ye-1.);
+                  hvec[j]+=wx*xi*ye;
+                  if(e<lowvec[j])lowvec[j]=e;
+                  if(e>highvec[j])highvec[j]=e;
+                }
+              }
+            }
+          }
+#else
           for(int i:rows){
             const double xi=x[i];
             const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
@@ -240,6 +336,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               }
             }
           }
+#endif
           stepv.assign(n,0.);
           fb.clear();
           bool anychg=false;
@@ -260,27 +357,54 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             fb.push_back(j);
           }
           if(anychg){
+#ifdef _OPENMP
+            #pragma omp parallel num_threads(ncores) if(use_omp && n >= 64)
+            {
+              int tid = omp_get_thread_num();
+              int nth = omp_get_num_threads();
+              int j0 = (n * tid) / nth;
+              int j1 = (n * (tid + 1)) / nth;
+              for(int ri=0; ri<nrows; ++ri){
+                int i = rows[ri];
+                const double xi=x[i];
+                double *ei=pe+i*n;
+                for(int j=j0;j<j1;++j) if(stepv[j]!=0.) ei[j]+=xi*stepv[j];
+              }
+            }
+#else
             for(int i:rows){
               const double xi=x[i];
               double *ei=pe+i*n;
               for(int j=0;j<n;++j) if(stepv[j]!=0.) ei[j]+=xi*stepv[j];
             }
+#endif
           }
-          for(int j:fb) fallback_update(true,j,x,b,price,maxchange);
+          const int nfb = static_cast<int>(fb.size());
+#ifdef _OPENMP
+          #pragma omp parallel for schedule(static) num_threads(ncores) reduction(max:maxchange) if(use_omp && nfb >= 32)
+#endif
+          for(int idx_fb=0; idx_fb<nfb; ++idx_fb){
+            maxchange=std::max(maxchange, fallback_update(true,fb[idx_fb],x,b,price));
+          }
         } else {
+#ifdef _OPENMP
+          #pragma omp parallel for schedule(static) num_threads(ncores) reduction(max:maxchange) if(use_omp && p >= 32)
+#endif
           for(int j=0;j<p;++j){
             const double *yj=py+j*n, *wj=pw+j*n;
             double *ej=pe+j*n;
             double old=b[j], g=0., h=0., low=INFINITY, high=-INFINITY;
             if(M.family==1){
-              for(int i:rows){
+              for(int ri=0;ri<nrows;++ri){
+                int i=rows[ri];
                 double e=ej[i], mu=std::exp(e), xi=x[i], wx=xi*wj[i];
                 g+=wx*(yj[i]-mu); h+=wx*xi*mu;
                 if(e<low)low=e;
                 if(e>high)high=e;
               }
             } else if(M.family==2){
-              for(int i:rows){
+              for(int ri=0;ri<nrows;++ri){
+                int i=rows[ri];
                 double e=ej[i], a=std::exp(-std::abs(e));
                 double mu=e>=0.?1./(1.+a):a/(1.+a), v=mu*(1.-mu), xi=x[i], wx=xi*wj[i];
                 g+=wx*(yj[i]-mu); h+=wx*xi*v;
@@ -289,7 +413,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               }
             } else if(M.family==5){
               const double th=M.theta;
-              for(int i:rows){
+              for(int ri=0;ri<nrows;++ri){
+                int i=rows[ri];
                 double e=ej[i], mu=std::exp(e), inv=1./(th+mu);
                 double t=th*inv, pr=mu*inv, xi=x[i], wx=xi*wj[i];
                 g+=wx*t*(yj[i]-mu); h+=wx*xi*(yj[i]+th)*t*pr;
@@ -297,7 +422,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
                 if(e>high)high=e;
               }
             } else { // Gamma log
-              for(int i:rows){
+              for(int ri=0;ri<nrows;++ri){
+                int i=rows[ri];
                 double e=ej[i], ye=yj[i]*std::exp(-e), xi=x[i], wx=xi*wj[i];
                 g+=wx*(ye-1.); h+=wx*xi*ye;
                 if(e<low)low=e;
@@ -310,21 +436,26 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               double st=next-old, r=maxx*std::abs(st);
               if(r<=1.75 && low-r>=M.lo && high+r<=M.hi){
                 if(st!=0.){
-                  for(int i:rows) ej[i]+=x[i]*st;
+                  for(int ri=0;ri<nrows;++ri){int i=rows[ri]; ej[i]+=x[i]*st;}
                   b[j]=next;
                   maxchange=std::max(maxchange,r);
                 }
                 continue;
               }
             }
-            fallback_update(false,j,x,b,price,maxchange);
+            maxchange=std::max(maxchange, fallback_update(false,j,x,b,price));
           }
         }
         continue;
       }
 
       // General checked Fisher update (arbitrary links / L0-sparse non-Gaussian).
-      for(int j=0;j<ncoef;++j) fallback_update(score,j,x,b,price,maxchange);
+#ifdef _OPENMP
+      #pragma omp parallel for schedule(static) num_threads(ncores) reduction(max:maxchange) if(use_omp && ncoef >= 32)
+#endif
+      for(int j=0;j<ncoef;++j){
+        maxchange=std::max(maxchange, fallback_update(score,j,x,b,price));
+      }
     }
     if(maxchange<1e-8)break;
   }

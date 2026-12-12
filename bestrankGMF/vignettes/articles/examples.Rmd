@@ -9,7 +9,7 @@ Choose `ic = "prediction"` (default) to minimise mean-matrix reconstruction risk
 
 | Factorisation Regime | Key Arguments to `bestrankGMF()` | Worked Section |
 |---|---|---|
-| **Truncated SVD & PCA** | `family = gaussian()` + `center = FALSE / TRUE` | [1. Truncated SVD & PCA](#truncated-svd-and-principal-component-analysis) |
+| **Truncated SVD, Covariance & Correlation PCA** | `family = gaussian()` + `center`, `scale` (matrix-free on sparse `dgCMatrix`) | [1. Truncated SVD & PCA](#truncated-svd-and-principal-component-analysis) |
 | **High-Dimensional Sparse PCA** | `center = TRUE, sparse = "loadings"` | [2. High-Dimensional Sparse PCA](#high-dimensional-sparse-pca) |
 | **Exponential-Family GMF** | `gmf_nb()`, `binomial()`, `X`, `Z`, `offset`, `trials`, `blocks` | [3. Exponential-Family GMF](#exponential-family-gmf-with-covariates-and-offsets) |
 | **NMF Across Bregman Divergences** | `nonnegative = TRUE` under `gaussian`, `poisson("identity")`, `Gamma("identity")`, `binomial("logit")` | [4. NMF Across Bregman Divergences](#nonnegative-matrix-factorisation-across-bregman-divergences) |
@@ -29,16 +29,22 @@ M <- tcrossprod(U, V)
 
 ## 1. Truncated SVD and Principal Component Analysis
 
-With `family = gaussian("identity")` and unconstrained signed factors, `bestrankGMF()` uses adaptive doubling Krylov partial SVD (`RSpectra`, falling back to full SVD on small matrices) to recover the globally optimal rank without computing the full spectrum. Setting `center = TRUE` projects out column means ($X = \mathbf{1}_n$) prior to rank selection, yielding automatic-rank PCA.
+With `family = gaussian("identity")` and unconstrained signed factors, `bestrankGMF()` uses adaptive doubling Krylov partial SVD (`RSpectra`, falling back to full SVD on small matrices) to recover the globally optimal rank without computing the full spectrum. Setting `center = TRUE` removes column means (covariance PCA), and adding `scale = TRUE` standardises each variable to unit sample variance (correlation PCA). On sparse `Matrix::dgCMatrix` inputs, centring, standardisation, and `X`/`Z` projections are all evaluated through matrix-free linear operators $Y_s x = Y(s^{-1} \odot x) - (\mu^\top (s^{-1} \odot x))\mathbf{1}_n$ and zero-copy C++17 column sums of squares, so sparse matrices are never densified. Control OpenMP threads for compiled C++17 updates via `ncores` (defaulting to `max(1L, round(parallel::detectCores() / 2))`).
 
 ```{r gaussian}
 draw <- function() M + matrix(rnorm(n * p), n)
 Y <- draw()
 
-# Prediction-optimal PCA (algebraically exact Gavish–Donoho hard threshold)
+# Prediction-optimal covariance PCA (exact Gavish–Donoho hard threshold)
 f <- bestrankGMF(Y, dispersion = 1, center = TRUE)
 f
 head(f$trace)
+
+# Correlation PCA under heterogeneous column scales (10x noise columns)
+col_sd <- c(rep(10, 5), rep(1, p - 5))
+Y_het <- sweep(Y, 2, col_sd, "*")
+f_cor <- bestrankGMF(Y_het, center = TRUE, scale = TRUE)
+c(correlation_pca_k = f_cor$k, orig_scale_mse = mean((predict(f_cor) - sweep(M, 2, col_sd, "*"))^2))
 
 # Finite-sample Wishart support detection (499 bidiagonal draws, known variance)
 g <- bestrankGMF(Y, dispersion = 1, center = TRUE,
@@ -234,4 +240,4 @@ run_atlas()
 collect_atlas()
 ```
 
-See [Benchmarks](benchmarks.html#reproducible-8000-peak-gcms-deconvolution) for per-sample peak counts, one-to-one spectral/elution matching, and crowding diagnostics.
+See [Benchmarks](benchmarks.html#reproducible-gcms-deconvolution) for per-sample peak counts, one-to-one spectral/elution matching, and crowding diagnostics.

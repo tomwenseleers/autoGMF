@@ -171,7 +171,47 @@ the rank-<span class="math inline">k</span> truncated SVD.</em></p>
 identically (so <code>center = TRUE</code> with
 <code>sparse = "scores"</code> fits column intercepts without destroying
 zeros in <span class="math inline">U</span>).</p>
+<div class="section level3">
+<h3 id="matrix-free-sparse-centring-correlation-pca-and-openmp-parallelism">Matrix-Free Sparse Centring, Correlation PCA, and OpenMP
+Parallelism<a class="anchor" aria-label="anchor" href="#matrix-free-sparse-centring-correlation-pca-and-openmp-parallelism"></a>
+</h3>
+<p>When <span class="math inline">Y</span> is a sparse
+<code>Matrix::dgCMatrix</code>, explicitly subtracting column means
+<span class="math inline">\mathbf{1}_n \mu^\top</span> or projecting off
+<span class="math inline">X, Z</span> would turn every zero into a
+nonzero entry and densify the matrix. On the spectral path,
+<code>bestrankGMF</code> avoids densification completely by passing
+matrix-free forward and transpose operators to
+<code><a href="https://rdrr.io/pkg/RSpectra/man/svds.html" class="external-link">RSpectra::svds()</a></code>:</p>
+<p><span class="math display">
+(Y_s) x = Y(s^{-1} \odot x) - \bigl(\mu^\top(s^{-1} \odot
+x)\bigr)\mathbf{1}_n, \qquad
+(Y_s)^\top w = s^{-1} \odot \bigl(Y^\top w - (\mathbf{1}_n^\top
+w)\mu\bigr),
+</span></p>
+<p>with column means <span class="math inline">\mu</span> and exact
+cancellation-free column sums of squares <span class="math inline">\sum_{i : Y_{ij} \ne 0}(Y_{ij} - \mu_j)^2 + (n -
+m_j)\mu_j^2</span> computed in a single zero-copy C++17 pass
+(<code>sparse_col_ssq</code>), giving <span class="math inline">O(\mathrm{nnz}(Y) + n + p)</span> work and <span class="math inline">O(n + p)</span> extra memory per Krylov product.
+Setting <code>center = TRUE, scale = TRUE</code> sets <span class="math inline">s_j = \sqrt{\frac{1}{n-1}\sum_i (Y_{ij} -
+\mu_j)^2}</span> (with zero-variance columns kept at <span class="math inline">0</span> and scale <span class="math inline">1</span>), yielding exact <strong>correlation
+PCA</strong> whose singular values satisfy <span class="math inline">d_j^2 / (n - 1) =
+\lambda_j(\operatorname{cor}(Y))</span>, and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> maps
+fitted values back to original data units via <span class="math inline">\widehat{Y} = \mathbf{1}_n \mu^\top +
+(\widehat{U}\widehat{V}^\top)\operatorname{diag}(s)</span>. The same
+matrix-free operator applies to sparse <code>X</code>/<code>Z</code>
+projections <span class="math inline">(M_X Y M_Z)x</span>.</p>
+<p>Because holding one factor side fixed makes all row updates (<span class="math inline">u_{1d}, \dots, u_{nd}</span>) or column updates
+(<span class="math inline">v_{1d}, \dots, v_{pd}</span>) mutually
+independent, all compiled C++17 kernels (<code>coordinate_sweep</code>,
+<code>ordered_fit</code>, <code>white_edges</code>, and
+<code>sparse_col_ssq</code>) parallelise across CPU cores via OpenMP
+(<code>ncores</code>, defaulting to
+<code>max(1L, round(parallel::detectCores() / 2))</code>) while
+preserving exact single-thread summation order and deterministic
+output.</p>
 <hr>
+</div>
 </div>
 <div class="section level2">
 <h2 id="local-fisher-geometry-effective-dimensions-and-support-coding">2. Local Fisher Geometry, Effective Dimensions, and Support

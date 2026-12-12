@@ -1,6 +1,6 @@
 # Nonnegative time profiles with an additive mean and fixed background.
 .ordered <- function(y,phi,offset,cap,radius=40L,sweeps=6L,rounds=1L,cutoff=6,
-                     prices=NULL,materialize=FALSE,merge=TRUE,ic="chen_li",scope="local",alpha=.05,P) {
+                     prices=NULL,materialize=FALSE,merge=TRUE,ic="chen_li",scope="local",alpha=.05,P,ncores=1L) {
   n <- nrow(y); p <- ncol(y)
   if(length(radius)!=1L || !is.finite(radius) || radius<2 || radius>=n ||
       radius!=as.integer(radius) || cutoff<=0 || rounds<0) stop("Check ordered support radius, rounds and cutoff.")
@@ -22,7 +22,7 @@
   mode <- match(ic,c("prediction","support"),0L)
   r <- kernel(y/unit,b,auto,radius,cap,prices[1],prices[2],prices[3],sweeps,rounds,
               cutoff,merge,mode,scope=="local",alpha,P$id,phi/unit,P$theta,P$hi,
-              trials,if(P$id<0L)unclass(P$f) else list())
+              trials,if(P$id<0L)unclass(P$f) else list(),ncores)
   k <- length(r$centers)
   i <- which(r$local>0,arr.ind=TRUE)
   U <- Matrix::sparseMatrix(i=i[,1]+r$centers[i[,2]]-radius-1L,j=i[,2],

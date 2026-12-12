@@ -32,15 +32,19 @@ bestrankGMF(
   init = NULL,
   tol = 1e-06,
   center = FALSE,
+  scale = FALSE,
   materialize = NULL,
   compiled = TRUE,
   bounds = NULL,
-  peak_cutoff = 6
+  peak_cutoff = 6,
+  ncores = NULL
 )
 }
 \arguments{
 \item{y}{Numeric matrix. Use proportions for binomial responses. Sparse
-input (\code{Matrix::dgCMatrix}) is supported for uncentred Gaussian SVD.
+input (\code{Matrix::dgCMatrix}) is supported on the Gaussian SVD/PCA path,
+including \code{center = TRUE}, \code{scale = TRUE}, and \code{X}/\code{Z}
+designs via matrix-free operators without densifying \code{y}.
 Ordered input is densified.}
 
 \item{family}{A scalar R family or constructor, or \code{\link{gmf_nb}}.}
@@ -131,7 +135,16 @@ The result is a sensitivity analysis under fitted nuisance effects.}
 
 \item{center}{Centre columns (equivalent to a column-specific intercept) for
 signed dense or sparse models without \code{X}/\code{Z} designs (e.g., PCA
-and Sparse PCA).}
+and Sparse PCA). Applied matrix-free on sparse \code{dgCMatrix} inputs.}
+
+\item{scale}{Logical. Standardise columns to unit variance (sample SD when
+\code{center = TRUE}, giving correlation PCA; root mean square when
+\code{center = FALSE}) for signed Gaussian identity models without
+\code{X}/\code{Z} designs, offsets, or explicit intercepts. Constant
+zero-variance columns remain zero with stored scale 1. Applied matrix-free
+on sparse \code{dgCMatrix} inputs without densifying. Factors \code{U, V}
+are returned on the standardised scale and \code{predict()} maps them back
+to the original data units.}
 
 \item{materialize}{Store fitted matrices. Defaults to \code{FALSE} on sparse
 inputs and ordered fits.}
@@ -145,6 +158,13 @@ variance or link functions with built-in names. Ordered fits require \code{TRUE}
 in ordered fits. Lower values propose more windows. This proposal
 threshold does not replace the information criterion.
 Requires nonnegativity and always applies entrywise selection.}
+
+\item{ncores}{Positive integer number of OpenMP threads for compiled C++17
+kernels (cyclic coordinate updates, sparse column statistics, Wishart
+calibration, and ordered baseline estimation). Leave \code{NULL} to use
+\code{max(1L, round(parallel::detectCores() / 2))} (capped at 2 when
+\code{_R_CHECK_LIMIT_CORES_} is set). Results are deterministic across
+thread counts.}
 }
 \value{
 An object of class \code{bestrankGMF}. Components include count
@@ -164,12 +184,17 @@ grids or cubic \eqn{O(k^3)} factor inversions.
 Classical and generalised factorisations arise as special cases of one
 penalised-deviance framework:
 \itemize{
-  \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
-    \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
-    \code{center = FALSE} (SVD) or \code{center = TRUE} (PCA). Uses adaptive
-    doubling Krylov partial SVD (\pkg{RSpectra}) when available.
+  \item \strong{Truncated SVD, Covariance PCA & Correlation PCA}:
+    \code{family = gaussian("identity")}, \code{nonnegative = FALSE},
+    \code{sparse = FALSE}, with \code{center = FALSE} (SVD),
+    \code{center = TRUE} (covariance PCA), or
+    \code{center = TRUE, scale = TRUE} (correlation PCA). Uses adaptive
+    doubling Krylov partial SVD (\pkg{RSpectra}) with matrix-free linear
+    operators on sparse \code{Matrix::dgCMatrix} inputs so centring,
+    standardisation, and \code{X}/\code{Z} projections never densify the matrix.
   \item \strong{Sparse PCA & Biclustering}: \code{family = gaussian("identity")},
-    \code{sparse = "loadings"} (sparse loadings, dense centred scores) or
+    \code{sparse = "loadings"} (sparse loadings, dense centred scores; add
+    \code{scale = TRUE} for standardised/correlation Sparse PCA) or
     \code{sparse = "both"} (biclustering), with \code{center = TRUE}.
   \item \strong{Exponential-Family GMF}: arbitrary exponential dispersion
     families (\code{poisson()}, \code{binomial()}, \code{\link{gmf_nb}()},

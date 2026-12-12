@@ -6,6 +6,9 @@
 #include <cmath>
 #include <algorithm>
 #include <numeric>
+#ifdef _OPENMP
+#include <omp.h>
+#endif
 using namespace Rcpp;
 namespace {
 using Vec=std::vector<double>;
@@ -22,16 +25,23 @@ double quant(Vec& x,double q) {
 }
 // Estimate the quiet level from lower quantiles of pooled counts.
 // This pilot is fixed before any comparison of component counts.
-void floor_est(const NumericMatrix &Y, NumericMatrix &B) {
+void floor_est(const NumericMatrix &Y, NumericMatrix &B, int ncores=1) {
  int n=Y.nrow(), p=Y.ncol(), blocks=std::max(1,n/600);
+ const double* py = Y.begin();
+ double* pb = B.begin();
+#ifdef _OPENMP
+ #pragma omp parallel for schedule(static) num_threads(ncores) if(ncores > 1 && p >= 32)
+#endif
  for(int j=0;j<p;++j) {
+   const double* yj = py + static_cast<size_t>(j)*n;
+   double* bj = pb + static_cast<size_t>(j)*n;
    Vec b(blocks);
    for(int h=0;h<blocks;++h) {
      int l=n*h/blocks,r=n*(h+1)/blocks;
      Vec x; int z=0;
      for(int i=l;i<r;i+=4) {
        double s=0;
-       for(int a=i;a<std::min(i+4,r);++a){s+=Y(a,j);z+=(Y(a,j)==0);}
+       for(int a=i;a<std::min(i+4,r);++a){s+=yj[a];z+=(yj[a]==0);}
        x.push_back(s*4/std::min(4,r-i));
      }
      double zero=double(z)/(r-l);
@@ -43,7 +53,7 @@ void floor_est(const NumericMatrix &Y, NumericMatrix &B) {
      double s=(i+.5)*blocks/n-.5;
      int l=std::max(0,int(std::floor(s))), r=std::min(blocks-1,l+1);
      double frac=std::max(0.,s-l);
-     B(i,j)=(1-frac)*b[l]+frac*b[r];
+     bj[i]=(1-frac)*b[l]+frac*b[r];
    }
  }
 }
@@ -108,11 +118,10 @@ struct Workspace {
  NumericMatrix Y,eta,base;
  const Noise& noise;
  int mode=0;bool local=true;double alpha=.05;
- int n,p,R;
+ int n,p,R,ncores=1;
  double tu,tv,charge;
- std::vector<Point> buf;
- Workspace(NumericMatrix y,NumericMatrix b,int radius,double su,double sv,double tax,const Noise& law):
-   Y(y),eta(clone(b)),base(b),noise(law),n(y.nrow()),p(y.ncol()),R(radius),tu(su),tv(sv),charge(tax) {buf.reserve(std::max(2*R+1,p));}
+ Workspace(NumericMatrix y,NumericMatrix b,int radius,double su,double sv,double tax,const Noise& law,int nc=1):
+   Y(y),eta(clone(b)),base(b),noise(law),n(y.nrow()),p(y.ncol()),R(radius),ncores(std::max(1,nc)),tu(su),tv(sv),charge(tax) {}
  double pen(const Part& a,double* diag=nullptr) const {
    int s=nnz(a.u),t=nnz(a.v);
    if(!s||!t)return 0.;
@@ -145,7 +154,7 @@ struct Workspace {
  // A noncanonical identity link need not give a concave likelihood.
  // Fisher scoring proposes a feasible coefficient. Keep only an actual
  // improvement, and finally compare to deleting this particular entry.
- double choose_other(double old,double cost) const {
+ double choose_other(const std::vector<Point>& buf,double old,double cost) const {
    if(buf.empty())return 0.;
    double upper=noise.upper;
    if(std::isfinite(upper)){
@@ -182,8 +191,8 @@ struct Workspace {
    return value>cost?v:0.;
  }
  // For Poisson the score is decreasing and admits a finite upper bracket.
- double choose(double old,double cost) const {
-   if(noise.id!=1)return choose_other(old,cost);
+ double choose(const std::vector<Point>& buf,double old,double cost) const {
+   if(noise.id!=1)return choose_other(buf,old,cost);
    double total=0,area=0,at0=0,extra=0;
    for(auto z:buf){
      total+=z.x;area+=z.y;at0+=z.x*z.y/z.b;extra+=z.y-z.b;
@@ -216,24 +225,66 @@ struct Workspace {
    const Vec& x=pixel?a.u:a.v;
    std::vector<int> active;
    for(int k=0;k<int(x.size());++k)if(x[k]>0)active.push_back(k);
-   for(int j=0;j<int(coef.size());++j) {
-     double old=coef[j];
-     buf.clear();
-     for(int k:active){
-       int row=a.l+(pixel?k:j),col=pixel?j:k;
-       double b=std::max(noise.id==1?1e-12:base(row,col),eta(row,col)-x[k]*old);
-       buf.push_back({x[k],b,Y(row,col),noise.weight(row,col)});
+   if(active.empty())return;
+   const int ncoef = static_cast<int>(coef.size());
+   const int nact  = static_cast<int>(active.size());
+   const double cost = pixel ? tv : tu;
+   const double *pY = Y.begin(), *pB = base.begin();
+   double *pE = eta.begin();
+   const bool par = (ncores > 1 && noise.id >= 0 && ncoef >= 32 && ncoef * nact >= 1024);
+#ifdef _OPENMP
+   #pragma omp parallel num_threads(ncores) if(par)
+   {
+     std::vector<Point> lbuf;
+     lbuf.reserve(nact);
+     #pragma omp for schedule(static)
+     for(int j=0;j<ncoef;++j) {
+       double old=coef[j];
+       lbuf.clear();
+       for(int idx_k=0;idx_k<nact;++idx_k){
+         int k=active[idx_k];
+         int row=a.l+(pixel?k:j), col=pixel?j:k;
+         size_t off = static_cast<size_t>(col)*n + row;
+         double b=std::max(noise.id==1?1e-12:pB[off], pE[off]-x[k]*old);
+         lbuf.push_back({x[k],b,pY[off],noise.weight(row,col)});
+       }
+       double v=choose(lbuf,old,cost);
+       if(v!=old) {
+         for(int idx_k=0;idx_k<nact;++idx_k) {
+           int k=active[idx_k];
+           int row=a.l+(pixel?k:j), col=pixel?j:k;
+           size_t off = static_cast<size_t>(col)*n + row;
+           pE[off]=lbuf[idx_k].b+x[k]*v;
+         }
+         coef[j]=v;
+       }
      }
-     double v=choose(old,pixel?tv:tu);
+   }
+#else
+   std::vector<Point> lbuf;
+   lbuf.reserve(nact);
+   for(int j=0;j<ncoef;++j) {
+     double old=coef[j];
+     lbuf.clear();
+     for(int idx_k=0;idx_k<nact;++idx_k){
+       int k=active[idx_k];
+       int row=a.l+(pixel?k:j), col=pixel?j:k;
+       size_t off = static_cast<size_t>(col)*n + row;
+       double b=std::max(noise.id==1?1e-12:pB[off], pE[off]-x[k]*old);
+       lbuf.push_back({x[k],b,pY[off],noise.weight(row,col)});
+     }
+     double v=choose(lbuf,old,cost);
      if(v!=old) {
-       int i=0;
-       for(int k:active) {
-         int row=a.l+(pixel?k:j),col=pixel?j:k;
-         eta(row,col)=buf[i++].b+x[k]*v;
+       for(int idx_k=0;idx_k<nact;++idx_k) {
+         int k=active[idx_k];
+         int row=a.l+(pixel?k:j), col=pixel?j:k;
+         size_t off = static_cast<size_t>(col)*n + row;
+         pE[off]=lbuf[idx_k].b+x[k]*v;
        }
        coef[j]=v;
      }
    }
+#endif
  }
  double worth(const Part& a) const {
    double val=-pen(a);
@@ -247,9 +298,14 @@ struct Workspace {
  }
  double objective(const std::vector<Part>& parts) const {
    double v=0;
-   for(R_xlen_t i=0;i<Y.size();++i) {
-     double y=Y[i],m=eta[i];
-     v+=noise.dev(y,m)*noise.weight(i%n,i/n);
+   const R_xlen_t N = Y.size();
+   const double *pY = Y.begin(), *pE = eta.begin();
+#ifdef _OPENMP
+   #pragma omp parallel for schedule(static) num_threads(ncores) reduction(+:v) if(ncores > 1 && noise.id >= 0 && N >= 16384)
+#endif
+   for(R_xlen_t i=0;i<N;++i) {
+     double y=pY[i],m=pE[i];
+     v+=noise.dev(y,m)*noise.weight(static_cast<int>(i%n),static_cast<int>(i/n));
    }
    for(auto &a:parts)v+=pen(a);
    return v;
@@ -347,17 +403,28 @@ struct Workspace {
  // Joint nonnegative least-squares initialisation, keeping the seed
  // profiles fixed. Bound the mean even during this initialisation.
  void init(std::vector<Part>& v) {
+   const double *pY = Y.begin();
+   double *pE = eta.begin();
    for(int it=0;it<5;++it)for(auto &a:v){
      double den=std::inner_product(a.u.begin(),a.u.end(),a.u.begin(),0.);
+     if(!(den>0.))continue;
+#ifdef _OPENMP
+     #pragma omp parallel for schedule(static) num_threads(ncores) if(ncores > 1 && p >= 32)
+#endif
      for(int j=0;j<p;++j){
+       const double *yj = pY + static_cast<size_t>(j)*n;
+       double *ej = pE + static_cast<size_t>(j)*n;
        double g=0.;
-       for(int i=a.l;i<a.r;++i) g+=a.u[i-a.l]*(Y(i,j)-eta(i,j));
+       for(int i=a.l;i<a.r;++i) g+=a.u[i-a.l]*(yj[i]-ej[i]);
        double t=std::max(0.,a.v[j]+g/den);
        if(std::isfinite(noise.upper))
          for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0.)
-             t=std::min(t,std::max(0.,a.v[j]+(noise.upper-eta(i,j))/a.u[i-a.l]));
-       for(int i=a.l;i<a.r;++i) eta(i,j)+=(t-a.v[j])*a.u[i-a.l];
-       a.v[j]=t;
+             t=std::min(t,std::max(0.,a.v[j]+(noise.upper-ej[i])/a.u[i-a.l]));
+       double diff = t - a.v[j];
+       if(diff!=0.){
+         for(int i=a.l;i<a.r;++i) ej[i]+=diff*a.u[i-a.l];
+         a.v[j]=t;
+       }
      }
    }
  }
@@ -366,10 +433,12 @@ struct Workspace {
 // [[Rcpp::export]]
 List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int radius,int cap,
                  double priceU,double priceV,double charge,int sweeps,int rounds,double cutoff,bool merge,int mode,bool local,double alpha,
-                 int family,double phi,double theta,double upper,NumericMatrix trials,List callbacks) {
+                 int family,double phi,double theta,double upper,NumericMatrix trials,List callbacks,
+                 int ncores=1) {
+ if(ncores<1)ncores=1;
  Noise law(family,phi,theta,upper,trials,callbacks);
- if(automatic)floor_est(y,background);
- Workspace w(y,background,radius,priceU,priceV,charge,law);
+ if(automatic)floor_est(y,background,ncores);
+ Workspace w(y,background,radius,priceU,priceV,charge,law,ncores);
  w.mode=mode;w.local=local;w.alpha=alpha;
  std::vector<Part> parts;
  Vec obj,ranks,stage,born;

@@ -62,9 +62,11 @@ At $c = 0.8 < 1$, both dense Wishart and dense GD score `0/20`, whereas Sparse P
 
 ---
 
-## Single-Threaded Computing Time & Scaling
+## Computing Time, Matrix-Free Sparse PCA & OpenMP Scaling
 
 ![Single-threaded empirical runtime scaling across SVD, GMF, NMF, and Sparse PCA](../reference/figures/scaling.png)
+
+### Single-Threaded Baseline vs. Competitors
 
 All timings below are single-threaded post-warmup medians on Windows (R 4.5.0, 1 BLAS/OpenMP thread; [`benchmarks/scaling.R`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/scaling.R), [`scaling_repeat.csv`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/scaling_repeat.csv)):
 
@@ -82,6 +84,37 @@ All timings below are single-threaded post-warmup medians on Windows (R 4.5.0, 1
 * On `0.5%`-nonzero sparse SVD, heavy-tailed sparse noise caused the smallest sizes ($n = 1{,}000, 2{,}500$) to select `15` (ceiling) and `6`, while $n = 5{,}000, 8{,}000$ recovered exact `5/5`.
 * On Euclidean NMF, clipping Gaussian noise at zero shifts the mean upward; `bestrankGMF` selected `5` on three of the four sizes while `RcppML` CV selected `4`.
 * On Poisson-KL NMF, `bestrankGMF` received the known positive baseline and recovered exact `4/4` across all four sizes (`0.44–12.3 s`), whereas `NNLM` does not accept an offset and selected `1`.
+
+### Matrix-Free Sparse Covariance & Correlation PCA (Zero Densification)
+
+Passing `center = TRUE` and `scale = TRUE` on a sparse `Matrix::dgCMatrix` evaluates centring and variable standardisation via matrix-free `RSpectra` operators and a zero-copy C++17 column sum-of-squares kernel (`sparse_col_ssq`), never forming a dense matrix ([`benchmarks/sparse_correlation.R`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/sparse_correlation.R), [`sparse_correlation.csv`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/sparse_correlation.csv)):
+
+| Matrix Dimensions | Sparse vs. Dense Size | Uncentred Sparse SVD | Matrix-Free Centred PCA | Matrix-Free Correlation PCA | Dense `scale()` + Full SVD |
+|---|---:|---:|---:|---:|---:|
+| $1{,}000 \times 1{,}000$ (`0.5%` nnz) | `0.20 MB` vs. `7.6 MB` | `7.7 ms` | `13.2 ms` | **`8.0 ms`** (`k=5`) | `190 ms` (`23.7×` slower) |
+| $2{,}500 \times 2{,}500$ (`0.5%` nnz) | `0.73 MB` vs. `47.7 MB` | `13.0 ms` (`k=5`) | `19.7 ms` (`k=5`) | **`23.3 ms`** (`k=5`) | `2.65 s` (`114×` slower) |
+| $5{,}000 \times 5{,}000$ (`0.5%` nnz) | `1.81 MB` vs. `190.7 MB` | `39.4 ms` (`k=5`) | `61.1 ms` (`k=5`) | **`63.8 ms`** (`k=5`) | — |
+| $8{,}000 \times 8{,}000$ (`0.5%` nnz) | `4.05 MB` vs. `488.3 MB` | `148 ms` (`k=5`) | `220 ms` (`k=5`) | **`226 ms`** (`k=5`) | — |
+| $94{,}655 \times 32{,}738$ (`1.58M` nnz) | **`18.2 MB` vs. `23.6 GB`** | `0.36 s` (`k=5`) | **`0.49 s`** (`k=5`) | **`2.07 s`** (`k=5`) | Out of memory (`23.6 GB`) |
+
+Across 40 replicates with heterogeneous variable scales ($n = 150, p = 100, k_0 = 3$, with 10 pure-noise variables at $20\times$ larger SD; [`correlation_pca.csv`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/correlation_pca.csv)), **correlation PCA** (`center = TRUE, scale = TRUE`) recovered **40/40 (100%)** exact rank on both `prediction` and `support` (mean subspace $R^2 = 0.857$), whereas unscaled **covariance PCA** (`scale = FALSE`) hit the search ceiling (`k = 12`) in **40/40** replicates ($0/40$ exact, subspace $R^2 = 0.618$).
+
+### OpenMP Multi-Core Scaling (`ncores`)
+
+All compiled C++17 kernels (`coordinate_sweep`, `ordered_fit`, `white_edges`, and `sparse_col_ssq`) parallelise across CPU cores via OpenMP while preserving exact single-thread summation order and deterministic ranks. By default, `ncores` uses `max(1L, round(parallel::detectCores() / 2))` (`8` cores on this 16-core Windows machine; [`openmp_scaling.csv`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/openmp_scaling.csv)):
+
+| Model Regime | Dimensions | Selected $\hat{k}$ (1 vs. 8 cores) | `ncores = 1` | `ncores = 8` (default) | Speedup |
+|---|---:|---:|---:|---:|---:|
+| **Itakura–Saito (Gamma) NMF** | $400 \times 300$ | `5` (identical) | `9.43 s` | **`2.41 s`** | **3.91×** |
+| **Itakura–Saito (Gamma) NMF** | $600 \times 450$ | `5` (identical) | `21.20 s` | **`5.48 s`** | **3.87×** |
+| **Poisson-KL NMF** | $400 \times 300$ | `4 / 4` (identical) | `8.10 s` | **`2.12 s`** | **3.83×** |
+| **Poisson-KL NMF** | $600 \times 450$ | `4 / 4` (identical) | `19.22 s` | **`5.23 s`** | **3.67×** |
+| **NB2-NMF (10k cells × 64 metagenes)** | $10{,}000 \times 64$ | `7` (identical) | `15.07 s` | **`4.62 s`** | **3.26×** |
+| **Poisson GMF + $X, Z$** | $400 \times 300$ | `3 / 3` (identical) | `2.08 s` | **`0.78 s`** | **2.67×** |
+| **Poisson GMF + $X, Z$** | $600 \times 450$ | `3 / 3` (identical) | `5.42 s` | **`2.04 s`** | **2.66×** |
+| **Poisson GMF + $X, Z$** | $1{,}000 \times 600$ | `3 / 3` (identical) | `12.47 s` | **`4.51 s`** | **2.76×** |
+| **Euclidean NMF** | $600 \times 450$ | `5` (identical) | `1.24 s` | **`0.95 s`** | **1.30×** |
+| **GC/MS Ordered Poisson ($10{,}000 \times 550$)** | Sample 1 (515 peaks) | `517` (identical) | `11.33 s` | **`5.00 s`** (`5.45 s` at 16) | **2.27×** |
 
 ---
 
@@ -176,9 +209,9 @@ Across higher flip noise ($\epsilon \in [2\%, 15\%]$) on Swimmer (4 reps, $k_0 =
 
 ---
 
-## Reproducible 8,000-Peak GC/MS Deconvolution
+## Reproducible GC/MS Deconvolution
 
-To test high-order ordered additive mixtures ($K > p$) on fully public spectra, we simulated 16 GC/MS chromatograms ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$) from 1,000 compounds drawn via `gcms_id_spectra()` from the [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads), each appearing in 8 samples (`479–517` peaks/sample, `8,000` total) with asymmetric exponentially modified Gaussian peaks, drift, and varying background under two layouts: **evenly spaced** reference times and crowded **retention-index (RI)** times. Identity-Poisson `bestrankGMF(ordered = TRUE)` ran per sample with 81-scan windows and no peak-shape assumptions (ceiling `1,500`, never reached).
+To test high-order ordered additive mixtures ($K > p$) on public spectra, we simulated **16 separate replicate GC/MS chromatograms** ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$ per run) from 1,000 compounds drawn via `gcms_id_spectra()` from the [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads), each compound appearing in 8 samples (`479–517` peaks per chromatogram, `8,000` peak occurrences total across the 16 runs) with asymmetric exponentially modified Gaussian peaks, nonlinear drift, and varying background under two layouts: **evenly spaced** reference times and crowded **retention-index (RI)** times. Each chromatogram was fitted **individually** (not stacked) by identity-Poisson `bestrankGMF(ordered = TRUE)` with 81-scan windows and no peak-shape assumptions (ceiling `1,500`, never reached). On the default `ncores = 8` threads (16-core Windows machine), a single $10{,}000 \times 550$ chromatogram finishes in **`5.0 s`** (`regular_01`, global Chen–Li, vs. `11.3 s` on 1 core and `5.45 s` on 16 threads) and **`13.7 s`** under crowded RI spacing (`ri_01`, global prediction, vs. `24.7 s` on 1 core; [`atlas_threads.csv`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/atlas_threads.csv)).
 
 ![Fitted vs. planted peak counts and unmatched/missed peaks across 16 GC/MS samples](../reference/figures/chromatography.png)
 

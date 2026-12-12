@@ -42,6 +42,16 @@ validate_terms <- function(object,y,trials=object$trials,alpha=.05,weights=NULL)
            is.null(object$randomized)
   gains <- rep(NA_real_,k)
   E <- predict(object,type="link")
+  sc <- object[["scale", exact=TRUE]]
+  if(length(sc)>1L){
+    shift <- object[["center", exact=TRUE]]
+    if(length(shift)>1L){
+      y <- sweep(y,2,shift,"-")
+      E <- sweep(E,2,shift,"-")
+    }
+    y <- sweep(y,2,sc,"/")
+    E <- sweep(E,2,sc,"/")
+  }
   dev <- function(e,v,w){
     m <- suppressWarnings(f$linkinv(c(e)))
     if(!isTRUE(f$valideta(c(e)))||any(!is.finite(m))||!isTRUE(f$validmu(m)))return(NA_real_)

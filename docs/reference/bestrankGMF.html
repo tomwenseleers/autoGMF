@@ -82,10 +82,12 @@ grids or cubic \(O(k^3)\) factor inversions.</p>
 <span>  init <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tol <span class="op">=</span> <span class="fl">1e-06</span>,</span>
 <span>  center <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  scale <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  materialize <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  compiled <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  bounds <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  peak_cutoff <span class="op">=</span> <span class="fl">6</span></span>
+<span>  peak_cutoff <span class="op">=</span> <span class="fl">6</span>,</span>
+<span>  ncores <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -95,7 +97,9 @@ grids or cubic \(O(k^3)\) factor inversions.</p>
 
 <dl><dt id="arg-y">y<a class="anchor" aria-label="anchor" href="#arg-y"></a></dt>
 <dd><p>Numeric matrix. Use proportions for binomial responses. Sparse
-input (<code>Matrix::dgCMatrix</code>) is supported for uncentred Gaussian SVD.
+input (<code>Matrix::dgCMatrix</code>) is supported on the Gaussian SVD/PCA path,
+including <code>center = TRUE</code>, <code>scale = TRUE</code>, and <code>X</code>/<code>Z</code>
+designs via matrix-free operators without densifying <code>y</code>.
 Ordered input is densified.</p></dd>
 
 
@@ -234,7 +238,18 @@ The result is a sensitivity analysis under fitted nuisance effects.</p></dd>
 <dt id="arg-center">center<a class="anchor" aria-label="anchor" href="#arg-center"></a></dt>
 <dd><p>Centre columns (equivalent to a column-specific intercept) for
 signed dense or sparse models without <code>X</code>/<code>Z</code> designs (e.g., PCA
-and Sparse PCA).</p></dd>
+and Sparse PCA). Applied matrix-free on sparse <code>dgCMatrix</code> inputs.</p></dd>
+
+
+<dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
+<dd><p>Logical. Standardise columns to unit variance (sample SD when
+<code>center = TRUE</code>, giving correlation PCA; root mean square when
+<code>center = FALSE</code>) for signed Gaussian identity models without
+<code>X</code>/<code>Z</code> designs, offsets, or explicit intercepts. Constant
+zero-variance columns remain zero with stored scale 1. Applied matrix-free
+on sparse <code>dgCMatrix</code> inputs without densifying. Factors <code>U, V</code>
+are returned on the standardised scale and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> maps them back
+to the original data units.</p></dd>
 
 
 <dt id="arg-materialize">materialize<a class="anchor" aria-label="anchor" href="#arg-materialize"></a></dt>
@@ -257,6 +272,15 @@ in ordered fits. Lower values propose more windows. This proposal
 threshold does not replace the information criterion.
 Requires nonnegativity and always applies entrywise selection.</p></dd>
 
+
+<dt id="arg-ncores">ncores<a class="anchor" aria-label="anchor" href="#arg-ncores"></a></dt>
+<dd><p>Positive integer number of OpenMP threads for compiled C++17
+kernels (cyclic coordinate updates, sparse column statistics, Wishart
+calibration, and ordered baseline estimation). Leave <code>NULL</code> to use
+<code>max(1L, round(parallel::detectCores() / 2))</code> (capped at 2 when
+<code>_R_CHECK_LIMIT_CORES_</code> is set). Results are deterministic across
+thread counts.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -269,12 +293,17 @@ Requires nonnegativity and always applies entrywise selection.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Classical and generalised factorisations arise as special cases of one
-penalised-deviance framework:</p><ul><li><p><strong>Truncated SVD &amp; PCA</strong>: <code>family = gaussian("identity")</code>,
-    <code>nonnegative = FALSE</code>, <code>sparse = FALSE</code>, with
-    <code>center = FALSE</code> (SVD) or <code>center = TRUE</code> (PCA). Uses adaptive
-    doubling Krylov partial SVD (<span class="pkg">RSpectra</span>) when available.</p></li>
+penalised-deviance framework:</p><ul><li><p><strong>Truncated SVD, Covariance PCA &amp; Correlation PCA</strong>:
+    <code>family = gaussian("identity")</code>, <code>nonnegative = FALSE</code>,
+    <code>sparse = FALSE</code>, with <code>center = FALSE</code> (SVD),
+    <code>center = TRUE</code> (covariance PCA), or
+    <code>center = TRUE, scale = TRUE</code> (correlation PCA). Uses adaptive
+    doubling Krylov partial SVD (<span class="pkg">RSpectra</span>) with matrix-free linear
+    operators on sparse <code>Matrix::dgCMatrix</code> inputs so centring,
+    standardisation, and <code>X</code>/<code>Z</code> projections never densify the matrix.</p></li>
 <li><p><strong>Sparse PCA &amp; Biclustering</strong>: <code>family = gaussian("identity")</code>,
-    <code>sparse = "loadings"</code> (sparse loadings, dense centred scores) or
+    <code>sparse = "loadings"</code> (sparse loadings, dense centred scores; add
+    <code>scale = TRUE</code> for standardised/correlation Sparse PCA) or
     <code>sparse = "both"</code> (biclustering), with <code>center = TRUE</code>.</p></li>
 <li><p><strong>Exponential-Family GMF</strong>: arbitrary exponential dispersion
     families (<code><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson()</a></code>, <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial()</a></code>, <code><a href="gmf_nb.html">gmf_nb()</a></code>,

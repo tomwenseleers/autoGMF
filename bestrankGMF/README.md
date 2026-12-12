@@ -12,7 +12,7 @@ Instead of $V$-fold cross-validation loops over candidate ranks $k = 1, \dots, K
 
 1. **Separate criteria for prediction and detection**: `ic = "prediction"` targets mean-matrix reconstruction error (matching Gavish–Donoho hard thresholding exactly on Gaussian SVD), while `ic = "support"` targets component detection and sparse support recovery (with exact finite-sample bidiagonal Wishart calibration and Kraft support coding).
 2. **Signal-weighted effective dimensions**: $\omega(S) = (1 - E_0/S)_+$ adjusts component penalties for uneven Fisher information across rows and columns above the noise edge $E_0$, avoiding overfitting under pure noise.
-3. **Fast linear-in-rank C++17 computation**: adaptive doubling Krylov partial SVD (`RSpectra`) on the spectral path, provably monotone one-step Newton/Fisher cyclic updates costing $O(np(k+q+r))$ per sweep on the general path, and windowed updates on ordered 1-D grids.
+3. **Fast linear-in-rank C++17 computation with OpenMP**: matrix-free adaptive doubling Krylov partial SVD (`RSpectra`) on sparse inputs—supporting column centring (`center = TRUE`), correlation PCA (`scale = TRUE`), and `X`/`Z` design projections **without densifying**—paired with OpenMP-parallelised (`ncores` argument, default half of detected CPU cores) provably monotone one-step Newton/Fisher cyclic updates costing $O(np(k+q+r))$ per sweep on the general path, and parallelised windowed updates on ordered 1-D grids.
 
 ---
 
@@ -31,8 +31,9 @@ Each standard factorisation follows from the choice of distribution, link, and c
 | Factorisation | Noise Family / Bregman Loss | Link | `bestrankGMF(Y, ...)` Call | Solver & Rank Selection |
 |---|---|---|---|---|
 | **Truncated SVD** | Gaussian (Frobenius) | Identity | `family = gaussian()` (default) | Adaptive doubling Krylov partial SVD |
-| **PCA** | Gaussian (Frobenius) | Identity | `center = TRUE` | Projected Krylov SVD ($X = \mathbf{1}_n$) |
-| **Sparse PCA** | Gaussian (Frobenius) | Identity | `center = TRUE, sparse = "loadings"` | Kraft-coded exact $\ell_0$ C++17 cyclic + screening |
+| **Covariance PCA** | Gaussian (Frobenius) | Identity | `center = TRUE` | Matrix-free Krylov SVD (no sparse densification) |
+| **Correlation PCA** | Gaussian (Frobenius) | Identity | `center = TRUE, scale = TRUE` | Matrix-free standardised Krylov SVD (`prcomp` scale) |
+| **Sparse PCA** | Gaussian (Frobenius) | Identity | `center = TRUE, sparse = "loadings"` (+ optional `scale = TRUE`) | Kraft-coded exact $\ell_0$ OpenMP C++17 cyclic |
 | **Biclustering / Sparse SVD** | Gaussian (Frobenius) | Identity | `sparse = "both"` | Two-sided Kraft-coded $\ell_0$ C++17 cyclic |
 | **Exponential-Family GMF** | Arbitrary EDF / quasi | Admissible | `family = gmf_nb(), X = X, Z = Z, offset = O` | 1-D C++17 Newton/Fisher ($O(npk)$) |
 | **Euclidean NMF** | Gaussian (Frobenius) | Identity | `nonnegative = TRUE` | Exact closed-form HALS/NNLS C++17 cyclic |
@@ -64,6 +65,8 @@ Median single-threaded post-warmup runtimes (R 4.5.0, 1 BLAS/OpenMP thread; [raw
 - **Truncated SVD**: `1.16 s` vs. `12.09 s` for full SVD + GD on $3{,}000 \times 3{,}000$ (**10.5× faster**, exact $k = 5$); **94 ms** on an $8{,}000 \times 8{,}000$ (`0.5%` nonzero, 64M-entry) sparse matrix (exact $k = 5$).
 - **Poisson GMF with $X, Z$ covariates**: `2.09 s` (exact $k = 3$) vs. `23.21 s` for 3-fold `sgdGMF` CV (`k = 4`, **11.1× faster**) and `2.34 s` for `sgdGMF` Onatski+AIRWLS at $400 \times 300$.
 - **Euclidean & Poisson-KL NMF**: `0.163 s` (exact $k = 4$) vs. `0.620 s` for `RcppML` 3-rep CV (**3.8×**), `6.34 s` for `NNLM` 3-fold CV (**39×**), and `24.64 s` for `NMF` Lee rank surveys (**151×**, `k = 2`) at $240 \times 180$; Poisson-KL NMF selects exact $k = 4$ across all four sizes in `0.44–12.3 s` (**2.8×–10.8×** faster than `NNLM` MKL CV).
+- **Matrix-free sparse PCA & correlation PCA (zero densification)**: On a $2{,}500 \times 2{,}500$ sparse matrix (`0.73 MB` vs. `47.7 MB` dense), matrix-free `center = TRUE, scale = TRUE` recovers exact $k = 5$ in **`23 ms`** vs. `2.65 s` for dense `scale()` + full SVD (**114× faster**). On a $94{,}655 \times 32{,}738$ sparse matrix (`18.2 MB` sparse vs. **`23.6 GB`** if densified), matrix-free centred PCA finishes in **`0.49 s`** and correlation PCA in **`2.07 s`** (`k = 5`). Across 40 heterogeneous-scale replicates (10 noise columns with $20\times$ larger SD), correlation PCA (`scale = TRUE`) recovers **40/40** exact rank vs. **0/40** for unscaled covariance PCA.
+- **OpenMP multithreading (`ncores`)**: Compiled C++17 updates scale deterministically across CPU cores (default `ncores = max(1L, round(parallel::detectCores() / 2))`; `8` cores on a 16-core machine) with bit-for-bit identical ranks: on `8` cores vs. `1` core, **Itakura–Saito (Gamma) NMF** speeds up **3.9×** (`21.2 s` → **`5.48 s`** at $600 \times 450$), **Poisson-KL NMF** speeds up **3.7–3.8×** (`19.2 s` → **`5.23 s`**), **10,000-cell NB2-NMF** speeds up **3.3×** (`15.1 s` → **`4.62 s`**), and **Poisson GMF** speeds up **2.7–2.8×** (`2.08 s` → **`0.78 s`** at $400 \times 300$, **30×** faster than 3-fold `sgdGMF` CV).
 - **High-dimensional Sparse PCA**: linear $O(np)$ scaling from **34 ms** ($p = 100$) to **275 ms** ($p = 2{,}000$).
 
 ### 3. Parts-Based Binary NMF: Swimmer Denoising and Limb Recovery
@@ -78,11 +81,11 @@ The noiseless $256 \times 1{,}024$ Swimmer image bank has ordinary rank `13` and
 
 On the full 10-population human PBMC single-cell RNA-seq atlas ([Zheng et al., 2017](https://doi.org/10.1038/ncomms14049); `60,001,026` nonzeros), direct sparse SVD across all 32,738 genes takes `29.6 s`. Grouping genes into 64 KL-Bregman metagenes on a label-free pilot takes `3.57 s` (preserving every cell's exact UMI total and additive structure while shrinking `723 MB` sparse counts to `48.5 MB` dense), allowing NB2-NMF across **all 94,655 cells** to finish in **6.5 minutes** (`11` components; `9–10` in three converged pilots). Across balanced 400-cell evaluations, 10-nearest-neighbour same-population purity rises from **46.4%** (all 32,738 genes; `25.9%` among T cells) to **70.3%** after metagene grouping and **70.8%** in the 11 NB2-NMF dimensions (`54.7%` among T cells; [Single-Cell Analysis](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-to-94655-human-blood-cells)).
 
-### 5. Reproducible 16-Sample, 8,000-Peak GC/MS Deconvolution
+### 5. Reproducible GC/MS Deconvolution (16 Separate ~500-Peak Chromatograms)
 
 ![Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks](man/figures/chromatography.png)
 
-Across 16 simulated GC/MS chromatograms ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$, 1,000 compounds from the public [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads), 8,000 planted peaks), identity-link Poisson `bestrankGMF(ordered = TRUE)`—with no peak-shape assumptions and $K > p$—matched **7,995 / 8,000** peaks ($F_1 = 0.9977$, `MAE = 1.69` peaks/sample) under global Chen–Li on evenly spaced times. Under crowded retention-index co-elution, global prediction fitted `8,010` peaks with `7,147` one-to-one spectral+elution matches ($F_1 = 0.8928$), showing why joint spectral and profile matching is needed alongside peak counts ([GC/MS Benchmark](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#reproducible-8000-peak-gcms-deconvolution)).
+Across 16 separate replicate GC/MS chromatograms ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$ each, containing `479–517` peaks per sample drawn from 1,000 compounds in the public [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads), `8,000` peak occurrences total across the 16 individual runs), identity-link Poisson `bestrankGMF(ordered = TRUE)`—fitted **sample by sample** with no peak-shape assumptions (`5.0 s` per chromatogram on 8 cores)—matched **7,995 / 8,000** peaks ($F_1 = 0.9977$, `MAE = 1.69` peaks/sample) under global Chen–Li on evenly spaced times. Under crowded retention-index co-elution, global prediction fitted `8,010` peaks with `7,147` one-to-one spectral+elution matches ($F_1 = 0.8928$, `13.7 s` per chromatogram on 8 cores), showing why joint spectral and profile matching is needed alongside peak counts ([GC/MS Benchmark](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#reproducible-gcms-deconvolution)).
 
 ---
 
@@ -131,7 +134,11 @@ mse_shrunk <- mean((predict(pred, shrink = TRUE) - M)^2)
 # 2. Exact finite-sample Wishart support detection (499 bidiagonal draws)
 supp <- bestrankGMF(Y, dispersion = 1, ic = "support", null_draws = 499)
 
-c(pred_k = pred$k, supp_k = supp$k, mse_raw = mse_raw, mse_shrunk = mse_shrunk)
+# 3. Correlation PCA (standardised variables; matrix-free on sparse dgCMatrix)
+cor_pca <- bestrankGMF(Y, center = TRUE, scale = TRUE)
+
+c(pred_k = pred$k, supp_k = supp$k, cor_k = cor_pca$k,
+  mse_raw = mse_raw, mse_shrunk = mse_shrunk)
 ```
 
 ### High-Dimensional Sparse PCA

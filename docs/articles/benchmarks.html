@@ -365,12 +365,15 @@ at fixed <span class="math inline">\theta</span>).</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="single-threaded-computing-time-scaling">Single-Threaded Computing Time &amp; Scaling<a class="anchor" aria-label="anchor" href="#single-threaded-computing-time-scaling"></a>
+<h2 id="computing-time-matrix-free-sparse-pca-openmp-scaling">Computing Time, Matrix-Free Sparse PCA &amp; OpenMP Scaling<a class="anchor" aria-label="anchor" href="#computing-time-matrix-free-sparse-pca-openmp-scaling"></a>
 </h2>
 <div class="float">
 <img src="../reference/figures/scaling.png" alt="Single-threaded empirical runtime scaling across SVD, GMF, NMF, and Sparse PCA"><div class="figcaption">Single-threaded empirical runtime scaling across
 SVD, GMF, NMF, and Sparse PCA</div>
 </div>
+<div class="section level3">
+<h3 id="single-threaded-baseline-vs--competitors">Single-Threaded Baseline vs. Competitors<a class="anchor" aria-label="anchor" href="#single-threaded-baseline-vs--competitors"></a>
+</h3>
 <p>All timings below are single-threaded post-warmup medians on Windows
 (R 4.5.0, 1 BLAS/OpenMP thread; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/scaling.R" class="external-link"><code>benchmarks/scaling.R</code></a>,
 <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/scaling_repeat.csv" class="external-link"><code>scaling_repeat.csv</code></a>):</p>
@@ -485,7 +488,259 @@ received the known positive baseline and recovered exact
 <code>4/4</code> across all four sizes (<code>0.44–12.3 s</code>),
 whereas <code>NNLM</code> does not accept an offset and selected
 <code>1</code>.</p>
+</div>
+<div class="section level3">
+<h3 id="matrix-free-sparse-covariance-correlation-pca-zero-densification">Matrix-Free Sparse Covariance &amp; Correlation PCA (Zero
+Densification)<a class="anchor" aria-label="anchor" href="#matrix-free-sparse-covariance-correlation-pca-zero-densification"></a>
+</h3>
+<p>Passing <code>center = TRUE</code> and <code>scale = TRUE</code> on a
+sparse <code>Matrix::dgCMatrix</code> evaluates centring and variable
+standardisation via matrix-free <code>RSpectra</code> operators and a
+zero-copy C++17 column sum-of-squares kernel
+(<code>sparse_col_ssq</code>), never forming a dense matrix (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/sparse_correlation.R" class="external-link"><code>benchmarks/sparse_correlation.R</code></a>,
+<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/sparse_correlation.csv" class="external-link"><code>sparse_correlation.csv</code></a>):</p>
+<table class="table">
+<colgroup>
+<col width="13%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+</colgroup>
+<thead><tr class="header">
+<th>Matrix Dimensions</th>
+<th align="right">Sparse vs. Dense Size</th>
+<th align="right">Uncentred Sparse SVD</th>
+<th align="right">Matrix-Free Centred PCA</th>
+<th align="right">Matrix-Free Correlation PCA</th>
+<th align="right">Dense <code><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale()</a></code> + Full SVD</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<span class="math inline">1{,}000 \times 1{,}000</span>
+(<code>0.5%</code> nnz)</td>
+<td align="right">
+<code>0.20 MB</code> vs. <code>7.6 MB</code>
+</td>
+<td align="right"><code>7.7 ms</code></td>
+<td align="right"><code>13.2 ms</code></td>
+<td align="right">
+<strong><code>8.0 ms</code></strong>
+(<code>k=5</code>)</td>
+<td align="right">
+<code>190 ms</code> (<code>23.7×</code> slower)</td>
+</tr>
+<tr class="even">
+<td>
+<span class="math inline">2{,}500 \times 2{,}500</span>
+(<code>0.5%</code> nnz)</td>
+<td align="right">
+<code>0.73 MB</code> vs. <code>47.7 MB</code>
+</td>
+<td align="right">
+<code>13.0 ms</code> (<code>k=5</code>)</td>
+<td align="right">
+<code>19.7 ms</code> (<code>k=5</code>)</td>
+<td align="right">
+<strong><code>23.3 ms</code></strong>
+(<code>k=5</code>)</td>
+<td align="right">
+<code>2.65 s</code> (<code>114×</code> slower)</td>
+</tr>
+<tr class="odd">
+<td>
+<span class="math inline">5{,}000 \times 5{,}000</span>
+(<code>0.5%</code> nnz)</td>
+<td align="right">
+<code>1.81 MB</code> vs. <code>190.7 MB</code>
+</td>
+<td align="right">
+<code>39.4 ms</code> (<code>k=5</code>)</td>
+<td align="right">
+<code>61.1 ms</code> (<code>k=5</code>)</td>
+<td align="right">
+<strong><code>63.8 ms</code></strong>
+(<code>k=5</code>)</td>
+<td align="right">—</td>
+</tr>
+<tr class="even">
+<td>
+<span class="math inline">8{,}000 \times 8{,}000</span>
+(<code>0.5%</code> nnz)</td>
+<td align="right">
+<code>4.05 MB</code> vs. <code>488.3 MB</code>
+</td>
+<td align="right">
+<code>148 ms</code> (<code>k=5</code>)</td>
+<td align="right">
+<code>220 ms</code> (<code>k=5</code>)</td>
+<td align="right">
+<strong><code>226 ms</code></strong>
+(<code>k=5</code>)</td>
+<td align="right">—</td>
+</tr>
+<tr class="odd">
+<td>
+<span class="math inline">94{,}655 \times 32{,}738</span>
+(<code>1.58M</code> nnz)</td>
+<td align="right"><strong><code>18.2 MB</code>
+vs. <code>23.6 GB</code></strong></td>
+<td align="right">
+<code>0.36 s</code> (<code>k=5</code>)</td>
+<td align="right">
+<strong><code>0.49 s</code></strong>
+(<code>k=5</code>)</td>
+<td align="right">
+<strong><code>2.07 s</code></strong>
+(<code>k=5</code>)</td>
+<td align="right">Out of memory (<code>23.6 GB</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Across 40 replicates with heterogeneous variable scales (<span class="math inline">n = 150, p = 100, k_0 = 3</span>, with 10 pure-noise
+variables at <span class="math inline">20\times</span> larger SD; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/correlation_pca.csv" class="external-link"><code>correlation_pca.csv</code></a>),
+<strong>correlation PCA</strong>
+(<code>center = TRUE, scale = TRUE</code>) recovered <strong>40/40
+(100%)</strong> exact rank on both <code>prediction</code> and
+<code>support</code> (mean subspace <span class="math inline">R^2 =
+0.857</span>), whereas unscaled <strong>covariance PCA</strong>
+(<code>scale = FALSE</code>) hit the search ceiling
+(<code>k = 12</code>) in <strong>40/40</strong> replicates (<span class="math inline">0/40</span> exact, subspace <span class="math inline">R^2 = 0.618</span>).</p>
+</div>
+<div class="section level3">
+<h3 id="openmp-multi-core-scaling-ncores">OpenMP Multi-Core Scaling (<code>ncores</code>)<a class="anchor" aria-label="anchor" href="#openmp-multi-core-scaling-ncores"></a>
+</h3>
+<p>All compiled C++17 kernels (<code>coordinate_sweep</code>,
+<code>ordered_fit</code>, <code>white_edges</code>, and
+<code>sparse_col_ssq</code>) parallelise across CPU cores via OpenMP
+while preserving exact single-thread summation order and deterministic
+ranks. By default, <code>ncores</code> uses
+<code>max(1L, round(parallel::detectCores() / 2))</code> (<code>8</code>
+cores on this 16-core Windows machine; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/openmp_scaling.csv" class="external-link"><code>openmp_scaling.csv</code></a>):</p>
+<table class="table">
+<colgroup>
+<col width="13%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+</colgroup>
+<thead><tr class="header">
+<th>Model Regime</th>
+<th align="right">Dimensions</th>
+<th align="right">Selected <span class="math inline">\hat{k}</span> (1
+vs. 8 cores)</th>
+<th align="right"><code>ncores = 1</code></th>
+<th align="right">
+<code>ncores = 8</code> (default)</th>
+<th align="right">Speedup</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><strong>Itakura–Saito (Gamma) NMF</strong></td>
+<td align="right"><span class="math inline">400 \times 300</span></td>
+<td align="right">
+<code>5</code> (identical)</td>
+<td align="right"><code>9.43 s</code></td>
+<td align="right"><strong><code>2.41 s</code></strong></td>
+<td align="right"><strong>3.91×</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Itakura–Saito (Gamma) NMF</strong></td>
+<td align="right"><span class="math inline">600 \times 450</span></td>
+<td align="right">
+<code>5</code> (identical)</td>
+<td align="right"><code>21.20 s</code></td>
+<td align="right"><strong><code>5.48 s</code></strong></td>
+<td align="right"><strong>3.87×</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Poisson-KL NMF</strong></td>
+<td align="right"><span class="math inline">400 \times 300</span></td>
+<td align="right">
+<code>4 / 4</code> (identical)</td>
+<td align="right"><code>8.10 s</code></td>
+<td align="right"><strong><code>2.12 s</code></strong></td>
+<td align="right"><strong>3.83×</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Poisson-KL NMF</strong></td>
+<td align="right"><span class="math inline">600 \times 450</span></td>
+<td align="right">
+<code>4 / 4</code> (identical)</td>
+<td align="right"><code>19.22 s</code></td>
+<td align="right"><strong><code>5.23 s</code></strong></td>
+<td align="right"><strong>3.67×</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>NB2-NMF (10k cells × 64 metagenes)</strong></td>
+<td align="right"><span class="math inline">10{,}000 \times
+64</span></td>
+<td align="right">
+<code>7</code> (identical)</td>
+<td align="right"><code>15.07 s</code></td>
+<td align="right"><strong><code>4.62 s</code></strong></td>
+<td align="right"><strong>3.26×</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Poisson GMF + <span class="math inline">X,
+Z</span></strong></td>
+<td align="right"><span class="math inline">400 \times 300</span></td>
+<td align="right">
+<code>3 / 3</code> (identical)</td>
+<td align="right"><code>2.08 s</code></td>
+<td align="right"><strong><code>0.78 s</code></strong></td>
+<td align="right"><strong>2.67×</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Poisson GMF + <span class="math inline">X,
+Z</span></strong></td>
+<td align="right"><span class="math inline">600 \times 450</span></td>
+<td align="right">
+<code>3 / 3</code> (identical)</td>
+<td align="right"><code>5.42 s</code></td>
+<td align="right"><strong><code>2.04 s</code></strong></td>
+<td align="right"><strong>2.66×</strong></td>
+</tr>
+<tr class="even">
+<td><strong>Poisson GMF + <span class="math inline">X,
+Z</span></strong></td>
+<td align="right"><span class="math inline">1{,}000 \times
+600</span></td>
+<td align="right">
+<code>3 / 3</code> (identical)</td>
+<td align="right"><code>12.47 s</code></td>
+<td align="right"><strong><code>4.51 s</code></strong></td>
+<td align="right"><strong>2.76×</strong></td>
+</tr>
+<tr class="odd">
+<td><strong>Euclidean NMF</strong></td>
+<td align="right"><span class="math inline">600 \times 450</span></td>
+<td align="right">
+<code>5</code> (identical)</td>
+<td align="right"><code>1.24 s</code></td>
+<td align="right"><strong><code>0.95 s</code></strong></td>
+<td align="right"><strong>1.30×</strong></td>
+</tr>
+<tr class="even">
+<td><strong>GC/MS Ordered Poisson (<span class="math inline">10{,}000
+\times 550</span>)</strong></td>
+<td align="right">Sample 1 (515 peaks)</td>
+<td align="right">
+<code>517</code> (identical)</td>
+<td align="right"><code>11.33 s</code></td>
+<td align="right">
+<strong><code>5.00 s</code></strong>
+(<code>5.45 s</code> at 16)</td>
+<td align="right"><strong>2.27×</strong></td>
+</tr>
+</tbody>
+</table>
 <hr>
+</div>
 </div>
 <div class="section level2">
 <h2 id="arbitrary-exponential-families-information-weighting-spectral-shrinkage">Arbitrary Exponential Families, Information Weighting &amp; Spectral
@@ -842,20 +1097,29 @@ vs. <code>0.578</code>), reversing at <code>15%</code>
 <hr>
 </div>
 <div class="section level2">
-<h2 id="reproducible-8000-peak-gcms-deconvolution">Reproducible 8,000-Peak GC/MS Deconvolution<a class="anchor" aria-label="anchor" href="#reproducible-8000-peak-gcms-deconvolution"></a>
+<h2 id="reproducible-gcms-deconvolution">Reproducible GC/MS Deconvolution<a class="anchor" aria-label="anchor" href="#reproducible-gcms-deconvolution"></a>
 </h2>
-<p>To test high-order ordered additive mixtures (<span class="math inline">K &gt; p</span>) on fully public spectra, we
-simulated 16 GC/MS chromatograms (<span class="math inline">10{,}000
-\text{ scans} \times 550 \text{ mass channels}</span>) from 1,000
-compounds drawn via <code><a href="../reference/gcms_id_spectra.html">gcms_id_spectra()</a></code> from the <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID Natural Products Atlas</a>,
-each appearing in 8 samples (<code>479–517</code> peaks/sample,
-<code>8,000</code> total) with asymmetric exponentially modified
-Gaussian peaks, drift, and varying background under two layouts:
-<strong>evenly spaced</strong> reference times and crowded
-<strong>retention-index (RI)</strong> times. Identity-Poisson
-<code>bestrankGMF(ordered = TRUE)</code> ran per sample with 81-scan
-windows and no peak-shape assumptions (ceiling <code>1,500</code>, never
-reached).</p>
+<p>To test high-order ordered additive mixtures (<span class="math inline">K &gt; p</span>) on public spectra, we simulated
+<strong>16 separate replicate GC/MS chromatograms</strong> (<span class="math inline">10{,}000 \text{ scans} \times 550 \text{ mass
+channels}</span> per run) from 1,000 compounds drawn via
+<code><a href="../reference/gcms_id_spectra.html">gcms_id_spectra()</a></code> from the <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID Natural Products Atlas</a>,
+each compound appearing in 8 samples (<code>479–517</code> peaks per
+chromatogram, <code>8,000</code> peak occurrences total across the 16
+runs) with asymmetric exponentially modified Gaussian peaks, nonlinear
+drift, and varying background under two layouts: <strong>evenly
+spaced</strong> reference times and crowded <strong>retention-index
+(RI)</strong> times. Each chromatogram was fitted
+<strong>individually</strong> (not stacked) by identity-Poisson
+<code>bestrankGMF(ordered = TRUE)</code> with 81-scan windows and no
+peak-shape assumptions (ceiling <code>1,500</code>, never reached). On
+the default <code>ncores = 8</code> threads (16-core Windows machine), a
+single <span class="math inline">10{,}000 \times 550</span> chromatogram
+finishes in <strong><code>5.0 s</code></strong>
+(<code>regular_01</code>, global Chen–Li, vs. <code>11.3 s</code> on 1
+core and <code>5.45 s</code> on 16 threads) and
+<strong><code>13.7 s</code></strong> under crowded RI spacing
+(<code>ri_01</code>, global prediction, vs. <code>24.7 s</code> on 1
+core; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/atlas_threads.csv" class="external-link"><code>atlas_threads.csv</code></a>).</p>
 <div class="float">
 <img src="../reference/figures/chromatography.png" alt="Fitted vs. planted peak counts and unmatched/missed peaks across 16 GC/MS samples"><div class="figcaption">Fitted vs. planted peak counts and
 unmatched/missed peaks across 16 GC/MS samples</div>

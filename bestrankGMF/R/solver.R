@@ -146,7 +146,7 @@
 }
 .sweep <- function(P,eta,U,V,prices,cycles=1L,block=0L){
   if(!ncol(U))return(list(U=U,V=V,eta=eta))
-  if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block))
+  if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block,if(is.null(P$ncores))1L else P$ncores))
   T <- P; T$y <- t(P$y);T$w <- t(P$w)
   for(side in switch(block+1L,2:1,2L,1L)) for(it in seq_len(cycles))for(q in seq_len(ncol(U))){
      if(side==2){

@@ -60,6 +60,19 @@ $$
 
 Skipping projection on a sparse side preserves its zero pattern identically (so `center = TRUE` with `sparse = "scores"` fits column intercepts without destroying zeros in $U$).
 
+### Matrix-Free Sparse Centring, Correlation PCA, and OpenMP Parallelism
+
+When $Y$ is a sparse `Matrix::dgCMatrix`, explicitly subtracting column means $\mathbf{1}_n \mu^\top$ or projecting off $X, Z$ would turn every zero into a nonzero entry and densify the matrix. On the spectral path, `bestrankGMF` avoids densification completely by passing matrix-free forward and transpose operators to `RSpectra::svds()`:
+
+$$
+(Y_s) x = Y(s^{-1} \odot x) - \bigl(\mu^\top(s^{-1} \odot x)\bigr)\mathbf{1}_n, \qquad
+(Y_s)^\top w = s^{-1} \odot \bigl(Y^\top w - (\mathbf{1}_n^\top w)\mu\bigr),
+$$
+
+with column means $\mu$ and exact cancellation-free column sums of squares $\sum_{i : Y_{ij} \ne 0}(Y_{ij} - \mu_j)^2 + (n - m_j)\mu_j^2$ computed in a single zero-copy C++17 pass (`sparse_col_ssq`), giving $O(\mathrm{nnz}(Y) + n + p)$ work and $O(n + p)$ extra memory per Krylov product. Setting `center = TRUE, scale = TRUE` sets $s_j = \sqrt{\frac{1}{n-1}\sum_i (Y_{ij} - \mu_j)^2}$ (with zero-variance columns kept at $0$ and scale $1$), yielding exact **correlation PCA** whose singular values satisfy $d_j^2 / (n - 1) = \lambda_j(\operatorname{cor}(Y))$, and `predict()` maps fitted values back to original data units via $\widehat{Y} = \mathbf{1}_n \mu^\top + (\widehat{U}\widehat{V}^\top)\operatorname{diag}(s)$. The same matrix-free operator applies to sparse `X`/`Z` projections $(M_X Y M_Z)x$.
+
+Because holding one factor side fixed makes all row updates ($u_{1d}, \dots, u_{nd}$) or column updates ($v_{1d}, \dots, v_{pd}$) mutually independent, all compiled C++17 kernels (`coordinate_sweep`, `ordered_fit`, `white_edges`, and `sparse_col_ssq`) parallelise across CPU cores via OpenMP (`ncores`, defaulting to `max(1L, round(parallel::detectCores() / 2))`) while preserving exact single-thread summation order and deterministic output.
+
 ---
 
 ## 2. Local Fisher Geometry, Effective Dimensions, and Support Coding

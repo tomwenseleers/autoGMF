@@ -101,4 +101,21 @@ stopifnot(nrow(rp)==3,all(rp$seed==612:614),all(rp$steps<rp$limit),
           all(rp$k==c(9,10,10)),all(!rp$at_limit),all(rp$cells==94655),
           all(abs(rp$neighbours_grouped-rp$neighbours_fitted)<0.01),
           all(rp$T_fitted>rp$T_raw))
+sc_cor <- read_res("sparse_correlation")
+stopifnot(nrow(sc_cor)==17L, all(sc_cor$seconds>0),
+          all(subset(sc_cor, method=="sparse_correlation_pca")$k==5L),
+          all(subset(sc_cor, n==94655L)$k==5L))
+cpca <- read_res("correlation_pca")
+stopifnot(nrow(cpca)==160L,
+          all(subset(cpca, method=="correlation_pca")$exact),
+          all(!subset(cpca, method=="covariance_pca")$exact))
+omp <- read_res("openmp_scaling")
+stopifnot(nrow(omp)==18L, all(omp$seconds>0))
+o1 <- subset(omp, ncores==1L); o8 <- subset(omp, ncores>1L)
+om <- merge(o1, o8, by=c("regime","n","p","truth"))
+stopifnot(nrow(om)==9L, all(om$k.x==om$k.y), all(om$seconds.y < om$seconds.x))
+at <- read_res("atlas_threads")
+stopifnot(nrow(at)==8L, all(at$seconds>0),
+          length(unique(subset(at, layout=="regular")$k))==1L,
+          length(unique(subset(at, layout=="ri")$k))==1L)
 message("All result checks passed.")
