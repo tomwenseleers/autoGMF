@@ -15,7 +15,7 @@ read_res <- function(name) read.csv(res_path(name), stringsAsFactors = FALSE)
 
 out_dirs <- c(
   "bestrankGMF/man/figures",
-  "../bestrankGMF-paper/source/figures"
+  "bestrankGMF-paper/source/figures"
 )
 for (d in out_dirs) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
