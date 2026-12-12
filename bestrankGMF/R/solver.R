@@ -22,21 +22,24 @@
   if(!k)return(0)
   n <- nrow(U);p <- nrow(V)
   if(!P$sparse)return(k*P$tax)
-  s <- colSums(U!=0); t <- colSums(V!=0)
+  s <- if(P$sparse_u) colSums(U!=0) else rep(n-(if(P$nn)0L else ncol(P$X)),k)
+  t <- if(P$sparse_v) colSums(V!=0) else rep(p-(if(P$nn)0L else ncol(P$Z)),k)
   if(P$ic=="fgd")b <- mapply(gmf_gd_penalty,s,t) else b <- pmax(s,t)*log(pmin(s,t))
-  sum(b+2*(log(n*p)+lchoose(n,s)+lchoose(p,t)))
+  code <- (if(P$sparse_u)log(n)+lchoose(n,s) else 0) +
+          (if(P$sparse_v)log(p)+lchoose(p,t) else 0)
+  sum(b+2*code)
 }
 .state <- function(P,U,V,a,eta=NULL,parent=NULL) {
   A <- if(is.null(parent$A))matrix(0,ncol(P$y),ncol(P$X)) else parent$A
   B <- if(is.null(parent$B))matrix(0,nrow(P$y),ncol(P$Z)) else parent$B
   if(P$design){
-    if(!P$nn && !P$sparse && ncol(U)){
-      if(ncol(P$X)){
+    if(!P$nn && ncol(U)){
+      if(ncol(P$X) && !P$sparse_u){
         C <- crossprod(P$X,U)
         A <- A+V%*%t(C)
         U <- U-P$X%*%C
       }
-      if(ncol(P$Z)){
+      if(ncol(P$Z) && !P$sparse_v){
         C <- crossprod(P$Z,V)
         B <- B+U%*%t(C)
         V <- V-P$Z%*%C
@@ -175,17 +178,37 @@
   D <- .info(P,z$eta)
   S <- D$score
   if(!any(S!=0))return(list())
-  if(P$design && !P$nn && !P$sparse)S <- t(.remove(P$Z,t(.remove(P$X,S))))
+  if(P$design && !P$nn){
+    if(!P$sparse_u && ncol(P$X))S <- .remove(P$X,S)
+    if(!P$sparse_v && ncol(P$Z))S <- t(.remove(P$Z,t(S)))
+  }
   # Row and column scaling is used only to initialise a direction.
   r <- sqrt(pmax(rowMeans(D$weight),1e-14))
   c <- sqrt(pmax(colMeans(D$weight),1e-14))
   B <- (S/r)/rep(c,each=nrow(S))
-  u <- NULL
-  if(min(dim(B))>10L && requireNamespace("RSpectra",quietly=TRUE))
-    u <- tryCatch(RSpectra::svds(B,1L,nu=1L,nv=0L,opts=list(tol=1e-7))$u[,1],error=function(e)NULL)
-  if(is.null(u)) u <- svd(B,nu=1L,nv=0L)$u[,1]
-  u <- u/r
-  if(!P$nn)return(list(u))
+  top_u <- function(M){
+    u0 <- NULL
+    if(min(dim(M))>10L && requireNamespace("RSpectra",quietly=TRUE))
+      u0 <- tryCatch(RSpectra::svds(M,1L,nu=1L,nv=0L,opts=list(tol=1e-7))$u[,1],error=function(e)NULL)
+    if(is.null(u0)) u0 <- svd(M,nu=1L,nv=0L)$u[,1]
+    u0/r
+  }
+  u <- top_u(B)
+  if(!P$nn){
+    ans <- list(u)
+    if(P$sparse_v && ncol(B)>12L){
+      # Diagonal-screened starting directions for high-dimensional Sparse PCA.
+      ec <- colSums(B*B)
+      for(mkeep in unique(pmin(ncol(B),c(max(8L,as.integer(floor(sqrt(ncol(B))))),
+                                         max(12L,as.integer(floor(2*sqrt(ncol(B))))))))) {
+        if(mkeep < ncol(B)){
+          idx <- order(ec,decreasing=TRUE)[seq_len(mkeep)]
+          ans[[length(ans)+1L]] <- top_u(B[,idx,drop=FALSE])
+        }
+      }
+    }
+    return(Filter(function(x)sum(x*x)>1e-20,ans))
+  }
   ans <- list(pmax(u,0),pmax(-u,0))
   A <- pmax(S,0)
   len <- sqrt(colSums(A^2))

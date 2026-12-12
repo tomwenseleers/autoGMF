@@ -51,8 +51,8 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
   # approaching a probability boundary can drive the price towards zero.
   W <- P$information
   n <- nrow(U);p <- nrow(V)
-  active <- function(X)if(P$sparse)X!=0 else matrix(TRUE,nrow(X),ncol(X))
-  a <- active(U); b <- active(V)
+  a <- if(P$sparse_u) U!=0 else matrix(TRUE,nrow(U),ncol(U))
+  b <- if(P$sparse_v) V!=0 else matrix(TRUE,nrow(V),ncol(V))
   s <- colSums(a);t <- colSums(b)
   if(isTRUE(P$uniform)){
     strength <- W[1]*colSums(U*U)*colSums(V*V)
@@ -67,9 +67,10 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
     strength <- colSums(A*U^2)
     ra <- fraction(A,s); rb <- fraction(B,t)
   }
-  code <- if(P$sparse)log(n*p)+lchoose(n,s)+lchoose(p,t) else 0
-  dx <- if(P$sparse||P$nn)0 else ncol(P$X)
-  dz <- if(P$sparse||P$nn)0 else ncol(P$Z)
+  code <- (if(P$sparse_u)log(n)+lchoose(n,s) else 0) +
+          (if(P$sparse_v)log(p)+lchoose(p,t) else 0)
+  dx <- if(P$sparse_u||P$nn)0 else ncol(P$X)
+  dz <- if(P$sparse_v||P$nn)0 else ncol(P$Z)
   out <- component_price(s-dx,t-dz,strength/P$inflation,P$ic,ra,rb,code,P$alpha)
   out$component <- out$component*P$inflation
   out

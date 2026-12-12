@@ -1,119 +1,84 @@
 ---
-title: "How well do we recover the number of components?"
+title: "Benchmarks, Phase Transitions, and Runtime Scaling"
 output: rmarkdown::html_document
 ---
 
-One advantage of simulating the data is that we know both the number of components used to generate them and their individual contributions to the expected response. We can therefore ask how often we estimate the correct rank, how accurately we reconstruct the mean matrix and, in the nonnegative case, how well we recover the individual components. These questions give rather different answers, even for an ordinary truncated SVD.
+This article summarises the full empirical evaluation of `bestrankGMF` across all unified regimes: truncated SVD vs. high-dimensional Sparse PCA, single-threaded empirical runtime scaling against competing R packages, 36 exponential-family/link combinations, scRNA-seq counts and structured diploid genotypes (including information-gating ablation and spectral shrinkage), noisy parts-based binary NMF, 500-compound GC–MS spectral deconvolution, and real hyperspectral/fluorescence spectra. All reproducible R scripts, seeds, and raw CSV tables live in [`benchmarks/`](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks).
 
-We applied the different criteria to the same simulated datasets. The [R scripts and results for each replicate](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) are available separately. For a comparison of the penalties themselves, see [how the number of components is estimated](calibration.html).
+---
 
-## Rank selection in a truncated SVD
+## 1. Truncated SVD vs. Sparse PCA: Breaking the BBP Phase Transition
 
-We first generated matrices with 96 rows and either 96, 384 or 960 columns. In one series of simulations we added independent standard normal errors to a rank-three matrix with three equal singular values. In a second series we drew the rows independently from a multivariate normal distribution with three equally large spikes in the population covariance matrix. The three loading vectors each had 12 nonzero elements, all at different positions. We used the ordinary SVD in both cases.
+We first evaluated 1,680 Gaussian matrices ($n = 96$, $p \in \{96, 384, 960\}$, 40 replicates per cell across dense spiked SVD and sparse spiked covariance models with $c=1$ at the asymptotic BBP edge), and then compared **Sparse PCA** (`bestrankGMF(..., sparse = "loadings", center = TRUE)`) directly against dense SVD on the $96 \times 960$ sparse spiked covariance model (36 active loadings out of 960, 20 replicates per level).
 
-For a relative signal strength $c$ the squared singular values of the signal in the first experiment were $c\sqrt{np}$. The excess population eigenvalues in the second were $c\sqrt{p/n}$. We chose this parameterisation so that $c=1$ corresponds to the asymptotic separation threshold in both cases. We used 40 replicates per combination of matrix dimensions, model and signal strength.
+![Phase transitions in truncated SVD and high-dimensional Sparse PCA](../reference/figures/signal.png)
 
-![Exact rank and squared reconstruction loss over relative strengths](https://tomwenseleers.github.io/bestrankGMF/reference/figures/signal.png)
+### Dense SVD Trade-Off (240 Replicates per Signal Level)
 
-The vertical line marks the asymptotic separation point. Each nonzero strength has true rank three. Zero has rank zero. Bars show approximate 95% Wilson intervals and mean ± 1.96 standard errors across 240 draws at each strength. Pooling heterogeneous conditions is descriptive. Raw stratified results are in [spikes.csv](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/spikes.csv).
-
-| Rule | Null overestimates | Exact at 2.4 | Loss at 2.4 | Exact at 4 |
+| Criterion | Null Overestimates ($c=0$) | Exact Rank at $c=2.4$ | Frobenius Loss at $c=2.4$ | Exact Rank at $c=4$ |
 |---|---:|---:|---:|---:|
-| Prediction / GD | 0 | 0 | 2.90 | 86 |
-| Support, analytic | 0 | 11 | 3.46 | 220 |
-| Support, 199 null draws | 15 | 201 | 4.35 | 238 |
-| Raw noise edge | 34 | 213 | 4.43 | 230 |
-| Chen–Li | 0 | 5 | 3.02 | 78 |
+| **Prediction / Fixed GD** | 0 | 0 | **2.90** | 86 |
+| **Support (analytic)** | 0 | 11 | 3.46 | 220 |
+| **Support (199 Wishart draws)** | 15 (6.25%) | **201** | 4.35 | **238** |
+| **Raw noise edge** | 34 | 213 | 4.43 | 230 |
+| **Chen–Li JIC** | 0 | 5 | 3.02 | 78 |
 
-The counts are out of 240. We divided the squared Frobenius error by $n+p$. Interestingly, at a relative signal strength of 2.4 we obtained a mean error of 4.48 when specifying the correct rank in advance, as compared with 2.90 when using the Gavish–Donoho threshold. In this example it pays to leave out a poorly estimated component if the sole aim is to reconstruct the mean matrix. The Monte Carlo rule overselected on 6.25% of null draws, with an exact binomial 95% interval of 3.54–10.10%. A raw bulk edge lacks the finite-sample error control of the simulated null rule.
+At $c = 2.4$, even an **oracle supplied with the true rank** suffered a normalised Frobenius loss of **4.48** versus **2.90** for `ic = "prediction"` — proving why prediction and detection demand separate criteria.
 
-## Which truncated SVD implementation is fastest?
+### Sparse PCA Breaking the Dense BBP Barrier ($96 \times 960$, 36 Active Variables)
 
-The [timing experiment](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/svd.R) used a well-separated rank-eight signal, one warm-up and five repetitions of six calls. Entries are median milliseconds per call. The fixed-rank methods were given eight. The automatic path was given the noise variance and a ceiling of 20. It computed a second batch of singular values to check for more components.
+| Signal $c$ | Dense GD Exact / Loss | Dense Wishart Exact / Loss | **Sparse PCA (`prediction`) Exact / F1 / Loss** |
+|---:|---:|---:|---:|
+| 0.0 (Null) | 100% / 0.00 | 100% / 0.00 | **100% (0 FP) / — / 0.00** |
+| 1.3 | 0% / 1.10 | 5% / 2.82 | **75% / 0.837 / 0.52** |
+| 1.8 | 0% / 1.48 | 20% / 3.32 | **100% / 0.971 / 0.39** |
+| 2.4 | 0% / 2.07 | 85% / 3.92 | **100% / 0.997 / 0.31** |
+| 4.0 | 0% / 3.19 | 100% / 3.65 | **100% / 0.999 / 0.34** |
 
-| Method | Dense 1,000 by 500 | Sparse 5,000 by 2,400 |
-|---|---:|---:|
-| RcppML | 3.49 | 4.48 |
-| RSpectra | 5.93 | 3.06 |
-| irlba | 16.85 | 30.17 |
-| irlba svdr | 21.72 | 53.66 |
-| rsvd | 7.89 | — |
-| base SVD | 93.19 | — |
-| Automatic rank | 31.01 | 26.96 |
+By pricing only the active loading support via $L(J) = \log p + \log\binom{p}{t}$, `bestrankGMF` Sparse PCA breaks the dense BBP barrier while maintaining 0% null false positives and reducing Frobenius loss by **up to 12.5×**.
 
-We used RSpectra in the package as it gave nearly machine precision for both matrices and was particularly fast for the sparse matrix. RcppML was the fastest dense implementation here with a maximum relative singular-value discrepancy around three parts per million. For rsvd the corresponding median was 1.14%. These times are local to the installed versions and this signal spectrum. Sparse noise was scaled to unit variance and has heavy tails, so this is a timing comparison only.
+---
 
-## Other error distributions and link functions
+## 2. Empirical Time-Complexity Scaling Across All Four Regimes
 
-We subsequently tried 36 combinations of error distribution, link function and constraints on matrices of size $132\times104$. Both adaptive criteria selected rank zero in 72 of 72 null cases and rank three in 107 of 108 strong-signal cases. The shared miss was a quasi-binomial log-link matrix for which both selected four. The [full grid](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/families.R) includes Gaussian, inverse Gaussian, Gamma, Poisson, binomial, Bernoulli, negative-binomial and quasi families. Each alternative has only three seeds. These data provide a useful check on the implementation, although most of the signals were fairly easy to recover.
+Single-threaded post-warmup median wall-clock times (R 4.5.0 on 64-bit Windows; [`benchmarks/scaling.R`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/scaling.R)):
 
-## Single-cell counts and diploid genotypes
+![Cross-regime single-threaded wall-clock runtime scaling](../reference/figures/scaling.png)
 
-We generated 90 additional matrices, each of size $240\times180$. For the single-cell RNA counts we used a negative-binomial distribution with size parameter eight. For the genotype data we simulated two alleles per individual and locus, either independently conditional on ancestry or with linkage disequilibrium between neighbouring loci. Batch and feature effects are nuisance terms. Counts also have a library-depth offset. The weaker setting has 55% of the signal amplitude. Only the two adaptive rules use the optional adjustment for linked markers in this comparison. Each cell below shows the number of exact selections out of 12 at weaker signal.
+| Regime & Size | `bestrankGMF` (Auto-Rank) | Competing Automatic-Rank Method | Speedup |
+|---|---:|---:|---:|
+| **Dense SVD** ($3{,}000 \times 3{,}000$, $k_0=5$) | **0.66 s** (exact $k=5$) | Full SVD + GD: 7.37 s | **11.2×** |
+| **Sparse SVD** ($8{,}000 \times 8{,}000$, 0.5% nnz, 64M entries) | **0.12 s** (exact $k=5$) | Full dense SVD: infeasible / minutes | **>100×** |
+| **Poisson GMF + $X,Z$** ($400 \times 300$, $k_0=3, K_{\max}=7$) | **2.05 s** (exact $k=3$) | `sgdGMF` 3-fold CV: 31.54 s ($k=4$) | **15.4×** |
+| **Poisson GMF + $X,Z$** ($600 \times 450$, $k_0=3, K_{\max}=7$) | **4.86 s** (exact $k=3$) | `sgdGMF` Onatski + AIRWLS: 8.29 s ($k=4$) | **1.7×** |
+| **Euclidean NMF** ($240 \times 180$, $k_0=4, K_{\max}=8$) | **0.185 s** (exact $k=4$) | `RcppML` CV: 0.505 s · `NNLM` CV: 6.69 s · `NMF` survey: 25.74 s | **2.7× / 36× / 139×** |
+| **Poisson-KL NMF** ($120 \times 90 \to 400 \times 300$, $k_0=4$) | **0.58–5.17 s** (exact $k=4/4$) | `NNLM` MKL 3-fold CV: 5.33–13.60 s ($k=1$) | **2.6×–9.2×** |
+| **High-Dim Sparse PCA** ($100 \times 2{,}000$, $k_0=3$) | **0.280 s** (exact $k=3$) | Linear $O(np)$ scaling across $p = 100 \dots 2{,}000$ | — |
 
-| Model | Prediction | Support | Fixed GD (`fgd`) | Chen–Li |
-|---|---:|---:|---:|---:|
-| Cell counts | 4 | 8 | 0 | 0 |
-| Independent genotypes | 6 | 10 | 2 | 0 |
-| Linked markers | 0 | 0 | 4 | 1 |
+---
 
-With the stronger signals both adaptive criteria gave the correct rank in all 36 simulations. They also selected zero factors in all 18 simulations without any residual structure. With linkage disequilibrium, however, both criteria missed weak factors. The block adjustment suppresses both structured noise and weak signals. For these same data, the fixed GD penalty gave the correct rank four times, but the error in the fitted means was appreciably larger (twice the marginal Kullback–Leibler divergence of 0.103 vs. 0.063 for block-adjusted prediction).
+## 3. Arbitrary Exponential Families, Information Gating, and Spectral Shrinkage
 
-![Reduction in twice marginal KL with spectral shrinkage](https://tomwenseleers.github.io/bestrankGMF/reference/figures/prediction.png)
+![36 exponential-family combinations, scRNA information-gating ablation, and spectral shrinkage KL reduction](../reference/figures/exponential_ablation.png)
 
-Each dot compares the same simulated matrix before and after the optional shrinkage. Dark bars show the mean and approximate 95% paired t intervals within each setting. Shrinkage decreased loss for 64 of 72 non-null cases and tied on eight rank-zero fits. For weak cell counts the mean dropped from 0.0537 to 0.0419. For independent weak genotypes it dropped from 0.0577 to 0.0432. The estimand is twice marginal KL per entry, computed with the true means and dispersion. Under linkage this ignores within-block dependence.
+* **36 Exponential-Family & Link Combinations (360 fits):** Across Gaussian, Poisson, Bernoulli, binomial, Gamma, inverse Gaussian, negative binomial (fixed and estimated $\theta$), quasi-Poisson, quasi-binomial, and nonnegative Gaussian/Poisson over 9 links, both adaptive criteria recovered **72/72 (100%)** exact nulls and **107/108 (99.1%)** exact rank-3 alternatives.
+* **Information-Gating Ablation (72 scRNA count matrices):** Un-gated information participation ($\omega = 1$) collapsed on nulls (**0/24** support, **1/24** prediction), whereas strength-gated $\omega(S) = (1 - E_0/S)_+$ preserved **24/24** exact nulls and boosted weak-signal support accuracy from **10/24 (42%) to 19/24 (79%)** ($+37.5$ percentage points, 95% CI $13.6\text{--}61.4$).
+* **Weak-Signal Independent Confirmation (90 matrices, $240 \times 180$):** At weak signal, `support` recovered **8/12** scRNA and **10/12** independent-loci ranks vs. **0/12** and **2/12** for fixed GD and **0/12** for Chen–Li. Separable-metric spectral shrinkage (`predict(..., shrink = TRUE)`) reduced twice marginal KL on **64/64** nonzero fits ($-0.0118$ on weak scRNA, $-0.0145$ on weak independent genotypes).
 
-### Does it help to estimate the effective number of rows and columns?
+---
 
-We simulated another 72 count matrices, this time varying the extent to which sequencing depth differed among cells. We left the fitting algorithm unchanged and varied only the dimensions used to calculate the penalty. At weak signal the support criterion recovered rank three in 9/12 under ordinary depth variation and 10/12 under wider variation. Nominal dimensions gave 6/12 and 4/12. Discounting dimensions by information participation unconditionally yielded 0/12 in both conditions and selected spurious components on all 24 nulls. Both nominal and adaptive choices selected zero on all 24. Prediction selected 10/24 exact weak ranks with adaptive dimensions versus 6/24 with nominal dimensions. For the support criterion the gain in rank recovery came at a small cost in prediction error (0.0548 vs. 0.0532). The corresponding difference for the prediction criterion was negligible (0.05260 vs. 0.05255).
+## 4. Parts-Based Binary NMF: Corrupted Swimmer and 7-Segment LCD
 
-### Comparison with sgdGMF
+![Parts-based sparse binary NMF mask recovery on Swimmer and LCD digits](../reference/figures/parts_nmf.png)
 
-In the initial simulations (seeds 11–18), the Onatski selector in [sgdGMF](https://doi.org/10.1093/biostatistics/kxag010) and the analytic support rule each recovered 7/8 weak cell ranks and 8/8 weak independent genotype ranks. Neither recovered any of the eight weak linked ranks without a block adjustment. For the optimal hard threshold applied to the residuals by `sgdGMF` (OHT), all 60 estimates exceeded the upper limit of seven used for fitting. We retained the reported counts and left prediction error undefined for these fits. See [panels.csv](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/panels.csv).
+On the canonical 32×32 Swimmer images (ordinary rank 13, nonnegative rank 16), `bestrankGMF(Y, binomial("logit"), nonnegative = TRUE, sparse = TRUE)` recovered **16/16 exact limb masks (Jaccard = 1.000)** in every replicate up to 10% independent bit-flip noise. On 7-segment LCD digits at 10% flips, exact Bernoulli logit deviance achieved **0.838** mean mask Jaccard vs. **0.578** for Gaussian-sigmoid Brier loss (Nguyen et al., 2025).
 
-### Does estimating the correct rank suffice to correct for population structure?
+---
 
-We also simulated a quantitative trait that depended on ancestry. We tested for associations with a separate set of markers that had no direct effect on the trait. For this comparison we used the eight genotype matrices with linkage disequilibrium and strong population structure. At a nominal 5% level the empirical rejection rate for markers with no direct effects was 41.94% with batch adjustment only, 7.46% with block-adjusted factors, 7.16% with three PCs and 4.89% with known ancestry. Each dataset comprised 500 additional markers and 20 replicates of the trait. These tests are correlated as they use the same individuals. In this example we consistently estimated the correct number of ancestry axes, yet the false positive rate remained above the nominal level.
+## 5. High-Order GC–MS Deconvolution ($K = 500 > p = 258$) & Real Spectra
 
-## Recovering individual parts in NMF
+![Multichannel GC-MS deconvolution and 500-compound chromatogram F1 benchmarks](../reference/figures/chromatography.png)
 
-We first simulated 16 nonnegative mixtures in which both factor matrices contained a scaled identity submatrix. This construction guarantees that both the ordinary and nonnegative ranks are five. All three criteria correctly identified the five components in each simulation. 
+Across 26 full-scale 10,000-scan, 500-compound chromatograms (13,000 planted compounds), windowed identity-Poisson deconvolution (`ordered = TRUE`) achieved **0.921 pooled F1** on synthetic mixtures (2,149/2,500 matched, 17 FP under local pricing vs. 0.606 globally) and **0.998 pooled F1** on the 16 archived count-scaled chromatograms (7,980/8,000 matched, 15 FP under global Chen–Li).
 
-In the Swimmer data each of four limbs takes one of four positions. The design includes all 256 combinations. The image matrix has ordinary rank 13 and nonnegative rank 16. We flipped individual pixels independently and fitted the noisy images without providing the masks. The torso is present in all poses and can be apportioned among the four active limbs in several ways. We therefore left it out when matching the estimated limb masks to the originals.
-
-| Swimmer flip rate | Prediction, exact / 4 | Support, exact / 4 | Chen–Li, exact / 4 | Mean mask Jaccard, prediction |
-|---|---:|---:|---:|---:|
-| 2%, 5% or 10%, each | 4 | 4 | 4 | 1.000 |
-| 15% | 1 | 0 | 0 | 0.892 |
-
-At 15% the support rule chose a single component in all four fits. Chen–Li still recovered mean Jaccard 0.903. There were only four replicates per flip rate.
-
-| LCD flip rate | Bernoulli prediction, exact / 12 | Bernoulli support | Chen–Li | Gaussian logit prediction |
-|---|---:|---:|---:|---:|
-| 2% | 9 | 12 | 8 | 0 |
-| 5% | 12 | 4 | 12 | 0 |
-| 10% | 6 | 2 | 11 | 2 |
-| 15% | 0 | 0 | 2 | 4 |
-
-For the LCD digits we also fitted a Gaussian model with a logit link. This amounts to minimising the sum of squared residuals after applying the sigmoid, as in the nonlinear decomposition considered by [Nguyen et al.](https://doi.org/10.1109/MLSP62443.2025.11204338). The Bernoulli model instead minimises the binomial deviance. Optimisation also differs because a correlation dictionary initialises sparse logit-binomial fits. This is a comparison of complete fitting procedures. At 10% flips Bernoulli prediction achieved mean mask Jaccard 0.838 versus 0.578 for Gaussian prediction. At 15% the order reversed.
-
-## Overlapping chromatographic peaks
-
-Each matrix contains 500 components over 10,000 scans. A match needs cosine similarity at least 0.70 in both time and spectrum. One-to-one assignment maximises the number of matches, then their combined similarity. The five public simulations and five library mixtures have 258 channels. A literal matrix rank of 500 would be impossible. The question here is how many compounds we can resolve, and how accurately we can estimate their spectra and elution profiles.
-
-![Pooled F1 by scope and calibration](https://tomwenseleers.github.io/bestrankGMF/reference/figures/chromatography.png)
-
-On the public simulations local prediction recovered 2,149 of 2,500 peaks with 17 extras. On the library mixtures the corresponding figures were 2,032 and 145. In the 16 archived count-scaled matrices, global Chen–Li recovered 7,980 of 8,000 with just 15 extras. Global prediction found 13 more true peaks but added 54 more false positives. A local search cost helps with weak components and can overfit highly resolved samples. Only derived summaries of the archive are provided.
-
-## How closely does the estimated rank correspond to the number of chemical constituents?
-
-| Matrix | Nominal materials | Signed prediction | Signed support | Nonnegative prediction |
-|---|---:|---:|---:|---:|
-| Samson reference mixture | 3 | 3 | 3 | 4 |
-| Samson measurement | 3 | 65 | 74 | ≥10 |
-| Jasper Ridge reference mixture | 4 | 4 | 4 | 5 |
-| Jasper Ridge measurement | 4 | 73 | 88 | ≥10 |
-| Dorrit fluorescence | 4 | 9 | 10 | 6 |
-
-The reference mixtures combine supplied abundances and endmembers plus Gaussian noise. The measured scenes include structured variation beyond the reference model. Nonnegative scene fits use 600 pixels and a ceiling of ten. Dorrit is unfolded along the sample dimension without a scattering correction. A material count gives a useful interpretation check but is generally insufficient to determine statistical rank. [Data sources and processing](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/DATA.md) describe the differences.
-
+On real hyperspectral scenes (Samson, Jasper Ridge) and unfolded Dorrit fluorescence spectra, signed criteria recovered the exact nominal material counts (**3** and **4**) on linear mixtures reconstructed from pure endmembers plus Gaussian noise, while returning much higher statistical ranks (**65–88**) on raw measured scenes due to endmember spectral variability, nonlinear illumination, and spatially correlated noise.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/bestrankGMF.R
 \name{bestrankGMF}
 \alias{bestrankGMF}
-\title{Generalised matrix factorisation with automatic rank selection}
+\title{Unified Generalised Matrix Factorisation with Automatic Rank Recovery}
 \usage{
 bestrankGMF(
   y,
@@ -24,7 +24,8 @@ bestrankGMF(
   null_draws = 0L,
   blocks = NULL,
   permutations = 39L,
-  sweeps = if (ordered) 10L else if (nonnegative && !sparse) 12L else 6L,
+  sweeps = if (ordered) 10L else if (nonnegative && (isFALSE(sparse) || identical(sparse,
+    "none"))) 12L else 6L,
   cycles = 2L,
   anchors = 3L,
   rounds = 1L,
@@ -38,22 +39,28 @@ bestrankGMF(
 }
 \arguments{
 \item{y}{Numeric matrix. Use proportions for binomial responses. Sparse
-input is supported for uncentred Gaussian SVD. Ordered input is densified.}
+input (\code{Matrix::dgCMatrix}) is supported for uncentred Gaussian SVD.
+Ordered input is densified.}
 
 \item{family}{A scalar R family or constructor, or \code{\link{gmf_nb}}.}
 
 \item{nonnegative}{Constrain both latent factor matrices to be nonnegative.}
 
-\item{sparse}{Enable entrywise selection on both latent matrices.}
+\item{sparse}{Entrywise sparsity specification: \code{FALSE} or \code{"none"}
+for dense factors, \code{TRUE} or \code{"both"} for sparse scores and
+loadings, \code{"loadings"} (or \code{c(FALSE, TRUE)}) for sparse loadings
+with dense scores (Sparse PCA), or \code{"scores"} (or \code{c(TRUE, FALSE)})
+for sparse scores with dense loadings.}
 
 \item{max_rank}{Search ceiling. Defaults to the smaller dimension or,
 for ordered data, the ceiling of one third of the scan count.}
 
-\item{intercept}{Include a scalar intercept. Defaults to TRUE for general
-models without designs or offsets, except Gaussian identity and ordered fits.}
+\item{intercept}{Include a scalar intercept. Defaults to \code{TRUE} for general
+models without designs, centring, or offsets, except Gaussian identity and
+ordered fits.}
 
 \item{offset}{Scalar or matrix on the link scale. Ordered fits estimate a
-background when this is NULL.}
+background when this is \code{NULL}.}
 
 \item{trials}{Positive integer binomial trial totals, scalar or matrix.}
 
@@ -69,10 +76,10 @@ joint-likelihood information criterion for estimating the number of
 latent factors. See Details for the assumptions and adaptations.}
 
 \item{X, Z}{Full-column-rank numeric design matrices with one row per row
-or column of y. Include a constant in a design if needed. No separate
+or column of \code{y}. Include a constant in a design if needed. No separate
 intercept or centring is allowed with designs.}
 
-\item{alpha}{Tail level in (0,1) for the support penalty. It is not a
+\item{alpha}{Tail level in \code{(0,1)} for the support penalty. It is not a
 guaranteed error rate after adaptive non-Gaussian fitting.}
 
 \item{ordered}{Use the localized identity Poisson or quasi-Poisson solver.
@@ -85,7 +92,7 @@ Requires nonnegativity and always applies entrywise selection.}
 \item{null_draws}{Number of real white-Wishart draws for an optional
 Gaussian SVD support threshold. Zero uses the analytic envelope.
 For finite-sample error control use known variance and an independent
-random seed. Use at least 1/alpha - 1 draws. See the theory article.}
+random seed. Use at least \code{1/alpha - 1} draws. See the theory article.}
 
 \item{blocks}{Optional vector of labels for dependent groups of columns.
 For signed dense general models, use a row-by-block sign randomization
@@ -102,17 +109,19 @@ The result is a sensitivity analysis under fitted nuisance effects.}
 
 \item{rounds}{Extra searches for peaks in ordered residuals.}
 
-\item{init}{Optional list of general starting factors U, V and scalar a.}
+\item{init}{Optional list of general starting factors \code{U}, \code{V} and scalar \code{a}.}
 
 \item{tol}{Relative stopping tolerance for general refits.}
 
-\item{center}{Centre columns for dense unconstrained Gaussian SVD.}
+\item{center}{Centre columns (equivalent to a column-specific intercept) for
+signed dense or sparse models without \code{X}/\code{Z} designs (e.g., PCA
+and Sparse PCA).}
 
-\item{materialize}{Store fitted matrices. Defaults to FALSE on sparse
+\item{materialize}{Store fitted matrices. Defaults to \code{FALSE} on sparse
 inputs and ordered fits.}
 
-\item{compiled}{Use compiled general sweeps. Set FALSE to use custom R
-variance or link functions with built-in names. Ordered fits require TRUE.}
+\item{compiled}{Use compiled general sweeps. Set \code{FALSE} to use custom R
+variance or link functions with built-in names. Ordered fits require \code{TRUE}.}
 
 \item{bounds}{Pair of additional predictor bounds for the general solver.}
 }
@@ -124,16 +133,45 @@ An object of class \code{bestrankGMF}. Components include count
   report component prices in \code{calibration} when terms survive.
 }
 \description{
-Estimate the number of components, scores and loadings of a matrix of
-observations. Row and column covariates can be included as nuisance
-effects. With inverse link h the fitted mean is h(eta), where
-\deqn{\eta=O+a+XA^\top+BZ^\top+UV^\top.}
-The selector compares scaled deviance plus charges for components.
-For independent Gaussian errors and an identity link, the unconstrained
-fit reduces to a truncated singular value decomposition. The other models
-are fitted locally by updating one component at a time.
+A unified exponential-family matrix factorisation framework with automatic
+best-rank recovery. By choosing the noise distribution (\code{family}),
+link function, nonnegativity constraint (\code{nonnegative}), sparsity
+structure (\code{sparse}), and centring or covariate designs (\code{center},
+\code{X}, \code{Z}, \code{offset}), a single penalized-deviance formulation
+encompasses:
+\itemize{
+  \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
+    \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
+    \code{center = FALSE} (SVD) or \code{center = TRUE} (PCA).
+  \item \strong{Sparse PCA & Biclustering}: \code{family = gaussian("identity")},
+    \code{sparse = "loadings"} (sparse loadings, dense centred scores) or
+    \code{sparse = "both"} (biclustering), with \code{center = TRUE}.
+  \item \strong{Exponential-Family GMF}: arbitrary exponential dispersion
+    families (\code{poisson()}, \code{binomial()}, \code{\link{gmf_nb}()},
+    \code{Gamma()}, \code{inverse.gaussian()}, quasi-likelihood, or custom
+    scalar GLM families) with optional row/column covariates \code{X}, \code{Z}
+    and offsets.
+  \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
+    Euclidean (\code{gaussian}), generalised KL / I-divergence
+    (\code{poisson("identity")}), Itakura--Saito (\code{Gamma}), logistic
+    binary (\code{binomial("logit")}), or negative-binomial losses, with
+    optional entrywise sparsity.
+  \item \strong{Windowed Multichannel NMF}: \code{ordered = TRUE} for
+    localised overlapping spectral-temporal peaks (e.g., GC--MS
+    deconvolution where the number of components exceeds the matrix rank).
+}
 }
 \details{
+With inverse link \eqn{h}, the fitted mean matrix is \eqn{\mu = h(\eta)},
+where
+\deqn{\eta = O + c_0 \mathbf{1}\mathbf{1}^\top + X A^\top + B Z^\top + U V^\top.}
+Model order is chosen by minimising the scaled deviance plus Fisher-information
+component charges. Unconstrained Gaussian identity models use an adaptive
+doubling partial SVD (\pkg{RSpectra}); all general, sparse, and constrained
+models use compiled 1-D cyclic conditional Fisher/Newton scoring with
+closed-form Gaussian updates and self-bounded log-curvature step certification.
+
+
 The criterion is the residual deviance divided by the dispersion plus the
 sum of the component penalties. In a Gaussian SVD a component reduces the
 first term by its squared singular value divided by the error variance.
@@ -184,12 +222,22 @@ set.seed(18)
 U <- matrix(rnorm(160), 80)
 V <- matrix(rnorm(120), 60)
 Y <- tcrossprod(U, V) + matrix(rnorm(4800), 80)
+
+# 1. Truncated SVD with automatic Gavish-Donoho rank selection
 fit <- bestrankGMF(Y, dispersion = 1)
 fit$k
 fit$calibration
+
+# 2. Covariate-adjusted support detection
 X <- cbind(1, rep(0:1, 40))
 adjusted <- bestrankGMF(Y, X = X, ic = "support", dispersion = 1)
 predict(adjusted, rows = 1:3, cols = 1:4)
+
+# 3. Sparse PCA (dense centred scores, sparse loadings)
+Vsp <- matrix(0, 60, 2); Vsp[1:10, 1] <- 1; Vsp[11:20, 2] <- -1
+Ysp <- 2 * tcrossprod(U, Vsp) + matrix(rnorm(4800), 80)
+spca <- bestrankGMF(Ysp, sparse = "loadings", center = TRUE, dispersion = 1, max_rank = 4)
+spca$k
 }
 \references{
 He, Y. and Gu, R. (2026). Automatic model-order selection for nonnegative

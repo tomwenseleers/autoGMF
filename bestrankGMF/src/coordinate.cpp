@@ -47,8 +47,10 @@ struct Model {
   inline bool valid(double e)const{return std::isfinite(e)&&e>=lo&&e<=hi&&!(link==2&&std::abs(e)<1.e-12);}
 };
 }
-// One alternating Fisher scoring sweep. All other components stay in
-// the offset. Residual changes are made only after an exact loss check.
+// One alternating Fisher/Newton scoring sweep. All other components stay in
+// the offset. Residual changes are made only after exact deviance certification
+// (closed-form Gaussian, self-bounded log-curvature for canonical/log links)
+// or an explicit backtracking check.
 // [[Rcpp::export]]
 Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     Rcpp::NumericMatrix eta0,Rcpp::NumericMatrix U0,Rcpp::NumericMatrix V0,
@@ -59,89 +61,266 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
   int n=y.nrow(),p=y.ncol(),k=U.ncol();
   std::vector<int> rows;
   rows.reserve(std::max(n,p));
+  std::vector<double> gvec, hvec, lowvec, highvec;
+  const bool gauss_exact = (M.family==0 && M.link==0 && !std::isfinite(M.lo) && !std::isfinite(M.hi));
+  const bool logcurv_family = (M.family==1 && M.link==1) ||
+                              (M.family==2 && M.link==4) ||
+                              (M.family==5 && M.link==1) ||
+                              (M.family==3 && M.link==1);
+  const double *py=y.begin(), *pw=w.begin();
+  double *pe=eta.begin();
+
+  auto fallback_update = [&](bool score, int j, const double* x, double* b, double price, double& maxchange) {
+    auto idx=[&](int i){return score?j+i*n:i+j*n;};
+    double old=b[j],g=0,h=0,loss=0,zero=0;
+    double lower=positive?0.:-INFINITY, upper=INFINITY;
+    for(int i:rows) {
+      int a=idx(i);
+      double e=pe[a],d,m=M.mean(e,d),t=pw[a]*d/M.var(m);
+      g+=x[i]*t*(py[a]-m);
+      h+=x[i]*x[i]*t*d;
+      loss+=pw[a]*M.dev(py[a],m);
+      double base=e-old*x[i];
+      if(price>0&&old!=0)zero+=M.valid(base)?pw[a]*M.dev(py[a],M.mean(base,d)):INFINITY;
+      double l=(M.lo-base)/x[i],u=(M.hi-base)/x[i];
+      lower=std::max(lower,std::min(l,u));upper=std::min(upper,std::max(l,u));
+    }
+    if(!(h>0.)||!std::isfinite(g)||lower>upper)return;
+    if(old==0)zero=loss;
+    double v=std::max(lower,std::min(upper,old+g/h)),value=loss;
+    for(int bt=0;bt<=25;++bt){
+      value=0;
+      for(int i:rows){
+        int a=idx(i);
+        double t=pe[a]+x[i]*(v-old),d;
+        if(!M.valid(t)){value=INFINITY;break;}
+        value+=pw[a]*M.dev(py[a],M.mean(t,d));
+      }
+      if(std::isfinite(value)&&value<=loss)break;
+      if(bt==25){v=old;value=loss;break;}
+      v=.5*(old+v);
+    }
+    if(price>0 && zero-value<=price)v=0.;
+    if(v==old) return;
+    for(int i:rows){
+      pe[idx(i)]+=x[i]*(v-old);
+      maxchange=std::max(maxchange,std::abs(x[i]*(v-old)));
+    }
+    b[j]=v;
+  };
+
   for(bool score:{false,true}) for(int pass=0;pass<cycles;++pass) {
     if((side==1 && score)||(side==2 && !score))continue;
     if(pass==0)Rcpp::checkUserInterrupt();
     double maxchange=0.;
     const double price=M.phi*prices[score?0:1];
+    const int ncoef = score ? n : p;
+    const int nlen  = score ? p : n;
     for(int q=0;q<k;++q) {
       const double* x=score?&V(0,q):&U(0,q);
       double* b=score?&U(0,q):&V(0,q);
       rows.clear();
-      for(int i=0;i<(score?p:n);++i) if(x[i]!=0)rows.push_back(i);
-      if(rows.empty()){std::fill(b,b+(score?n:p),0.);continue;}
-      // Canonical log-Poisson and logit-binomial. At distance r on
-      // the predictor scale their Hessians grow by at most exp(r).
-      // If r <= 1.75, exp(r)-1-r <= r^2. The projected Fisher step
-      // therefore decreases deviance, without a second likelihood pass.
-      // Use the ordinary checked update for larger or L0-priced steps.
-      bool certify=price==0 && ((M.family==1 && M.link==1) || (M.family==2 && M.link==4));
-      double maxx=0.;
-      if(certify)for(int i:rows) maxx=std::max(maxx,std::abs(x[i]));
-      const double *py=y.begin(), *pw=w.begin();
-      double *pe=eta.begin();
-      for(int j=0;j<(score?n:p);++j) {
-        auto idx=[&](int i){return score?j+i*n:i+j*n;};
-        double old=b[j],g=0,h=0,loss=0,zero=0;
-        if(certify){
-          double low=INFINITY,high=-INFINITY;
+      for(int i=0;i<nlen;++i) if(x[i]!=0.)rows.push_back(i);
+      if(rows.empty()){std::fill(b,b+ncoef,0.);continue;}
+
+      // Fast path 1: Exact closed-form Gaussian identity (dense, nonnegative, or L0-sparse).
+      if(gauss_exact){
+        double maxx=0.;
+        for(int i:rows) maxx=std::max(maxx,std::abs(x[i]));
+        if(score){
+          gvec.assign(n,0.); hvec.assign(n,0.);
           for(int i:rows){
-            int a=idx(i);
-            double e=pe[a],mu=std::exp(e),v=mu;
-            if(M.family==2){mu=mu/(1.+mu);v=mu*(1.-mu);}
-            double xi=x[i],wx=xi*pw[a];
-            g+=wx*(py[a]-mu);
-            h+=wx*xi*v;
-            low=std::min(low,e);high=std::max(high,e);
-          }
-          if(h>0 && std::isfinite(g)) {
-            double next=old+g/h;
-            if(positive)next=std::max(0.,next);
-            double step=next-old,r=maxx*std::abs(step);
-            if(r<=1.75 && low-r>=M.lo && high+r<=M.hi){
-              if(step!=0.)for(int i:rows)pe[idx(i)]+=x[i]*step;
-              maxchange=std::max(maxchange,r);
-              b[j]=next;
-              continue;
+            const double xi=x[i], xi2=xi*xi;
+            const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
+            for(int j=0;j<n;++j){
+              double wj=wi[j];
+              gvec[j]+=wj*xi*(yi[j]-ei[j]);
+              hvec[j]+=wj*xi2;
             }
           }
-          g=h=0.;
-        }
-        double lower=positive?0.:-INFINITY, upper=INFINITY;
-        for(int i:rows) {
-          int a=idx(i);
-          double e=eta[a],d,m=M.mean(e,d),t=w[a]*d/M.var(m);
-          g+=x[i]*t*(y[a]-m);
-          h+=x[i]*x[i]*t*d;
-          loss+=w[a]*M.dev(y[a],m);
-          double base=e-old*x[i];
-          if(price>0&&old!=0)zero+=M.valid(base)?w[a]*M.dev(y[a],M.mean(base,d)):INFINITY;
-          double l=(M.lo-base)/x[i],u=(M.hi-base)/x[i];
-          lower=std::max(lower,std::min(l,u));upper=std::min(upper,std::max(l,u));
-        }
-        if(!(h>0.)||!std::isfinite(g)||lower>upper)continue;
-        if(old==0)zero=loss;
-        double v=std::max(lower,std::min(upper,old+g/h)),value=loss;
-        for(int bt=0;bt<=25;++bt){
-          value=0;
-          for(int i:rows){
-            int a=idx(i);
-            double t=eta[a]+x[i]*(v-old),d;
-            if(!M.valid(t)){value=INFINITY;break;}
-            value+=w[a]*M.dev(y[a],M.mean(t,d));
+          std::vector<double> stepv(n,0.);
+          bool anychg=false;
+          for(int j=0;j<n;++j){
+            double h=hvec[j];
+            if(!(h>0.)||!std::isfinite(gvec[j]))continue;
+            double old=b[j], v=old+gvec[j]/h;
+            if(positive && v<0.)v=0.;
+            if(price>0. && h*v*v<=price)v=0.;
+            double st=v-old;
+            if(st!=0.){
+              b[j]=v; stepv[j]=st; anychg=true;
+              maxchange=std::max(maxchange,maxx*std::abs(st));
+            }
           }
-          if(std::isfinite(value)&&value<=loss)break;
-          if(bt==25){v=old;value=loss;break;}
-          v=.5*(old+v);
+          if(anychg){
+            for(int i:rows){
+              const double xi=x[i];
+              double *ei=pe+i*n;
+              for(int j=0;j<n;++j) if(stepv[j]!=0.) ei[j]+=xi*stepv[j];
+            }
+          }
+        } else {
+          for(int j=0;j<p;++j){
+            const double *yj=py+j*n, *wj=pw+j*n;
+            double *ej=pe+j*n;
+            double g=0., h=0.;
+            for(int i:rows){
+              double xi=x[i], wi=wj[i];
+              g+=wi*xi*(yj[i]-ej[i]);
+              h+=wi*xi*xi;
+            }
+            if(!(h>0.)||!std::isfinite(g))continue;
+            double old=b[j], v=old+g/h;
+            if(positive && v<0.)v=0.;
+            if(price>0. && h*v*v<=price)v=0.;
+            double st=v-old;
+            if(st!=0.){
+              for(int i:rows) ej[i]+=x[i]*st;
+              b[j]=v;
+              maxchange=std::max(maxchange,maxx*std::abs(st));
+            }
+          }
         }
-        if(price>0 && zero-value<=price)v=0.;
-        if(v==old) continue;
-        for(int i:rows){
-          eta[idx(i)]+=x[i]*(v-old);
-          maxchange=std::max(maxchange,std::abs(x[i]*(v-old)));
-        }
-        b[j]=v;
+        continue;
       }
+
+      // Fast path 2: Self-bounded log-curvature 1-pass certified Newton descent.
+      // For log-Poisson, logit-Binomial, log-NB2 (observed Hessian), and log-Gamma
+      // (observed Hessian), |d/deta log f''(eta)| <= 1 everywhere. Thus for any
+      // feasible projected Newton step with r = ||x||_inf * |Delta| <= 1.75,
+      // (exp(r)-1-r)/r^2 < 1 guarantees exact deviance descent without backtracking.
+      const bool certify = (price==0.) && logcurv_family;
+      if(certify){
+        double maxx=0.;
+        for(int i:rows) maxx=std::max(maxx,std::abs(x[i]));
+        if(score){
+          gvec.assign(n,0.); hvec.assign(n,0.);
+          lowvec.assign(n,INFINITY); highvec.assign(n,-INFINITY);
+          for(int i:rows){
+            const double xi=x[i];
+            const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
+            if(M.family==1){
+              for(int j=0;j<n;++j){
+                double e=ei[j], mu=std::exp(e), wx=xi*wi[j];
+                gvec[j]+=wx*(yi[j]-mu);
+                hvec[j]+=wx*xi*mu;
+                if(e<lowvec[j])lowvec[j]=e;
+                if(e>highvec[j])highvec[j]=e;
+              }
+            } else if(M.family==2){
+              for(int j=0;j<n;++j){
+                double e=ei[j], a=std::exp(-std::abs(e));
+                double mu=e>=0.?1./(1.+a):a/(1.+a), v=mu*(1.-mu), wx=xi*wi[j];
+                gvec[j]+=wx*(yi[j]-mu);
+                hvec[j]+=wx*xi*v;
+                if(e<lowvec[j])lowvec[j]=e;
+                if(e>highvec[j])highvec[j]=e;
+              }
+            } else if(M.family==5){
+              const double th=M.theta;
+              for(int j=0;j<n;++j){
+                double e=ei[j], mu=std::exp(e), inv=1./(th+mu);
+                double t=th*inv, pr=mu*inv, wx=xi*wi[j];
+                gvec[j]+=wx*t*(yi[j]-mu);
+                hvec[j]+=wx*xi*(yi[j]+th)*t*pr;
+                if(e<lowvec[j])lowvec[j]=e;
+                if(e>highvec[j])highvec[j]=e;
+              }
+            } else { // Gamma log
+              for(int j=0;j<n;++j){
+                double e=ei[j], ye=yi[j]*std::exp(-e), wx=xi*wi[j];
+                gvec[j]+=wx*(ye-1.);
+                hvec[j]+=wx*xi*ye;
+                if(e<lowvec[j])lowvec[j]=e;
+                if(e>highvec[j])highvec[j]=e;
+              }
+            }
+          }
+          std::vector<double> stepv(n,0.);
+          std::vector<int> fb;
+          bool anychg=false;
+          for(int j=0;j<n;++j){
+            double h=hvec[j], g=gvec[j];
+            if(h>0. && std::isfinite(g)){
+              double old=b[j], next=old+g/h;
+              if(positive && next<0.)next=0.;
+              double st=next-old, r=maxx*std::abs(st);
+              if(r<=1.75 && lowvec[j]-r>=M.lo && highvec[j]+r<=M.hi){
+                if(st!=0.){
+                  b[j]=next; stepv[j]=st; anychg=true;
+                  maxchange=std::max(maxchange,r);
+                }
+                continue;
+              }
+            }
+            fb.push_back(j);
+          }
+          if(anychg){
+            for(int i:rows){
+              const double xi=x[i];
+              double *ei=pe+i*n;
+              for(int j=0;j<n;++j) if(stepv[j]!=0.) ei[j]+=xi*stepv[j];
+            }
+          }
+          for(int j:fb) fallback_update(true,j,x,b,price,maxchange);
+        } else {
+          for(int j=0;j<p;++j){
+            const double *yj=py+j*n, *wj=pw+j*n;
+            double *ej=pe+j*n;
+            double old=b[j], g=0., h=0., low=INFINITY, high=-INFINITY;
+            if(M.family==1){
+              for(int i:rows){
+                double e=ej[i], mu=std::exp(e), xi=x[i], wx=xi*wj[i];
+                g+=wx*(yj[i]-mu); h+=wx*xi*mu;
+                if(e<low)low=e;
+                if(e>high)high=e;
+              }
+            } else if(M.family==2){
+              for(int i:rows){
+                double e=ej[i], a=std::exp(-std::abs(e));
+                double mu=e>=0.?1./(1.+a):a/(1.+a), v=mu*(1.-mu), xi=x[i], wx=xi*wj[i];
+                g+=wx*(yj[i]-mu); h+=wx*xi*v;
+                if(e<low)low=e;
+                if(e>high)high=e;
+              }
+            } else if(M.family==5){
+              const double th=M.theta;
+              for(int i:rows){
+                double e=ej[i], mu=std::exp(e), inv=1./(th+mu);
+                double t=th*inv, pr=mu*inv, xi=x[i], wx=xi*wj[i];
+                g+=wx*t*(yj[i]-mu); h+=wx*xi*(yj[i]+th)*t*pr;
+                if(e<low)low=e;
+                if(e>high)high=e;
+              }
+            } else { // Gamma log
+              for(int i:rows){
+                double e=ej[i], ye=yj[i]*std::exp(-e), xi=x[i], wx=xi*wj[i];
+                g+=wx*(ye-1.); h+=wx*xi*ye;
+                if(e<low)low=e;
+                if(e>high)high=e;
+              }
+            }
+            if(h>0. && std::isfinite(g)){
+              double next=old+g/h;
+              if(positive && next<0.)next=0.;
+              double st=next-old, r=maxx*std::abs(st);
+              if(r<=1.75 && low-r>=M.lo && high+r<=M.hi){
+                if(st!=0.){
+                  for(int i:rows) ej[i]+=x[i]*st;
+                  b[j]=next;
+                  maxchange=std::max(maxchange,r);
+                }
+                continue;
+              }
+            }
+            fallback_update(false,j,x,b,price,maxchange);
+          }
+        }
+        continue;
+      }
+
+      // General checked Fisher update (arbitrary links / L0-sparse non-Gaussian).
+      for(int j=0;j<ncoef;++j) fallback_update(score,j,x,b,price,maxchange);
     }
     if(maxchange<1e-8)break;
   }

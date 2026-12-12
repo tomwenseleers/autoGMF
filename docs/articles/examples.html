@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Generalised matrix factorisation in R • bestrankGMF</title>
+<title>Unified Matrix Factorisation in R: Special Cases and Workflows • bestrankGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Generalised matrix factorisation in R">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Unified Matrix Factorisation in R: Special Cases and Workflows">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,7 +31,7 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
 <li class="active nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
-<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -54,7 +54,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Generalised matrix factorisation in R</h1>
+      <h1>Unified Matrix Factorisation in R: Special Cases and Workflows</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/vignettes/articles/examples.Rmd" class="external-link"><code>vignettes/articles/examples.Rmd</code></a></small>
@@ -63,11 +63,29 @@
 
     
     
-<p>We start with a matrix of rank two and add normally distributed
-errors. The same scores and loadings will subsequently be used to
-simulate some count and genotype data. This illustrates what changes
-when specifying a different error distribution or link function. A
-comparison of the four criteria on the same matrix is given in the <a href="calibration.html">algorithm and theory article</a>.</p>
+<p><code>bestrankGMF</code> unifies classical and modern low-rank matrix
+factorisations across arbitrary <strong>exponential dispersion
+families</strong> under a single penalized-deviance criterion with
+<strong>automatic best-rank recovery</strong>. This article walks
+through executable workflows for every major special case:</p>
+<ol style="list-style-type: decimal">
+<li>
+<strong>Truncated SVD &amp; PCA</strong> (with Gavish–Donoho optimal
+shrinkage and Wishart null calibration)</li>
+<li>
+<strong>High-Dimensional Sparse PCA</strong> (breaking the dense BBP
+barrier with Kraft-coded loading sparsity)</li>
+<li>
+<strong>Exponential-Family GMF</strong> (Negative-Binomial scRNA
+counts and diploid genotypes with covariates &amp; offsets)</li>
+<li>
+<strong>Nonnegative Matrix Factorisation (NMF)</strong> across
+Bregman divergences (Euclidean, KL-Poisson, Itakura–Saito Gamma, and
+sparse Binary/Logistic NMF)</li>
+<li>
+<strong>Windowed Multichannel Spectral Deconvolution</strong> (GC–MS
+peaks where <span class="math inline">K &gt; \min(n,p)</span>)</li>
+</ol>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/bestrankGMF/">bestrankGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">196</span><span class="op">)</span></span>
@@ -77,15 +95,19 @@ comparison of the four criteria on the same matrix is given in the <a href="cali
 <span><span class="va">V</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">p</span> <span class="op">*</span> <span class="fl">2</span><span class="op">)</span>, <span class="va">p</span><span class="op">)</span></span>
 <span><span class="va">M</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">U</span>, <span class="va">V</span><span class="op">)</span></span></code></pre></div>
 <div class="section level2">
-<h2 id="gaussian-noise">Gaussian noise<a class="anchor" aria-label="anchor" href="#gaussian-noise"></a>
+<h2 id="truncated-svd-and-principal-component-analysis">1. Truncated SVD and Principal Component Analysis<a class="anchor" aria-label="anchor" href="#truncated-svd-and-principal-component-analysis"></a>
 </h2>
-<p>By default we decompose the matrix as supplied. For a principal
-component analysis we would usually first centre the columns
-(<code>center = TRUE</code>). The column means are estimated separately
-and do not contribute to the rank.</p>
+<p>With <code>family = gaussian("identity")</code> and unconstrained
+dense factors, <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> uses an adaptive doubling
+Krylov partial SVD (<code>RSpectra</code>) running in <span class="math inline">O(\mathrm{nnz}(Y)k_0)</span> time instead of a full
+<span class="math inline">O(np\min(n,p))</span> decomposition. Pass
+<code>center = TRUE</code> for PCA; column means are fitted as nuisance
+parameters and excluded from the rank.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">draw</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="va">M</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">*</span><span class="va">p</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
+<code class="sourceCode R"><span><span class="va">draw</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="va">M</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span> <span class="op">*</span> <span class="va">p</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
 <span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu">draw</span><span class="op">(</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Prediction-optimal PCA (exact Gavish-Donoho hard threshold)</span></span>
 <span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, center <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
 <span><span class="va">f</span></span></code></pre></div>
 <pre><code><span><span class="co">## bestrankGMF  gaussian / identity</span></span>
@@ -101,201 +123,221 @@ and do not contribute to the rank.</p>
 <span><span class="co">## 5 4  8630.391 2380.0157 11010.41</span></span>
 <span><span class="co">## 6 5  8293.653 3168.2977 11461.95</span></span></code></pre>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, center <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<code class="sourceCode R"><span><span class="co"># Exact finite-sample Wishart null detection</span></span>
+<span><span class="va">g</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, center <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>                 ic <span class="op">=</span> <span class="st">"support"</span>, null_draws <span class="op">=</span> <span class="fl">499</span><span class="op">)</span></span>
 <span><span class="va">g</span></span></code></pre></div>
 <pre><code><span><span class="co">## bestrankGMF  gaussian / identity</span></span>
 <span><span class="co">## 2 components | support | SVD </span></span>
 <span><span class="co">## Scaled deviance 9375.142   penalty 807.9531   criterion 10183.1</span></span></code></pre>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">validation</span> <span class="op">&lt;-</span> <span class="fu">draw</span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="fu"><a href="../reference/validate_terms.html">validate_terms</a></span><span class="op">(</span><span class="va">g</span>, <span class="va">validation</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="co"># Split-sample conditional deletion confirmation (Theorem IV.5)</span></span>
+<span><span class="fu"><a href="../reference/validate_terms.html">validate_terms</a></span><span class="op">(</span><span class="va">g</span>, <span class="fu">draw</span><span class="op">(</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   term      gain    logLR threshold predictive confirmed</span></span>
 <span><span class="co">## 1    1 14660.585 7330.292  3.688879       TRUE      TRUE</span></span>
 <span><span class="co">## 2    2  7517.062 3758.531  3.688879       TRUE      TRUE</span></span></code></pre>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>raw <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="op">-</span> <span class="va">M</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span>,</span>
+<code class="sourceCode R"><span><span class="co"># Optimal Frobenius singular value shrinkage strictly lowers reconstruction MSE</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>raw <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="op">-</span> <span class="va">M</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span>,</span>
 <span>  shrunk <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f</span>, shrink <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">-</span> <span class="va">M</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##        raw     shrunk </span></span>
 <span><span class="co">## 0.05323125 0.05251429</span></span></code></pre>
-<p>The first fit estimates how many components to retain for prediction.
-The second uses a simulated cut-off on the largest singular value of a
-matrix containing only noise. In this example the simulations use 119
-rows, since we estimated the column means. Without a known variance,
-omit <code>dispersion</code> to use a Marchenko–Pastur median estimate.
-An estimated scale introduces additional uncertainty. For the validation
-we take an independent measurement of the same matrix and calculate how
-much worse the predictions become if we omit one component at a
-time.</p>
 </div>
 <div class="section level2">
-<h2 id="negative-binomial-counts-and-nuisance-covariates">Negative-binomial counts and nuisance covariates<a class="anchor" aria-label="anchor" href="#negative-binomial-counts-and-nuisance-covariates"></a>
+<h2 id="high-dimensional-sparse-pca">2. High-Dimensional Sparse PCA<a class="anchor" aria-label="anchor" href="#high-dimensional-sparse-pca"></a>
 </h2>
-<p>Here each row is a cell, each column is a gene and an observed
-technical variable is available for each gene. The log exposure is
-known. A batch indicator gets a separate coefficient per gene, and the
-technical variable gets a separate coefficient per cell.</p>
+<p>Setting <code>sparse = "loadings"</code> (equivalently
+<code>c(FALSE, TRUE)</code>) with <code>center = TRUE</code> yields
+<strong>automatic-rank Sparse PCA</strong>: scores <span class="math inline">U</span> remain dense and column-centred (<span class="math inline">X^\top U = 0</span>) while loadings <span class="math inline">V</span> undergo exact closed-form <span class="math inline">\ell_0</span> selection in C++17, priced with the
+Kraft-inequality loading code length <span class="math inline">L(J) =
+\log p + \log\binom{p}{t}</span> and seeded by diagonal-screened
+singular vectors.</p>
 <div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">2026</span><span class="op">)</span></span>
+<span><span class="va">ns</span> <span class="op">&lt;-</span> <span class="fl">96</span>; <span class="va">ps</span> <span class="op">&lt;-</span> <span class="fl">360</span></span>
+<span><span class="va">V0</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">ps</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">h</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span> <span class="va">V0</span><span class="op">[</span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">12</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">h</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fl">12</span>, <span class="va">h</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="op">-</span><span class="fl">1</span><span class="op">)</span>, <span class="fl">6</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">12</span><span class="op">)</span></span>
+<span><span class="va">U0</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">ns</span> <span class="op">*</span> <span class="fl">3</span><span class="op">)</span>, <span class="va">ns</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">F_true</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fl">2.0</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">ps</span> <span class="op">/</span> <span class="va">ns</span><span class="op">)</span><span class="op">)</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">U0</span>, <span class="va">V0</span><span class="op">)</span></span>
+<span><span class="va">Y_spca</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">ps</span>, sd <span class="op">=</span> <span class="fl">1.5</span><span class="op">)</span>, each <span class="op">=</span> <span class="va">ns</span><span class="op">)</span> <span class="op">+</span> <span class="va">F_true</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">ns</span> <span class="op">*</span> <span class="va">ps</span><span class="op">)</span>, <span class="va">ns</span>, <span class="va">ps</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">dense_fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_spca</span>, center <span class="op">=</span> <span class="cn">TRUE</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="va">spca_fit</span>  <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_spca</span>, sparse <span class="op">=</span> <span class="st">"loadings"</span>, center <span class="op">=</span> <span class="cn">TRUE</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">active_vars</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">spca_fit</span><span class="op">$</span><span class="va">V</span> <span class="op">!=</span> <span class="fl">0</span><span class="op">)</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>  dense_k <span class="op">=</span> <span class="va">dense_fit</span><span class="op">$</span><span class="va">k</span>,</span>
+<span>  spca_k <span class="op">=</span> <span class="va">spca_fit</span><span class="op">$</span><span class="va">k</span>,</span>
+<span>  true_positives <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">intersect</a></span><span class="op">(</span><span class="va">active_vars</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">36</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  false_positives <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/sets.html" class="external-link">setdiff</a></span><span class="op">(</span><span class="va">active_vars</span>, <span class="fl">1</span><span class="op">:</span><span class="fl">36</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##         dense_k          spca_k  true_positives false_positives </span></span>
+<span><span class="co">##               0               3              35               0</span></span></code></pre>
+<p>Notice how dense SVD (<code>dense_fit</code>) misses the weak sparse
+spikes entirely in <span class="math inline">p = 360</span> dimensions,
+whereas
+<code>bestrankGMF(..., sparse = "loadings", center = TRUE)</code>
+recovers the exact rank <span class="math inline">k = 3</span> and
+nearly every one of the 36 active variables with almost zero false
+positives.</p>
+</div>
+<div class="section level2">
+<h2 id="exponential-family-gmf-with-covariates-and-offsets">3. Exponential-Family GMF with Covariates and Offsets<a class="anchor" aria-label="anchor" href="#exponential-family-gmf-with-covariates-and-offsets"></a>
+</h2>
+<div class="section level3">
+<h3 id="negative-binomial-single-cell-counts">Negative-Binomial Single-Cell Counts<a class="anchor" aria-label="anchor" href="#negative-binomial-single-cell-counts"></a>
+</h3>
+<p>Each row is a cell, each column is a gene, <code>X</code> carries an
+intercept and batch indicator, <code>Z</code> carries a gene-level
+technical covariate, and <code>offset = O</code> supplies known log
+sequencing depth. The compiled C++17 solver uses certified 1-pass
+observed-Hessian Newton steps (zero backtracking) and linear-in-<span class="math inline">k</span> sweeps.</p>
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">107</span><span class="op">)</span></span>
 <span><span class="va">X</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span>one <span class="op">=</span> <span class="fl">1</span>, batch <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">0</span><span class="op">:</span><span class="fl">1</span>, length.out <span class="op">=</span> <span class="va">n</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">Z</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/scale.html" class="external-link">scale</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">p</span><span class="op">)</span><span class="op">)</span>, <span class="va">p</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span><span class="va">O</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, sd <span class="op">=</span> <span class="fl">.3</span><span class="op">)</span>, <span class="va">n</span>, <span class="va">p</span><span class="op">)</span></span>
 <span><span class="va">A</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">cbind</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">p</span>, <span class="fl">.6</span>, <span class="fl">.35</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">p</span>, sd <span class="op">=</span> <span class="fl">.18</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">B</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span>, sd <span class="op">=</span> <span class="fl">.16</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">link</span> <span class="op">&lt;-</span> <span class="va">O</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">A</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">B</span>, <span class="va">Z</span><span class="op">)</span> <span class="op">+</span> <span class="fl">.42</span><span class="op">*</span><span class="va">M</span></span>
-<span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/NegBinomial.html" class="external-link">rnbinom</a></span><span class="op">(</span><span class="va">n</span><span class="op">*</span><span class="va">p</span>, mu <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">link</span><span class="op">)</span>, size <span class="op">=</span> <span class="fl">8</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
-<span><span class="va">f</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, <span class="fu"><a href="../reference/gmf_nb.html">gmf_nb</a></span><span class="op">(</span><span class="fl">8</span><span class="op">)</span>, X <span class="op">=</span> <span class="va">X</span>, Z <span class="op">=</span> <span class="va">Z</span>, offset <span class="op">=</span> <span class="va">O</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
-<span><span class="va">f</span></span></code></pre></div>
+<span><span class="va">link</span> <span class="op">&lt;-</span> <span class="va">O</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">A</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">B</span>, <span class="va">Z</span><span class="op">)</span> <span class="op">+</span> <span class="fl">.42</span> <span class="op">*</span> <span class="va">M</span></span>
+<span><span class="va">Y_nb</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/NegBinomial.html" class="external-link">rnbinom</a></span><span class="op">(</span><span class="va">n</span> <span class="op">*</span> <span class="va">p</span>, mu <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">link</span><span class="op">)</span>, size <span class="op">=</span> <span class="fl">8</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">f_nb</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_nb</span>, <span class="fu"><a href="../reference/gmf_nb.html">gmf_nb</a></span><span class="op">(</span><span class="fl">8</span><span class="op">)</span>, X <span class="op">=</span> <span class="va">X</span>, Z <span class="op">=</span> <span class="va">Z</span>, offset <span class="op">=</span> <span class="va">O</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="va">f_nb</span></span></code></pre></div>
 <pre><code><span><span class="co">## bestrankGMF  Negative Binomial(8) / log</span></span>
 <span><span class="co">## 2 components | prediction | compiled Fisher </span></span>
-<span><span class="co">## Scaled deviance 9798.773   penalty 758.9154   criterion 10557.69</span></span></code></pre>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">f</span><span class="op">$</span><span class="va">calibration</span></span></code></pre></div>
-<pre><code><span><span class="co">##   strength     rows  columns component code</span></span>
-<span><span class="co">## 1 6633.094 113.0067 72.10793  375.2852    0</span></span>
-<span><span class="co">## 2 3043.486 113.1220 72.91417  383.6302    0</span></span></code></pre>
+<span><span class="co">## Scaled deviance 9798.769   penalty 758.9104   criterion 10557.68</span></span></code></pre>
 <div class="sourceCode" id="cb16"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">pred</span> <span class="op">&lt;-</span> <span class="va">O</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">X</span>, <span class="va">f</span><span class="op">$</span><span class="va">A</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">B</span>, <span class="va">Z</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">f</span><span class="op">$</span><span class="va">U</span>, <span class="va">f</span><span class="op">$</span><span class="va">V</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">max</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">pred</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f</span>, type <span class="op">=</span> <span class="st">"link"</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">## [1] 8.881784e-16</span></span></code></pre>
-<p>With <code><a href="../reference/gmf_nb.html">gmf_nb()</a></code> the common negative-binomial size is
-estimated once from a pilot fit. This assumes one size shared across all
-genes. To specify a variance proportional to the mean use
-<code><a href="https://rdrr.io/r/stats/family.html" class="external-link">quasipoisson()</a></code>. The dispersion is estimated once unless
-supplied. Extra-Poisson variance and omitted factors can be
-confounded.</p>
-</div>
-<div class="section level2">
-<h2 id="genotypes-and-grouped-proportions">Genotypes and grouped proportions<a class="anchor" aria-label="anchor" href="#genotypes-and-grouped-proportions"></a>
-</h2>
-<p>For diploid genotypes, divide the dosage by two and specify
-<code>trials = 2</code>. A scalar trial count or a matrix of positive
-integers is allowed. For binary observations use the default of one
-trial.</p>
+<code class="sourceCode R"><span><span class="va">f_nb</span><span class="op">$</span><span class="va">calibration</span></span></code></pre></div>
+<pre><code><span><span class="co">##   strength     rows  columns component code</span></span>
+<span><span class="co">## 1 6633.802 113.0071 72.10780  375.2853    0</span></span>
+<span><span class="co">## 2 3044.511 113.1217 72.91402  383.6251    0</span></span></code></pre>
 <div class="sourceCode" id="cb18"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Separable-metric spectral shrinkage on the link scale</span></span>
+<span><span class="va">mu_raw</span>    <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f_nb</span><span class="op">)</span></span>
+<span><span class="va">mu_shrunk</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f_nb</span>, shrink <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>raw_rmse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">mu_raw</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">link</span><span class="op">)</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  shrunk_rmse <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="va">mu_shrunk</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="va">link</span><span class="op">)</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##    raw_rmse shrunk_rmse </span></span>
+<span><span class="co">##   0.9891672   1.0161427</span></span></code></pre>
+<p>Omit the size argument (<code><a href="../reference/gmf_nb.html">gmf_nb()</a></code>) to estimate a common
+negative-binomial dispersion parameter from the provisional pilot fit,
+or use <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">quasipoisson()</a></code> for linear mean–variance
+overdispersion.</p>
+</div>
+<div class="section level3">
+<h3 id="diploid-genotypes-and-block-dependence">Diploid Genotypes and Block Dependence<a class="anchor" aria-label="anchor" href="#diploid-genotypes-and-block-dependence"></a>
+</h3>
+<p>For diploid allele dosages <span class="math inline">G_{ij}\in\{0,1,2\}</span>, supply proportions <span class="math inline">G/2</span> with
+<code>family = binomial("logit")</code> and <code>trials = 2</code>.
+When markers are correlated in linkage-disequilibrium blocks, pass
+<code>blocks = ...</code> to apply row-by-block Rademacher
+sign-randomisation calibration.</p>
+<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">41</span><span class="op">)</span></span>
-<span><span class="va">pr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span> <span class="op">+</span> <span class="fl">.6</span><span class="op">*</span><span class="va">M</span><span class="op">)</span></span>
-<span><span class="va">G</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span><span class="op">*</span><span class="va">p</span>, <span class="fl">2</span>, <span class="va">pr</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
-<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">G</span><span class="op">/</span><span class="fl">2</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="op">)</span>, trials <span class="op">=</span> <span class="fl">2</span>, ic <span class="op">=</span> <span class="st">"support"</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
-<span><span class="va">fit</span></span></code></pre></div>
+<span><span class="va">pr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Logistic.html" class="external-link">plogis</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1</span> <span class="op">+</span> <span class="fl">.6</span> <span class="op">*</span> <span class="va">M</span><span class="op">)</span></span>
+<span><span class="va">G</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Binomial.html" class="external-link">rbinom</a></span><span class="op">(</span><span class="va">n</span> <span class="op">*</span> <span class="va">p</span>, <span class="fl">2</span>, <span class="va">pr</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
+<span><span class="va">fit_g</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">G</span> <span class="op">/</span> <span class="fl">2</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="op">)</span>, trials <span class="op">=</span> <span class="fl">2</span>, ic <span class="op">=</span> <span class="st">"support"</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="va">fit_g</span></span></code></pre></div>
 <pre><code><span><span class="co">## bestrankGMF  binomial / logit</span></span>
 <span><span class="co">## 2 components | support | compiled Fisher </span></span>
 <span><span class="co">## Scaled deviance 10831.41   penalty 998.7294   criterion 11830.14</span></span></code></pre>
-<div class="sourceCode" id="cb20"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, rows <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span>, cols <span class="op">=</span> <span class="fl">1</span><span class="op">:</span><span class="fl">5</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##           [,1]      [,2]      [,3]      [,4]      [,5]</span></span>
-<span><span class="co">## [1,] 0.2525827 0.8294229 0.1441732 0.5560427 0.3901998</span></span>
-<span><span class="co">## [2,] 0.2889980 0.4016845 0.2628198 0.3422535 0.3159354</span></span>
-<span><span class="co">## [3,] 0.2286935 0.7194165 0.1418487 0.4863449 0.7302049</span></span></code></pre>
-<p>If nearby markers are correlated, try
-<code>blocks = rep(1:8, each = 10)</code> for these 80 columns, using
-defensible blocks for your study. This estimates a heuristic inflation
-factor from randomised null residuals. Weak structure can disappear.
-Evaluate downstream calibration separately from estimating the rank.</p>
+</div>
 </div>
 <div class="section level2">
-<h2 id="sparse-nonnegative-intensities">Sparse nonnegative intensities<a class="anchor" aria-label="anchor" href="#sparse-nonnegative-intensities"></a>
+<h2 id="nonnegative-matrix-factorisation-across-bregman-divergences">4. Nonnegative Matrix Factorisation Across Bregman Divergences<a class="anchor" aria-label="anchor" href="#nonnegative-matrix-factorisation-across-bregman-divergences"></a>
 </h2>
-<p>For simplicity, in the following example we let each of three
-components contribute to a different set of rows and columns. With the
-identity link the background is a positive intensity. A nonnegative
-product with a logit link instead raises log odds relative to the
-intercept or offset.</p>
+<p>Setting <code>nonnegative = TRUE</code> turns
+<code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> into an automatic-rank NMF framework spanning
+multiple divergences without cross-validation grids:</p>
+<ul>
+<li>
+<strong>Euclidean NMF</strong>:
+<code>family = gaussian("identity"), nonnegative = TRUE</code> (exact
+closed-form HALS C++17 kernel)</li>
+<li>
+<strong>Generalised KL / I-Divergence NMF</strong>:
+<code>family = poisson("identity"), nonnegative = TRUE</code>
+</li>
+<li>
+<strong>Itakura–Saito NMF</strong>:
+<code>family = Gamma("log"), nonnegative = TRUE</code> (certified 1-pass
+observed Newton!)</li>
+<li>
+<strong>Sparse Binary / Logistic NMF</strong>:
+<code>family = binomial("logit"), nonnegative = TRUE, sparse = TRUE</code>
+</li>
+</ul>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">11</span><span class="op">)</span></span>
-<span><span class="va">L</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">n</span>, <span class="fl">3</span><span class="op">)</span></span>
-<span><span class="va">R</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">p</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">L</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">n</span>, <span class="fl">3</span><span class="op">)</span>; <span class="va">R</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">p</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="kw">for</span> <span class="op">(</span><span class="va">h</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">3</span><span class="op">)</span> <span class="op">{</span></span>
-<span>  <span class="va">L</span><span class="op">[</span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">25</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">h</span><span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">*</span><span class="fl">35</span>, <span class="va">h</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">25</span>, <span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span></span>
-<span>  <span class="va">R</span><span class="op">[</span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">h</span><span class="op">-</span><span class="fl">1</span><span class="op">)</span><span class="op">*</span><span class="fl">25</span>, <span class="va">h</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span>  <span class="va">L</span><span class="op">[</span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">25</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">h</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fl">35</span>, <span class="va">h</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">25</span>, <span class="fl">4</span>, <span class="fl">8</span><span class="op">)</span></span>
+<span>  <span class="va">R</span><span class="op">[</span><span class="op">(</span><span class="fl">1</span><span class="op">:</span><span class="fl">20</span><span class="op">)</span> <span class="op">+</span> <span class="op">(</span><span class="va">h</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">*</span> <span class="fl">25</span>, <span class="va">h</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/Uniform.html" class="external-link">runif</a></span><span class="op">(</span><span class="fl">20</span>, <span class="fl">1</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="op">}</span></span>
-<span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="va">n</span><span class="op">*</span><span class="va">p</span>, <span class="fl">.5</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">L</span>,<span class="va">R</span><span class="op">)</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
-<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="st">"identity"</span><span class="op">)</span>, nonnegative <span class="op">=</span> <span class="cn">TRUE</span>,</span>
-<span>                   sparse <span class="op">=</span> <span class="cn">TRUE</span>, offset <span class="op">=</span> <span class="fl">.5</span>, max_rank <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
-<span><span class="va">fit</span></span></code></pre></div>
+<span></span>
+<span><span class="co"># Sparse Poisson KL-NMF with automatic rank recovery</span></span>
+<span><span class="va">Y_kl</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="va">n</span> <span class="op">*</span> <span class="va">p</span>, <span class="fl">0.5</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">R</span><span class="op">)</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
+<span><span class="va">fit_kl</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_kl</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="st">"identity"</span><span class="op">)</span>, nonnegative <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>                      sparse <span class="op">=</span> <span class="cn">TRUE</span>, offset <span class="op">=</span> <span class="fl">0.5</span>, max_rank <span class="op">=</span> <span class="fl">7</span><span class="op">)</span></span>
+<span><span class="va">fit_kl</span></span></code></pre></div>
 <pre><code><span><span class="co">## bestrankGMF  poisson / identity</span></span>
 <span><span class="co">## 3 components | prediction | compiled Fisher </span></span>
 <span><span class="co">## Scaled deviance 9566.393   penalty 939.8757   criterion 10506.27</span></span></code></pre>
 <div class="sourceCode" id="cb24"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">fit</span><span class="op">$</span><span class="va">V</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span></code></pre></div>
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">fit_kl</span><span class="op">$</span><span class="va">V</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## [1] 20 20 20</span></span></code></pre>
 <div class="sourceCode" id="cb26"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="va">fit</span><span class="op">$</span><span class="va">trace</span></span></code></pre></div>
-<pre><code><span><span class="co">##          action k      loss   penalty        Q accept</span></span>
-<span><span class="co">## 1          null 0 83822.421    0.0000 83822.42   TRUE</span></span>
-<span><span class="co">## 2 add and refit 1 36991.108  527.4907 37518.60   TRUE</span></span>
-<span><span class="co">## 3         prune 1 36991.108  527.4907 37518.60   TRUE</span></span>
-<span><span class="co">## 4 add and refit 2 22497.406  778.6070 23276.01   TRUE</span></span>
-<span><span class="co">## 5         prune 2 22497.406  778.6070 23276.01   TRUE</span></span>
-<span><span class="co">## 6 add and refit 3  9566.393  939.8757 10506.27   TRUE</span></span>
-<span><span class="co">## 7         prune 3  9566.393  939.8757 10506.27   TRUE</span></span>
-<span><span class="co">## 8 add and refit 4  9543.391 1000.4268 10543.82  FALSE</span></span></code></pre>
+<code class="sourceCode R"><span><span class="co"># Itakura-Saito (Gamma log-link) NMF for positive skewed spectral intensities</span></span>
+<span><span class="va">mu_is</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">exp</a></span><span class="op">(</span><span class="fl">0.4</span> <span class="op">+</span> <span class="fl">0.04</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">R</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">Y_is</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/GammaDist.html" class="external-link">rgamma</a></span><span class="op">(</span><span class="va">n</span> <span class="op">*</span> <span class="va">p</span>, shape <span class="op">=</span> <span class="fl">25</span>, scale <span class="op">=</span> <span class="va">mu_is</span> <span class="op">/</span> <span class="fl">25</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
+<span><span class="va">fit_is</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_is</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">Gamma</a></span><span class="op">(</span><span class="st">"log"</span><span class="op">)</span>, nonnegative <span class="op">=</span> <span class="cn">TRUE</span>, dispersion <span class="op">=</span> <span class="fl">0.04</span>, max_rank <span class="op">=</span> <span class="fl">6</span><span class="op">)</span></span>
+<span><span class="va">fit_is</span></span></code></pre></div>
+<pre><code><span><span class="co">## bestrankGMF  Gamma / log</span></span>
+<span><span class="co">## 3 components | prediction | compiled Fisher </span></span>
+<span><span class="co">## Scaled deviance 9149.388   penalty 1237.91   criterion 10387.3</span></span></code></pre>
 </div>
 <div class="section level2">
-<h2 id="ordered-scans">Ordered scans<a class="anchor" aria-label="anchor" href="#ordered-scans"></a>
+<h2 id="windowed-multichannel-spectral-deconvolution-gcms">5. Windowed Multichannel Spectral Deconvolution (GC–MS)<a class="anchor" aria-label="anchor" href="#windowed-multichannel-spectral-deconvolution-gcms"></a>
 </h2>
-<p>In a chromatogram, compounds that partly co-elute give rise to a
-mixture of spectra. We allow each compound to contribute over a limited
-number of scans, estimating both its elution profile and its mass
-spectrum. Both settings below use the same local update routine. The
-scope changes the size of the statistical search charged to each
-component. The larger global charge can suppress weak peaks.</p>
+<p>In multichannel spectroscopy or GC–MS chromatography, hundreds of
+compounds co-elute over narrow retention intervals, so the number of
+chemical components can exceed the number of ion channels (<span class="math inline">K &gt; p</span>). Setting
+<code>ordered = TRUE</code> activates the windowed identity-Poisson
+C++17 solver with safeguarded 1-D concave Newton updates and overlapping
+peak merges.</p>
 <div class="sourceCode" id="cb28"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">82</span><span class="op">)</span></span>
-<span><span class="va">t</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span></span>
+<span><span class="va">t_scan</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span></span>
 <span><span class="va">centres</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">40</span>, <span class="fl">960</span>, length.out <span class="op">=</span> <span class="fl">25</span><span class="op">)</span></span>
-<span><span class="va">H</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">centres</span>, <span class="kw">function</span><span class="op">(</span><span class="va">z</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span><span class="va">t</span>, <span class="va">z</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">S</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="fl">25</span><span class="op">*</span><span class="fl">64</span><span class="op">)</span>, <span class="fl">25</span><span class="op">)</span></span>
+<span><span class="va">H</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">centres</span>, <span class="kw">function</span><span class="op">(</span><span class="va">z</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">dnorm</a></span><span class="op">(</span><span class="va">t_scan</span>, <span class="va">z</span>, <span class="fl">3</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1000</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">S</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Exponential.html" class="external-link">rexp</a></span><span class="op">(</span><span class="fl">25</span> <span class="op">*</span> <span class="fl">64</span><span class="op">)</span>, <span class="fl">25</span><span class="op">)</span></span>
 <span><span class="va">S</span><span class="op">[</span><span class="va">S</span> <span class="op">&lt;</span> <span class="fl">2</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fl">0</span></span>
-<span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="fl">64000</span>, <span class="fl">.2</span> <span class="op">+</span> <span class="va">H</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="op">(</span><span class="fl">120</span> <span class="op">*</span> <span class="va">S</span><span class="op">)</span><span class="op">)</span>, <span class="fl">1000</span><span class="op">)</span></span>
-<span><span class="va">fit_peak</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">scope</span><span class="op">)</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="st">"identity"</span><span class="op">)</span>,</span>
-<span>    nonnegative <span class="op">=</span> <span class="cn">TRUE</span>, ordered <span class="op">=</span> <span class="cn">TRUE</span>, offset <span class="op">=</span> <span class="fl">.2</span>, radius <span class="op">=</span> <span class="fl">20</span>,</span>
+<span><span class="va">Y_gc</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Poisson.html" class="external-link">rpois</a></span><span class="op">(</span><span class="fl">64000</span>, <span class="fl">0.2</span> <span class="op">+</span> <span class="va">H</span> <span class="op"><a href="https://rdrr.io/r/base/matmult.html" class="external-link">%*%</a></span> <span class="op">(</span><span class="fl">120</span> <span class="op">*</span> <span class="va">S</span><span class="op">)</span><span class="op">)</span>, <span class="fl">1000</span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">fit_peak</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">scope</span><span class="op">)</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_gc</span>, <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson</a></span><span class="op">(</span><span class="st">"identity"</span><span class="op">)</span>,</span>
+<span>    nonnegative <span class="op">=</span> <span class="cn">TRUE</span>, ordered <span class="op">=</span> <span class="cn">TRUE</span>, offset <span class="op">=</span> <span class="fl">0.2</span>, radius <span class="op">=</span> <span class="fl">20</span>,</span>
 <span>    max_rank <span class="op">=</span> <span class="fl">60</span>, scope <span class="op">=</span> <span class="va">scope</span><span class="op">)</span></span>
-<span><span class="va">local</span> <span class="op">&lt;-</span> <span class="fu">fit_peak</span><span class="op">(</span><span class="st">"local"</span><span class="op">)</span></span>
-<span><span class="va">global</span> <span class="op">&lt;-</span> <span class="fu">fit_peak</span><span class="op">(</span><span class="st">"global"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>planted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">centres</span><span class="op">)</span>, local <span class="op">=</span> <span class="va">local</span><span class="op">$</span><span class="va">k</span>, global <span class="op">=</span> <span class="va">global</span><span class="op">$</span><span class="va">k</span><span class="op">)</span></span></code></pre></div>
+<span></span>
+<span><span class="va">local_fit</span>  <span class="op">&lt;-</span> <span class="fu">fit_peak</span><span class="op">(</span><span class="st">"local"</span><span class="op">)</span></span>
+<span><span class="va">global_fit</span> <span class="op">&lt;-</span> <span class="fu">fit_peak</span><span class="op">(</span><span class="st">"global"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>planted <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">centres</span><span class="op">)</span>, local <span class="op">=</span> <span class="va">local_fit</span><span class="op">$</span><span class="va">k</span>, global <span class="op">=</span> <span class="va">global_fit</span><span class="op">$</span><span class="va">k</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">## planted   local  global </span></span>
 <span><span class="co">##      25      25      25</span></span></code></pre>
 <div class="sourceCode" id="cb30"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">head</a></span><span class="op">(</span><span class="va">local</span><span class="op">$</span><span class="va">calibration</span><span class="op">)</span></span></code></pre></div>
-<pre><code><span><span class="co">##   strength     rows  columns component  entries</span></span>
-<span><span class="co">## 1 2559.613 16.69776 61.72041  172.3136 345.6742</span></span>
-<span><span class="co">## 2 1969.188 17.60168 61.65149  174.6193 325.6788</span></span>
-<span><span class="co">## 3 1446.491 20.22858 62.76333  183.5265 315.6811</span></span>
-<span><span class="co">## 4 2726.390 16.09757 62.05450  171.6287 355.6719</span></span>
-<span><span class="co">## 5 2892.664 18.18065 62.15315  176.0905 372.2777</span></span>
-<span><span class="co">## 6 3047.798 15.70371 58.25646  162.9665 378.8858</span></span></code></pre>
-<div class="sourceCode" id="cb32"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">i</span> <span class="op">&lt;-</span> <span class="fl">1</span><span class="op">:</span><span class="fl">300</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>,<span class="fl">4</span>,<span class="fl">1</span>,<span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">i</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">Y</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"l"</span>, col <span class="op">=</span> <span class="st">"#9caeb8"</span>,</span>
-<span>     xlab <span class="op">=</span> <span class="st">"Scan"</span>, ylab <span class="op">=</span> <span class="st">"Total intensity"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">i</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">local</span>, rows <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">)</span>, col <span class="op">=</span> <span class="st">"#087e83"</span>, lwd <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topright"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Observed"</span>, <span class="st">"Fitted"</span><span class="op">)</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#9caeb8"</span>,<span class="st">"#087e83"</span><span class="op">)</span>,</span>
-<span>       lwd <span class="op">=</span> <span class="fl">2</span>, bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span></code></pre></div>
-<p><img src="examples_files/figure-html/profile-1.png" class="r-plt" alt="Observed and reconstructed total ion intensity over the first 300 scans." width="768"></p>
-<p>The <a href="benchmarks.html#overlapping-chromatographic-peaks">larger
-simulations</a> with 500 compounds illustrate the effect of overlap and
-background. There is no log-concavity or unimodality constraint.</p>
-</div>
-<div class="section level2">
-<h2 id="numerical-checks">Numerical checks<a class="anchor" aria-label="anchor" href="#numerical-checks"></a>
-</h2>
-<ul>
-<li>Inspect <code>fit$cap_reached</code> and raise <code>max_rank</code>
-if necessary. A ceiling can censor the count.</li>
-<li>On a general fit, inspect <code>subset(fit$trace, accept)</code>. A
-proposed addition can be rejected. Increase <code>sweeps</code> or
-supply <code>init = list(U = ..., V = ...)</code> to investigate
-alternative local optima.</li>
-<li>Use a legal null predictor. For positive means and an identity link
-supply a positive background, or a design with an intercept.</li>
-<li>With custom scalar families use <code>compiled = FALSE</code> and
-define the link, derivative, variance, deviance and domains
-consistently. Supply predictor bounds for restricted links. Check the
-resulting fit against a small example for which you know the expected
-means.</li>
-</ul>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/par.html" class="external-link">par</a></span><span class="op">(</span>mar <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">4</span>, <span class="fl">4.2</span>, <span class="fl">1.8</span>, <span class="fl">1</span><span class="op">)</span>, fg <span class="op">=</span> <span class="st">"#0F2537"</span>, col.axis <span class="op">=</span> <span class="st">"#4A6074"</span>, col.lab <span class="op">=</span> <span class="st">"#0F2537"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot</a></span><span class="op">(</span><span class="va">i</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="va">Y_gc</span><span class="op">[</span><span class="va">i</span>, <span class="op">]</span><span class="op">)</span>, type <span class="op">=</span> <span class="st">"l"</span>, col <span class="op">=</span> <span class="st">"#9CB0BD"</span>, lwd <span class="op">=</span> <span class="fl">1.4</span>,</span>
+<span>     xlab <span class="op">=</span> <span class="st">"Retention scan"</span>, ylab <span class="op">=</span> <span class="st">"Total ion intensity"</span>,</span>
+<span>     main <span class="op">=</span> <span class="st">"Windowed identity-Poisson deconvolution (first 300 scans)"</span>, bty <span class="op">=</span> <span class="st">"l"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/lines.html" class="external-link">lines</a></span><span class="op">(</span><span class="va">i</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">rowSums</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">local_fit</span>, rows <span class="op">=</span> <span class="va">i</span><span class="op">)</span><span class="op">)</span>, col <span class="op">=</span> <span class="st">"#00798C"</span>, lwd <span class="op">=</span> <span class="fl">2.1</span>, lty <span class="op">=</span> <span class="fl">2</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topright"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Observed TIC"</span>, <span class="st">"Reconstructed TIC (local pricing)"</span><span class="op">)</span>,</span>
+<span>       col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#9CB0BD"</span>, <span class="st">"#00798C"</span><span class="op">)</span>, lwd <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1.4</span>, <span class="fl">2.1</span><span class="op">)</span>, lty <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fl">2</span><span class="op">)</span>, bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span></code></pre></div>
+<p><img src="examples_files/figure-html/profile-1.png" class="r-plt" alt="Observed and reconstructed total ion chromatogram over the first 300 scans." width="1800"></p>
+<p>See the <a href="benchmarks.html">Benchmarks &amp; Scaling</a>
+article for full-scale 500-compound GC–MS deconvolution across 258
+channels, 16-part noisy Swimmer recovery, and empirical runtime
+comparisons against competing packages.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

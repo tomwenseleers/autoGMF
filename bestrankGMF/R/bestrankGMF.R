@@ -10,10 +10,29 @@ gmf_nb <- function(theta=NULL,link="log") {
   attr(f,"gmf_auto") <- is.null(theta)
   f
 }
+.parse_sparse <- function(sparse) {
+  if (is.logical(sparse)) {
+    if (length(sparse) == 1L && !is.na(sparse)) return(c(sparse, sparse))
+    if (length(sparse) == 2L && !anyNA(sparse)) return(sparse)
+  } else if (is.character(sparse) && length(sparse) == 1L && !is.na(sparse)) {
+    out <- switch(sparse,
+      none = c(FALSE, FALSE),
+      both = c(TRUE, TRUE),
+      loadings = c(FALSE, TRUE),
+      scores = c(TRUE, FALSE),
+      NULL
+    )
+    if (!is.null(out)) return(out)
+  }
+  stop("Use logical (length 1 or 2) or one of 'none', 'both', 'loadings', 'scores' for sparse.")
+}
+
 # Standard models use the compiled sweep. Other regular family objects
 # can supply their own dev.resids, linkinv, mu.eta and variance functions.
 .model <- function(f,y,trials,offset,nn,ic,sparse,intercept,phi,compiled,
                     sweeps,cycles,anchors,tol,bounds) {
+  sp <- .parse_sparse(sparse)
+  sparse_u <- sp[1L]; sparse_v <- sp[2L]; any_sparse <- sparse_u || sparse_v
   key <- f$family;link <- f$link
   autoNB <- isTRUE(attr(f,"gmf_auto"))
   theta <- 1
@@ -42,12 +61,14 @@ gmf_nb <- function(theta=NULL,link="log") {
   autoPhi <- is.null(phi) && (quasi||id %in% c(0,3,4))
   if(is.null(phi))phi <- 1
   n <- nrow(y);p <- ncol(y)
-  s <- list(y=y,w=trials,offset=offset,f=f,id=id,nn=nn,sparse=sparse,
+  ll <- log(log(sum(trials)))
+  s <- list(y=y,w=trials,offset=offset,f=f,id=id,nn=nn,
+            sparse=any_sparse,sparse_u=sparse_u,sparse_v=sparse_v,
             intercept=intercept,ic=ic,phi=phi,theta=theta,autoNB=autoNB,autoPhi=autoPhi,
             quasi=quasi,sweeps=sweeps,cycles=cycles,tol=tol,anchors=anchors,
-            dictionary=nn&&sparse&&id==2L&&link=="logit",
+            dictionary=nn&&sparse_u&&sparse_v&&id==2L&&link=="logit",
             tax=if(ic=="fgd")gmf_gd_penalty(n,p) else max(n,p)*log(min(n,p)),
-            price=if(sparse)log(c(n,p))*log(log(sum(trials))) else c(0,0))
+            price=c(if(sparse_u)log(n)*ll else 0, if(sparse_v)log(p)*ll else 0))
   lo <- -Inf; hi <- Inf
   if(link=="log"){lo <- -30;hi <- if(id==2L)-1e-8 else 30}
   if(link=="identity" && id %in% 1:5)lo <- 1e-10
@@ -77,7 +98,7 @@ gmf_nb <- function(theta=NULL,link="log") {
   A <- P
   n <- nrow(P$y);p <- ncol(P$y)
   k <- min(cap,6L,max(1L,floor(min(n,p)/12)))
-  A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE
+  A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$sparse_u <- FALSE;A$sparse_v <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE
   A$sweeps <- min(P$sweeps,3L);A$cycles <- 1L;A$anchors <- min(A$anchors,1L)
   z <- .search(A,k,pilot=TRUE)
   mu <- A$f$linkinv(c(z$eta))
@@ -96,28 +117,62 @@ gmf_nb <- function(theta=NULL,link="log") {
   P$pilot_rank <- z$k
   P
 }
-#' Generalised matrix factorisation with automatic rank selection
+#' Unified Generalised Matrix Factorisation with Automatic Rank Recovery
 #'
-#' Estimate the number of components, scores and loadings of a matrix of
-#' observations. Row and column covariates can be included as nuisance
-#' effects. With inverse link h the fitted mean is h(eta), where
-#' \deqn{\eta=O+a+XA^\top+BZ^\top+UV^\top.}
-#' The selector compares scaled deviance plus charges for components.
-#' For independent Gaussian errors and an identity link, the unconstrained
-#' fit reduces to a truncated singular value decomposition. The other models
-#' are fitted locally by updating one component at a time.
+#' A unified exponential-family matrix factorisation framework with automatic
+#' best-rank recovery. By choosing the noise distribution (\code{family}),
+#' link function, nonnegativity constraint (\code{nonnegative}), sparsity
+#' structure (\code{sparse}), and centring or covariate designs (\code{center},
+#' \code{X}, \code{Z}, \code{offset}), a single penalized-deviance formulation
+#' encompasses:
+#' \itemize{
+#'   \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
+#'     \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
+#'     \code{center = FALSE} (SVD) or \code{center = TRUE} (PCA).
+#'   \item \strong{Sparse PCA & Biclustering}: \code{family = gaussian("identity")},
+#'     \code{sparse = "loadings"} (sparse loadings, dense centred scores) or
+#'     \code{sparse = "both"} (biclustering), with \code{center = TRUE}.
+#'   \item \strong{Exponential-Family GMF}: arbitrary exponential dispersion
+#'     families (\code{poisson()}, \code{binomial()}, \code{\link{gmf_nb}()},
+#'     \code{Gamma()}, \code{inverse.gaussian()}, quasi-likelihood, or custom
+#'     scalar GLM families) with optional row/column covariates \code{X}, \code{Z}
+#'     and offsets.
+#'   \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
+#'     Euclidean (\code{gaussian}), generalised KL / I-divergence
+#'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma}), logistic
+#'     binary (\code{binomial("logit")}), or negative-binomial losses, with
+#'     optional entrywise sparsity.
+#'   \item \strong{Windowed Multichannel NMF}: \code{ordered = TRUE} for
+#'     localised overlapping spectral-temporal peaks (e.g., GC--MS
+#'     deconvolution where the number of components exceeds the matrix rank).
+#' }
+#'
+#' With inverse link \eqn{h}, the fitted mean matrix is \eqn{\mu = h(\eta)},
+#' where
+#' \deqn{\eta = O + c_0 \mathbf{1}\mathbf{1}^\top + X A^\top + B Z^\top + U V^\top.}
+#' Model order is chosen by minimising the scaled deviance plus Fisher-information
+#' component charges. Unconstrained Gaussian identity models use an adaptive
+#' doubling partial SVD (\pkg{RSpectra}); all general, sparse, and constrained
+#' models use compiled 1-D cyclic conditional Fisher/Newton scoring with
+#' closed-form Gaussian updates and self-bounded log-curvature step certification.
 #'
 #' @param y Numeric matrix. Use proportions for binomial responses. Sparse
-#'   input is supported for uncentred Gaussian SVD. Ordered input is densified.
+#'   input (\code{Matrix::dgCMatrix}) is supported for uncentred Gaussian SVD.
+#'   Ordered input is densified.
 #' @param family A scalar R family or constructor, or \code{\link{gmf_nb}}.
 #' @param nonnegative Constrain both latent factor matrices to be nonnegative.
-#' @param sparse Enable entrywise selection on both latent matrices.
+#' @param sparse Entrywise sparsity specification: \code{FALSE} or \code{"none"}
+#'   for dense factors, \code{TRUE} or \code{"both"} for sparse scores and
+#'   loadings, \code{"loadings"} (or \code{c(FALSE, TRUE)}) for sparse loadings
+#'   with dense scores (Sparse PCA), or \code{"scores"} (or \code{c(TRUE, FALSE)})
+#'   for sparse scores with dense loadings.
 #' @param max_rank Search ceiling. Defaults to the smaller dimension or,
 #'   for ordered data, the ceiling of one third of the scan count.
-#' @param intercept Include a scalar intercept. Defaults to TRUE for general
-#'   models without designs or offsets, except Gaussian identity and ordered fits.
+#' @param intercept Include a scalar intercept. Defaults to \code{TRUE} for general
+#'   models without designs, centring, or offsets, except Gaussian identity and
+#'   ordered fits.
 #' @param offset Scalar or matrix on the link scale. Ordered fits estimate a
-#'   background when this is NULL.
+#'   background when this is \code{NULL}.
 #' @param trials Positive integer binomial trial totals, scalar or matrix.
 #' @param dispersion Positive scale. If omitted, estimate by a spectral or
 #'   pilot method where applicable. Ordered quasi-counts require a scale
@@ -129,14 +184,14 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   joint-likelihood information criterion for estimating the number of
 #'   latent factors. See Details for the assumptions and adaptations.
 #' @param X,Z Full-column-rank numeric design matrices with one row per row
-#'   or column of y. Include a constant in a design if needed. No separate
+#'   or column of \code{y}. Include a constant in a design if needed. No separate
 #'   intercept or centring is allowed with designs.
-#' @param alpha Tail level in (0,1) for the support penalty. It is not a
+#' @param alpha Tail level in \code{(0,1)} for the support penalty. It is not a
 #'   guaranteed error rate after adaptive non-Gaussian fitting.
 #' @param null_draws Number of real white-Wishart draws for an optional
 #'   Gaussian SVD support threshold. Zero uses the analytic envelope.
 #'   For finite-sample error control use known variance and an independent
-#'   random seed. Use at least 1/alpha - 1 draws. See the theory article.
+#'   random seed. Use at least \code{1/alpha - 1} draws. See the theory article.
 #' @param blocks Optional vector of labels for dependent groups of columns.
 #'   For signed dense general models, use a row-by-block sign randomization
 #'   of the null Pearson residuals to estimate a spectral inflation factor.
@@ -150,13 +205,15 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' @param cycles Repetitions per side in a general Fisher sweep.
 #' @param anchors Number of additional positive starting directions.
 #' @param rounds Extra searches for peaks in ordered residuals.
-#' @param init Optional list of general starting factors U, V and scalar a.
+#' @param init Optional list of general starting factors \code{U}, \code{V} and scalar \code{a}.
 #' @param tol Relative stopping tolerance for general refits.
-#' @param center Centre columns for dense unconstrained Gaussian SVD.
-#' @param materialize Store fitted matrices. Defaults to FALSE on sparse
+#' @param center Centre columns (equivalent to a column-specific intercept) for
+#'   signed dense or sparse models without \code{X}/\code{Z} designs (e.g., PCA
+#'   and Sparse PCA).
+#' @param materialize Store fitted matrices. Defaults to \code{FALSE} on sparse
 #'   inputs and ordered fits.
-#' @param compiled Use compiled general sweeps. Set FALSE to use custom R
-#'   variance or link functions with built-in names. Ordered fits require TRUE.
+#' @param compiled Use compiled general sweeps. Set \code{FALSE} to use custom R
+#'   variance or link functions with built-in names. Ordered fits require \code{TRUE}.
 #' @param bounds Pair of additional predictor bounds for the general solver.
 #' @details
 #' The criterion is the residual deviance divided by the dispersion plus the
@@ -232,14 +289,16 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
        ic=c("prediction","support","fgd","chen_li"),X=NULL,Z=NULL,alpha=.05,
        ordered=FALSE,scope=c("local","global"),radius=40L,null_draws=0L,
        blocks=NULL,permutations=39L,
-       sweeps=if(ordered)10L else if(nonnegative && !sparse)12L else 6L,
+       sweeps=if(ordered)10L else if(nonnegative && (isFALSE(sparse)||identical(sparse,"none")))12L else 6L,
        cycles=2L,anchors=3L,rounds=1L,
        init=NULL,tol=1.e-6,center=FALSE,materialize=NULL,compiled=TRUE,bounds=NULL) {
   ic <- match.arg(ic)
   scope <- match.arg(scope)
   stopifnot(length(alpha)==1L,alpha>0,alpha<1)
-  for(x in list(ordered,center,compiled,nonnegative,sparse))
+  for(x in list(ordered,center,compiled,nonnegative))
     if(!is.logical(x)||length(x)!=1L||is.na(x))stop("Switches must be TRUE or FALSE.")
+  sp <- .parse_sparse(sparse)
+  sparse_u <- sp[1L]; sparse_v <- sp[2L]; any_sparse <- sparse_u || sparse_v
   for(x in list(intercept,materialize))
     if(!is.null(x)&&(!is.logical(x)||length(x)!=1L||is.na(x)))stop("Invalid logical argument.")
   if(is.function(family))family <- family()
@@ -267,21 +326,19 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
        whole(rounds),length(tol)==1L,is.finite(tol),tol>=0,
        is.null(dispersion)||(length(dispersion)==1L && is.finite(dispersion)&&dispersion>0))
   nn <- isTRUE(nonnegative)
-  if(!is.logical(nonnegative)||!is.logical(sparse)||length(nonnegative)!=1L||
-     length(sparse)!=1L||is.na(sparse)||is.na(nonnegative))stop("Use logical nonnegative and sparse.")
   spectral_ok <- family$family=="gaussian" && family$link=="identity"
   if(!is.null(blocks)){
     if(length(blocks)!=p || anyNA(blocks) || length(unique(blocks))<2L ||
-       !whole(permutations,3) || spectral_ok || sparse || nn || ordered ||
+       !whole(permutations,3) || spectral_ok || any_sparse || nn || ordered ||
        !ic%in%c("support","prediction"))
       stop("Use two or more column blocks with a signed, dense general model and an adaptive criterion.")
     blocks <- match(blocks,unique(blocks))
   }
   if(!whole(null_draws) || (null_draws>0L &&
-      (!spectral_ok||ordered||sparse||nn||isTRUE(intercept)||!is.null(init)||
+      (!spectral_ok||ordered||any_sparse||nn||isTRUE(intercept)||!is.null(init)||
        !is.null(bounds)||ic!="support"||alpha*(1+null_draws)<1-1e-12)))
     stop("Use null_draws only for support on the Gaussian SVD path with enough draws.")
-  if(is.null(intercept))intercept <- !design && !ordered && !spectral_ok && is.null(offset)
+  if(is.null(intercept))intercept <- !design && !center && !ordered && !spectral_ok && is.null(offset)
   finish <- function(ans,f=family){
      ans$family <- f;ans$criterion <- ic;ans$alpha <- alpha
      ans$scope <- if(ordered)scope else NULL
@@ -315,7 +372,7 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     ans$dispersion_method <- method
     return(finish(ans))
   }
-  if(!nn && !sparse)max_rank <- min(max_rank,n-ncol(dx$Q),p-ncol(dz$Q))
+  if(!nn && !any_sparse)max_rank <- min(max_rank,n-ncol(dx$Q)-as.integer(center),p-ncol(dz$Q))
   if(is.null(offset))off <- 0 else{
     off <- offset
     if(length(off)!=1 && !identical(dim(off),dim(y)))stop("Offset must be scalar or match y.")
@@ -324,13 +381,20 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   }
   if(thin && (design||length(off)>1||off!=0))
       stop("Design adjustment and offsets require a dense response.")
-  if(spectral_ok && !nn && !sparse && !intercept && is.null(init) && is.null(bounds)){
+  if(spectral_ok && !nn && !any_sparse && !intercept && is.null(init) && is.null(bounds)){
     stopifnot(all(trials==1))
     ans <- spectral(y,max_rank,dispersion,ic,materialize,center,alpha,dx,dz,off,null_draws)
     ans$dispersion_method <- if(is.null(dispersion))"spectral" else "fixed"
     return(finish(ans))
   }
-  if(center)stop("Column centring is defined only for the signed Gaussian SVD path.")
+  if(center){
+    if(nn)stop("Column centring is defined only for signed models.")
+    if(isTRUE(intercept))stop("Column centring already includes column-specific intercepts; omit intercept=TRUE.")
+    if(thin)stop("Column centring a sparse input would densify it. Supply the centred matrix.")
+    dx <- .basis(matrix(1,n,1),n)
+    design <- TRUE
+    intercept <- FALSE
+  }
   if(thin)stop("For non-SVD fits supply an in-memory dense response matrix.")
   mat <- function(x) {
     if(length(x)==1L)return(matrix(as.numeric(x),n,p))
@@ -341,7 +405,7 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   stopifnot(all(is.finite(w)),all(w>0),all(w==floor(w)),all(is.finite(off)))
   if(!intercept && family$link=="identity" && family$family %in% c("poisson","quasipoisson") && nn)
       off[off==0] <- 1e-10
-  P <- .model(family,y,w,off,nn,ic,sparse,intercept,dispersion,compiled,
+  P <- .model(family,y,w,off,nn,ic,sp,intercept,dispersion,compiled,
               sweeps,cycles,anchors,tol,bounds)
   P$X <- dx$Q;P$Z <- dz$Q;P$design <- design;P$alpha <- alpha
   P$blocks <- blocks;P$permutations <- permutations

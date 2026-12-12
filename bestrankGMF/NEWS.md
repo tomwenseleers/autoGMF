@@ -1,9 +1,13 @@
+# bestrankGMF 0.2.0
+
+* Unified `sparse` specification: accepts `FALSE`/`"none"`, `TRUE`/`"both"`, `"loadings"` (or `c(FALSE, TRUE)` for Sparse PCA with dense centred scores and sparse loadings), and `"scores"` (or `c(TRUE, FALSE)`).
+* Extended `center = TRUE` beyond dense Gaussian SVD to signed general and sparse models (e.g., one-line Sparse PCA via `bestrankGMF(Y, sparse = "loadings", center = TRUE)`), with diagonal-screened starting directions for high-dimensional sparse loadings.
+* Upgraded C++17 `coordinate_sweep()` kernel with:
+  * Exact closed-form 1-D coordinate updates for Gaussian identity (dense, nonnegative, and $\ell_0$-sparse), eliminating backtracking and deviance evaluations.
+  * Extended self-bounded log-curvature 1-pass certified Newton descent ($r \le 1.75$) from canonical log-Poisson and logit-Binomial to observed-Hessian log-Negative-Binomial and log-Gamma models.
+  * Cache-friendly contiguous column-major memory traversal for score updates.
+* Updated documentation, vignettes, and benchmarks to reflect the unified exponential-family matrix factorisation framework, Sparse PCA, and empirical runtime scaling.
+
 # bestrankGMF 0.1.0.9000
 
-Initial research version.
-
-* Fits generalized matrix factorizations with optional sparsity, nonnegativity, fixed offsets and two nuisance designs.
-* Compares prediction and support criteria with Fisher GD and Chen–Li reference penalties.
-* Provides a signed Gaussian SVD path with optional simulated null thresholds and an ordered count solver for chromatography.
-* Exposes component diagnostics, optional spectral shrinkage and independent validation of frozen predictor deletions.
-
+* Initial release with automatic rank selection for Gaussian SVD, exponential-family GMF, sparse/nonnegative NMF, and windowed ordered Poisson deconvolution.

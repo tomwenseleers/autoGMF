@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -16,7 +16,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
-<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="active nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -36,14 +36,22 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="0.1.0.9000" id="bestrankgmf-0109000">bestrankGMF 0.1.0.9000<a class="anchor" aria-label="anchor" href="#bestrankgmf-0109000"></a></h2>
-<p>Initial research version.</p>
-<ul><li>Fits generalized matrix factorizations with optional sparsity, nonnegativity, fixed offsets and two nuisance designs.</li>
-<li>Compares prediction and support criteria with Fisher GD and Chen–Li reference penalties.</li>
-<li>Provides a signed Gaussian SVD path with optional simulated null thresholds and an ordered count solver for chromatography.</li>
-<li>Exposes component diagnostics, optional spectral shrinkage and independent validation of frozen predictor deletions.</li>
+<h2 class="pkg-version" data-toc-text="0.2.0" id="bestrankgmf-020">bestrankGMF 0.2.0<a class="anchor" aria-label="anchor" href="#bestrankgmf-020"></a></h2>
+<ul><li>Unified <code>sparse</code> specification: accepts <code>FALSE</code>/<code>"none"</code>, <code>TRUE</code>/<code>"both"</code>, <code>"loadings"</code> (or <code>c(FALSE, TRUE)</code> for Sparse PCA with dense centred scores and sparse loadings), and <code>"scores"</code> (or <code>c(TRUE, FALSE)</code>).</li>
+<li>Extended <code>center = TRUE</code> beyond dense Gaussian SVD to signed general and sparse models (e.g., one-line Sparse PCA via <code>bestrankGMF(Y, sparse = "loadings", center = TRUE)</code>), with diagonal-screened starting directions for high-dimensional sparse loadings.</li>
+<li>Upgraded C++17 <code>coordinate_sweep()</code> kernel with:
+<ul><li>Exact closed-form 1-D coordinate updates for Gaussian identity (dense, nonnegative, and <span class="math inline">\ell_0</span>-sparse), eliminating backtracking and deviance evaluations.</li>
+<li>Extended self-bounded log-curvature 1-pass certified Newton descent (<span class="math inline">r \le 1.75</span>) from canonical log-Poisson and logit-Binomial to observed-Hessian log-Negative-Binomial and log-Gamma models.</li>
+<li>Cache-friendly contiguous column-major memory traversal for score updates.</li>
+</ul></li>
+<li>Updated documentation, vignettes, and benchmarks to reflect the unified exponential-family matrix factorisation framework, Sparse PCA, and empirical runtime scaling.</li>
 </ul></div>
-  </main></div>
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.1.0.9000" id="bestrankgmf-0109000">bestrankGMF 0.1.0.9000<a class="anchor" aria-label="anchor" href="#bestrankgmf-0109000"></a></h2>
+<ul><li>Initial release with automatic rank selection for Gaussian SVD, exponential-family GMF, sparse/nonnegative NMF, and windowed ordered Poisson deconvolution.</li>
+</ul></div>
+  </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
+    </nav></aside></div>
 
 
     <footer><div class="pkgdown-footer-left">

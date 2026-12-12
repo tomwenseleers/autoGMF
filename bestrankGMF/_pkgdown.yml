@@ -8,21 +8,28 @@ repo:
     issue: https://github.com/tomwenseleers/bestrankGMF/issues
     user: https://github.com/
 destination: ../docs
+home:
+  title: "bestrankGMF — Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery"
+  description: >
+    A unified penalized-deviance framework for Truncated SVD, PCA, Sparse PCA,
+    Exponential-Family GMF, Nonnegative Matrix Factorisation (Euclidean, KL,
+    Itakura-Saito, Binary), and Windowed Spectral Deconvolution with automatic
+    best-rank recovery and fast C++17 certified Newton scoring.
 template:
   bootstrap: 5
   math-rendering: katex
   theme: github-dark
   bslib:
-    bg: "#fcfdfd"
-    fg: "#203047"
-    primary: "#087e83"
-    secondary: "#dbe9ef"
+    bg: "#fcfdfe"
+    fg: "#0f2537"
+    primary: "#00798c"
+    secondary: "#e6eff3"
     base_font: "system-ui"
     heading_font: "system-ui"
     code_font: "Consolas"
-    border-radius: 0.6rem
-    navbar-bg: "#081629"
-    navbar-dark-color: "#d7edf3"
+    border-radius: 0.55rem
+    navbar-bg: "#0b1d2e"
+    navbar-dark-color: "#e2f1f6"
 navbar:
   bg: dark
   type: dark
@@ -34,23 +41,24 @@ navbar:
       text: Examples
       href: articles/examples.html
     calibration:
-      text: Theory
+      text: Theory & Complexity
       href: articles/calibration.html
     benchmarks:
       text: Benchmarks
       href: articles/benchmarks.html
 reference:
-- title: Fit and predict
+- title: Unified Factorisation & Prediction
+  desc: Fit truncated SVD, PCA, Sparse PCA, Exponential-Family GMF, NMF, and windowed spectral models with automatic rank recovery.
   contents:
   - bestrankGMF
   - gmf_nb
   - predict.bestrankGMF
   - print.bestrankGMF
-- title: Calibrate and check
+- title: Fisher Calibration & Split-Sample Validation
+  desc: Compute adaptive component charges and test fitted components on independent replicates.
   contents:
   - component_price
   - validate_terms
-- title: Package
+- title: Package Overview
   contents:
   - bestrankGMF-package
-
