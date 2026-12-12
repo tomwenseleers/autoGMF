@@ -63,6 +63,44 @@ $$
 
 `ic = "chen_li"` uses this complete-data penalty. In the general dense solver the two benchmark penalties use the original dimensions. In the Gaussian SVD they use the residual dimensions. With sparse factors both benchmarks use active dimensions and add the support cost $2L$ defined below. The package uses its own local fitting algorithm. These variants have not been shown to satisfy the original consistency or optimality results.
 
+## Relation to column sparsity in NMF
+
+It is useful to distinguish the penalty for including a whole component from the penalty for including an individual score or loading. The former can be written as a grouped $\ell_{2,0}$ penalty. For example, [He & Gu (2026, eq. 1)](https://arxiv.org/html/2607.24193v2) consider the following NMF problem, using $\gamma$ here for their ridge coefficient,
+
+$$
+\min_{U,V\ge0}\ \frac12\|Y-UV^\top\|_F^2+
+\frac{\gamma}{2}(\|U\|_F^2+\|V\|_F^2)
++\lambda(\|U\|_{2,0}+\|V\|_{2,0}).
+$$
+
+A column pair in which only one vector is nonzero contributes nothing to the fit. Setting the other vector to zero as well removes its penalty. Hence, after discarding all such pairs, $\|U\|_{2,0}+\|V\|_{2,0}=2k$. For Gaussian NMF with no nuisance terms, no additional entrywise selection and known variance $\sigma^2$, a constant component penalty $C$ in our criterion gives
+
+$$
+\frac{\sigma^2}{2}Q=\frac12\|Y-UV^\top\|_F^2+
+\frac{\sigma^2 C}{2}k .
+$$
+
+Thus $\lambda=\sigma^2 C/4$ gives exactly the same objective up to scaling at $\gamma=0$. This applies to `"fgd"`, `"chen_li"` and analytic `"support"` in this special case. For `"support"` all entries have equal information so that the effective dimensions coincide with the original ones. For `"prediction"` the component penalties still depend on the individual strengths. One can write a corresponding coefficient $\lambda_j=\sigma^2 C_j/4$ for each active pair, but these coefficients change as the factors are estimated. With `sparse = TRUE` selecting the nonzero elements within a column carries an additional cost.
+
+```{r column-penalty}
+set.seed(12)
+U <- matrix(runif(160), 80)
+V <- matrix(runif(120), 60)
+Y <- 8 * tcrossprod(U, V) + matrix(rnorm(4800, sd = .5), 80)
+Y <- pmax(Y, 0)
+fit <- bestrankGMF(Y, nonnegative = TRUE, dispersion = .25,
+                   ic = "chen_li", max_rank = 5)
+C <- 80 * log(60)
+lambda <- .25 * C / 4
+active <- function(x) sum(colSums(x^2) > 0)
+obj <- sum((Y - predict(fit))^2) / 2 +
+       lambda * (active(fit$U) + active(fit$V))
+c(criterion = .25 * fit$gic / 2, column_penalty = obj)
+stopifnot(isTRUE(all.equal(.25 * fit$gic / 2, obj)))
+```
+
+This equality concerns the objective for a given fit. He & Gu also include a small quadratic penalty, warm-start the optimisation at successive values of $\lambda$ and select the order using the relative changes in reconstruction loss per component along this path (their equations 28–29). In `bestrankGMF` we instead calculate the penalty from the model and compare the change in scaled deviance directly with the corresponding change in penalty. We have not implemented their path selection rule, iPALM or PASM. Their convergence results concern those algorithms.
+
 ## How much information is there about a component?
 
 Suppose a compound is present during only 30 of 10,000 scans. Even among those 30 scans the amount of information on its mass spectrum can differ appreciably, depending on the background and the signal intensity. Charging for 10,000 freely varying scores can then be excessive. Simply counting the 30 nonzero scores also ignores the fact that their locations have been selected from the data.

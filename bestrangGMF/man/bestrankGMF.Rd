@@ -169,6 +169,15 @@ Ordered Chen--Li fits use either the whole matrix or the local window,
 adding twice the log of the scan count for the choice of a window.
 The extensions to generalised, sparse and ordered models are proposals.
 See the \href{https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html}{derivation and numerical comparison}.
+
+For Gaussian nonnegative factorisation with active pairs, no nuisance
+terms and no entrywise selection, a constant per-component cost C gives
+the column penalty of He and Gu with \eqn{\lambda=\phi C/4} when their
+ridge term is omitted. Each term has two nonzero factor columns. This
+equality of objectives applies to \code{fgd}, \code{chen_li} and
+analytic \code{support} in this setting. \code{prediction} uses
+component-specific costs. The regularisation path and marginal loss
+rule of He and Gu are separate procedures, not implemented here.
 }
 \examples{
 set.seed(18)
@@ -183,6 +192,10 @@ adjusted <- bestrankGMF(Y, X = X, ic = "support", dispersion = 1)
 predict(adjusted, rows = 1:3, cols = 1:4)
 }
 \references{
+He, Y. and Gu, R. (2026). Automatic model-order selection for nonnegative
+matrix factorization via column \eqn{\ell_{2,0}} regularization.
+\url{https://arxiv.org/abs/2607.24193}.
+
 Gavish, M. and Donoho, D. L. (2014). The optimal hard threshold for
 singular values is \eqn{4/\sqrt{3}}. \doi{10.1109/TIT.2014.2323359}.
 

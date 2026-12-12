@@ -37,6 +37,12 @@ The largest singular value of an `n` by `p` matrix of independent standard norma
 
 This argument builds on [Gaussian singular value bounds](https://case.edu/artsci/math/szarek/TeX/DavSzaHB.pdf), [rank-penalised estimation](https://doi.org/10.1214/11-AOS876) and [penalties for searching over many models](https://doi.org/10.1007/s100970100031). What we investigate here is whether the effective dimensions of the matrix can be estimated from the Fisher information for the individual scores and loadings, and how much weight to give these estimates as a function of signal strength. For generalised and constrained factorisations this is a proposed approximation. Its performance varies considerably across datasets. The [theory article](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) derives the four criteria and illustrates them on the same matrix.
 
+### Relation to column ℓ₂,₀-penalised NMF
+
+[He & Gu (2026, eq. 1)](https://arxiv.org/html/2607.24193v2) penalise the number of nonzero columns of both factor matrices. Since a component contributes only if both its score and loading vector are nonzero, a factorisation with `k` active pairs incurs a penalty of `2 * lambda * k` in their formulation.
+
+For ordinary Gaussian NMF without entrywise sparsity, `"fgd"`, `"chen_li"` and analytic `"support"` each give a constant penalty `C` per component. Setting `lambda = dispersion * C / 4` gives the same objective up to scaling when the additional ridge term of He & Gu is omitted. The factor of four arises because they use half the residual sum of squares and count each pair twice. `"prediction"` generally gives different penalties to different components. He & Gu choose the order from changes in reconstruction error along a regularisation path. Here we compare the change in scaled deviance directly with the change in penalty. See the [derivation](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html#relation-to-column-sparsity-in-nmf).
+
 ## Installation
 
 ```r
