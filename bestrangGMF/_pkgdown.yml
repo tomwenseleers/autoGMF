@@ -1,0 +1,56 @@
+url: https://tomwenseleers.github.io/bestrankGMF/
+title: bestrankGMF
+llm-docs: false
+repo:
+  url:
+    home: https://github.com/tomwenseleers/bestrankGMF/
+    source: https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrangGMF/
+    issue: https://github.com/tomwenseleers/bestrankGMF/issues
+    user: https://github.com/
+destination: ../docs
+template:
+  bootstrap: 5
+  math-rendering: katex
+  theme: github-dark
+  bslib:
+    bg: "#fcfdfd"
+    fg: "#203047"
+    primary: "#087e83"
+    secondary: "#dbe9ef"
+    base_font: "system-ui"
+    heading_font: "system-ui"
+    code_font: "Consolas"
+    border-radius: 0.6rem
+    navbar-bg: "#081629"
+    navbar-dark-color: "#d7edf3"
+navbar:
+  bg: dark
+  type: dark
+  structure:
+    left: [examples, calibration, benchmarks, reference, news]
+    right: [search, github]
+  components:
+    examples:
+      text: Examples
+      href: articles/examples.html
+    calibration:
+      text: Theory
+      href: articles/calibration.html
+    benchmarks:
+      text: Benchmarks
+      href: articles/benchmarks.html
+reference:
+- title: Fit and predict
+  contents:
+  - bestrankGMF
+  - gmf_nb
+  - predict.bestrankGMF
+  - print.bestrankGMF
+- title: Calibrate and check
+  contents:
+  - component_price
+  - validate_terms
+- title: Package
+  contents:
+  - bestrankGMF-package
+

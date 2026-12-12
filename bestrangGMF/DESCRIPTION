@@ -1,0 +1,23 @@
+Package: bestrankGMF
+Type: Package
+Title: Automatic Rank Selection for Generalized Matrix Factorization
+Version: 0.1.0.9000
+Authors@R: person("Tom", "Wenseleers", role = c("aut", "cre"),
+    email = "tom.wenseleers@kuleuven.be")
+Description: Fits generalized matrix factorizations with row and column
+    covariates, optional sparsity and nonnegativity. Offers predictive and
+    support-oriented component criteria, an adaptive truncated singular
+    value decomposition and a windowed Poisson solver for ordered data.
+    Includes conditional validation of proposed components on independent data.
+Depends: R (>= 4.1.0)
+Imports: Matrix, Rcpp, MASS, methods, stats, utils
+Suggests: RSpectra, testthat (>= 3.0.0), mgcv, pkgdown, knitr, rmarkdown
+LinkingTo: Rcpp
+SystemRequirements: C++17
+URL: https://tomwenseleers.github.io/bestrankGMF/, https://github.com/tomwenseleers/bestrankGMF
+BugReports: https://github.com/tomwenseleers/bestrankGMF/issues
+License: GPL (>= 2)
+Encoding: UTF-8
+Config/testthat/edition: 3
+Config/Needs/website: pkgdown, knitr, rmarkdown, RSpectra
+Config/roxygen2/version: 8.1.1

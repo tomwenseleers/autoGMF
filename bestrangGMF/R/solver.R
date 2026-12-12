@@ -1,0 +1,339 @@
+.info <- function(P,eta){
+  f <- P$f
+  mu <- f$linkinv(c(eta))
+  d <- f$mu.eta(c(eta))
+  v <- f$variance(mu)
+  if(any(!is.finite(c(mu,d,v)))||any(v<=0))stop("Undefined GLM variance or derivative.")
+  list(score=P$w*(P$y-mu)*d/v,weight=P$w*(d*d/v))
+}
+.loss <- function(P,eta){
+  if(any(!is.finite(eta)) || min(eta)<P$lo-1e-10 || max(eta)>P$hi+1e-10 ||
+     !isTRUE(P$f$valideta(c(eta))))return(Inf)
+  if(!is.null(P$native) && !is.null(P$constant)){
+    return(max(0,2*(sum(exp(eta)-P$y*eta)+P$constant)/P$phi))
+  }
+  mu <- suppressWarnings(P$f$linkinv(c(eta)))
+  if(!all(is.finite(mu)) || !isTRUE(P$f$validmu(mu)))return(Inf)
+  v <- sum(P$f$dev.resids(c(P$y),mu,c(P$w)))/P$phi
+  if(is.finite(v))v else Inf
+}
+.pen <- function(P,U,V) {
+  k <- ncol(U)
+  if(!k)return(0)
+  n <- nrow(U);p <- nrow(V)
+  if(!P$sparse)return(k*P$tax)
+  s <- colSums(U!=0); t <- colSums(V!=0)
+  if(P$ic=="fgd")b <- mapply(gmf_gd_penalty,s,t) else b <- pmax(s,t)*log(pmin(s,t))
+  sum(b+2*(log(n*p)+lchoose(n,s)+lchoose(p,t)))
+}
+.state <- function(P,U,V,a,eta=NULL,parent=NULL) {
+  A <- if(is.null(parent$A))matrix(0,ncol(P$y),ncol(P$X)) else parent$A
+  B <- if(is.null(parent$B))matrix(0,nrow(P$y),ncol(P$Z)) else parent$B
+  if(P$design){
+    if(!P$nn && !P$sparse && ncol(U)){
+      if(ncol(P$X)){
+        C <- crossprod(P$X,U)
+        A <- A+V%*%t(C)
+        U <- U-P$X%*%C
+      }
+      if(ncol(P$Z)){
+        C <- crossprod(P$Z,V)
+        B <- B+U%*%t(C)
+        V <- V-P$Z%*%C
+      }
+    }
+    if(ncol(P$X) && ncol(P$Z)){
+      C <- crossprod(P$X,B)
+      A <- A+P$Z%*%t(C)
+      B <- B-P$X%*%C
+    }
+  }
+  keep <- colSums(abs(U))>0 & colSums(abs(V))>0
+  U <- U[,keep,drop=FALSE];V <- V[,keep,drop=FALSE]
+  if(any(keep)) {
+    sc <- sqrt(colSums(V^2))
+    V <- sweep(V,2,sc,"/"); U <- sweep(U,2,sc,"*")
+  }
+  if(is.null(eta)){
+    eta <- P$offset+a+tcrossprod(U,V)
+    if(ncol(P$X))eta <- eta+tcrossprod(P$X,A)
+    if(ncol(P$Z))eta <- eta+tcrossprod(B,P$Z)
+  }
+  loss <- .loss(P,eta)
+  cal <- NULL
+  if(P$ic%in%c("prediction","support")&&ncol(U)>0L&&is.finite(loss)){
+    cal <- .adaptive(P,U,V,eta)
+    penalty <- sum(cal$component)
+  }else penalty <- .pen(P,U,V)
+  list(k=ncol(U),U=U,V=V,a=a,eta=eta,A=A,B=B,calibration=cal,loss=loss,
+       penalty=penalty,gic=loss+penalty)
+}
+.intercept <- function(P,z) {
+  z <- .nuisance(P,z)
+  if(!P$intercept)return(z)
+  D <- .info(P,z$eta)
+  step <- sum(D$score)/max(1e-18,sum(D$weight))
+  step <- min(P$hi-max(z$eta),max(P$lo-min(z$eta),step))
+  for(i in 0:20) {
+    if(!is.finite(step)||abs(step)<1.e-12)break
+    trial <- .state(P,z$U,z$V,z$a+step,z$eta+step,z)
+    if(trial$gic<=z$gic)return(trial)
+    step <- .5*step
+  }
+  z
+}
+.null <- function(P) {
+  a <- 0
+  if(P$intercept) {
+    ybar <- sum(P$w*P$y)/sum(P$w)
+    if(P$id==2)ybar <- min(1-1e-7,max(1e-7,ybar))
+    if(P$id %in% c(1,3,4,5))ybar <- max(1e-7,ybar)
+    if(P$f$link=="inverse" && ybar==0)ybar <- 1e-3
+    if(P$f$link=="log" && ybar<=0)ybar <- 1e-6
+    a <- P$f$linkfun(ybar)-mean(P$offset)
+    a <- min(P$hi-max(P$offset),max(P$lo-min(P$offset),a))
+  }
+  z <- .state(P,matrix(0,nrow(P$y),0),matrix(0,ncol(P$y),0),a)
+  if(!is.finite(z$gic) && P$design) {
+    # Give a constant direction in either design a legal starting mean.
+    avg <- sum(P$w*P$y)/sum(P$w)
+    if(P$id==2)avg <- min(1-1.e-6,max(1.e-6,avg))
+    base <- matrix(P$f$linkfun(max(avg,1e-6)),nrow(P$y),ncol(P$y))-P$offset
+    start <- list(A=t(crossprod(P$X,base)),B=.remove(P$X,base)%*%P$Z)
+    z <- .state(P,z$U,z$V,0,parent=start)
+  }
+  if(!is.finite(z$gic))stop("No valid null predictor. Supply an admissible offset or intercept.")
+  if(P$intercept || P$design)for(i in 1:15){
+    alt <- .intercept(P,z)
+    if(z$gic-alt$gic<1.e-9)break
+    z <- alt
+  }
+  z
+}
+# Portable reference path for ordinary family objects, including custom links.
+.half <- function(P,E,x,b,price) {
+  if(!any(x!=0))return(0*b)
+  D <- .info(P,E)
+  step <- colSums(x*D$score)/pmax(colSums(x^2*D$weight),1e-18)
+  target <- b+step
+  if(P$nn)target <- pmax(0,target)
+  y <- P$y; w <- P$w
+  use <- x!=0
+  for(j in seq_along(b)){
+    u <- P
+    u$y <- y[,j,drop=FALSE];u$w <- w[,j,drop=FALSE]
+    base <- E[,j,drop=FALSE]-x*b[j]
+    # Intersect the coordinate interval with every predictor constraint.
+    # Otherwise a feasible boundary optimum can be skipped by step halving.
+    left <- (P$lo-base[use,1])/x[use]
+    right <- (P$hi-base[use,1])/x[use]
+    lo <- max(if(P$nn)0 else -Inf,pmin(left,right))
+    hi <- min(pmax(left,right))
+    if(lo>hi)next
+    target[j] <- min(hi,max(lo,target[j]))
+    loss <- .loss(u,E[,j,drop=FALSE])
+    for(i in 0:24) {
+      alt <- .loss(u,base+x*target[j])
+      if(alt<=loss){loss <- alt;b[j] <- target[j];break}
+      target[j] <- (target[j]+b[j])/2
+    }
+    if(price>0 && .loss(u,base)<=loss+price)b[j] <- 0
+  }
+  b
+}
+.sweep <- function(P,eta,U,V,prices,cycles=1L,block=0L){
+  if(!ncol(U))return(list(U=U,V=V,eta=eta))
+  if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block))
+  T <- P; T$y <- t(P$y);T$w <- t(P$w)
+  for(side in switch(block+1L,2:1,2L,1L)) for(it in seq_len(cycles))for(q in seq_len(ncol(U))){
+     if(side==2){
+       b <- .half(P,eta,U[,q],V[,q],prices[2])
+       eta <- eta+tcrossprod(U[,q],b-V[,q]);V[,q] <- b
+     }else{
+       b <- .half(T,t(eta),V[,q],U[,q],prices[1])
+       eta <- eta+tcrossprod(b-U[,q],V[,q]);U[,q] <- b
+     }
+  }
+  list(U=U,V=V,eta=eta)
+}
+# Revisit all terms using exact deviance to guard each sweep.
+.refit <- function(P,z,sweeps) {
+  if(!z$k)return(z)
+  for(i in seq_len(sweeps)){
+    step <- .sweep(P,z$eta,z$U,z$V,P$price,P$cycles)
+    alt <- .state(P,step$U,step$V,z$a,step$eta,z)
+    if(!is.finite(alt$gic))break
+    alt <- .intercept(P,alt)
+    gain <- z$gic-alt$gic
+    if(gain<0)break
+    z <- alt
+    if(!z$k||gain<=P$tol*(1+abs(z$gic)))break
+  }
+  z
+}
+.starts <- function(P,z) {
+  D <- .info(P,z$eta)
+  S <- D$score
+  if(!any(S!=0))return(list())
+  if(P$design && !P$nn && !P$sparse)S <- t(.remove(P$Z,t(.remove(P$X,S))))
+  # Row and column scaling is used only to initialise a direction.
+  r <- sqrt(pmax(rowMeans(D$weight),1e-14))
+  c <- sqrt(pmax(colMeans(D$weight),1e-14))
+  B <- (S/r)/rep(c,each=nrow(S))
+  u <- NULL
+  if(min(dim(B))>10L && requireNamespace("RSpectra",quietly=TRUE))
+    u <- tryCatch(RSpectra::svds(B,1L,nu=1L,nv=0L,opts=list(tol=1e-7))$u[,1],error=function(e)NULL)
+  if(is.null(u)) u <- svd(B,nu=1L,nv=0L)$u[,1]
+  u <- u/r
+  if(!P$nn)return(list(u))
+  ans <- list(pmax(u,0),pmax(-u,0))
+  A <- pmax(S,0)
+  len <- sqrt(colSums(A^2))
+  unit <- sweep(A,2,pmax(len,1.e-14),"/")
+  priority <- len
+  for(i in seq_len(min(P$anchors,ncol(A)))){
+    j <- which.max(priority)
+    if(priority[j]<=1e-10)break
+    ans[[length(ans)+1L]] <- unit[,j]
+    sim <- drop(crossprod(unit[,j],unit))
+    priority <- pmin(priority,len*pmax(0,1-sim^2))
+  }
+  Filter(function(x)sum(x*x)>1e-20,ans)
+}
+.birth <- function(P,z) {
+  best <- NULL
+  for(seed in .starts(P,z)){
+    U <- matrix(seed,ncol=1L)
+    V <- matrix(0,ncol(P$y),1L)
+    eta <- z$eta
+    for(i in 1:5){
+      a <- .sweep(P,eta,U,V,if(i==1L)c(0,0) else P$price)
+      U <- a$U;V <- a$V;eta <- a$eta
+      if(!any(U!=0)||!any(V!=0))break
+    }
+    if(!any(U!=0)||!any(V!=0))next
+    cand <- .state(P,cbind(z$U,U),cbind(z$V,V),z$a,eta,z)
+    if(is.finite(cand$gic)&&(is.null(best)||cand$gic<best$gic))best <- cand
+  }
+  if(is.null(best))return(NULL)
+  .refit(P,best,P$sweeps)
+}
+# Correlation-based initial dictionary for sparse nonnegative binary data.
+.dictionary <- function(P,z,cap){
+  S <- .info(P,z$eta)$score
+  S <- sweep(S,2,colMeans(S))
+  sizes <- sqrt(colSums(S*S))
+  ind <- which(sizes>sqrt(.Machine$double.eps)*max(1,sizes))
+  total <- length(ind)
+  if(!total || !cap)return(z)
+  pool <- min(total,max(64L,6L*cap))
+  idx <- sort(ind[head(order(sizes[ind],decreasing=TRUE),pool)])
+  if(pool==1L) groups <- list(idx) else {
+    X <- sweep(S[,idx,drop=FALSE],2,sizes[idx],"/")
+    C <- crossprod(X)
+    tree <- hclust(as.dist(pmax(1-C,0)),method="complete")
+    th <- min(1-1.e-8,sqrt(2*log(2*total^2)/nrow(S)))
+    groups <- split(idx,cutree(tree,h=1-th))
+  }
+  energy <- vapply(groups,function(g)sum(sizes[g]^2),0.)
+  groups <- head(groups[order(energy,decreasing=TRUE)],cap)
+  U <- matrix(0,nrow(S),length(groups))
+  V <- matrix(0,ncol(S),length(groups))
+  T <- P;T$y <- t(P$y);T$w <- t(P$w)
+  base <- t(z$eta)
+  for(q in seq_along(groups)){
+    V[groups[[q]],q] <- 1
+    for(i in 1:8) {
+      prev <- U[,q]
+      E <- base+tcrossprod(V[,q],prev)
+      U[,q] <- .sweep(T,E,V[,q,drop=FALSE],matrix(prev,ncol=1L),
+              c(0,if(i==1)0 else P$price[1]))$V[,1]
+      if(max(abs(U[,q]-prev))<1e-6)break
+    }
+  }
+  .state(P,U,V,z$a,parent=z)
+}
+# With the reference information fixed, deleting a term changes its own
+# price and only the likelihood on its support rectangle. Rebuild the full
+# state once for the winning deletion to guard against cancellation.
+.deletion_costs <- function(P,z){
+  vapply(seq_len(z$k),function(q){
+    u <- z$U[,q]; v <- z$V[,q]
+    i <- which(u!=0); j <- which(v!=0)
+    p <- P
+    p$y <- P$y[i,j,drop=FALSE];p$w <- P$w[i,j,drop=FALSE]
+    p$constant <- NULL
+    E <- z$eta[i,j,drop=FALSE]
+    price <- if(!is.null(z$calibration))z$calibration$component[q] else
+      .pen(P,matrix(u,ncol=1L),matrix(v,ncol=1L))
+    .loss(p,E-tcrossprod(u[i],v[j]))-.loss(p,E)-price
+  },0.)
+}
+.prune <- function(P,z){
+  while(z$k>0) {
+    cost <- .deletion_costs(P,z)
+    if(!any(is.finite(cost)))break
+    q <- which.min(replace(cost,!is.finite(cost),Inf))
+    b <- .state(P,z$U[,-q,drop=FALSE],z$V[,-q,drop=FALSE],z$a,
+                z$eta-tcrossprod(z$U[,q],z$V[,q]),z)
+    if(!is.finite(b$gic))break
+    b <- .refit(P,b,P$sweeps)
+    if(b$gic>=z$gic-1e-8)break
+    z <- b
+  }
+  z
+}
+.search <- function(P,cap,init=NULL,pilot=FALSE){
+  null <- .null(P)
+  if(P$ic%in%c("prediction","support")){
+    P$information <- .info(P,null$eta)$weight/P$phi
+    P$uniform <- all(P$information==P$information[1])
+    P$inflation <- 1
+    if(!is.null(P$blocks)){
+      P$randomized <- .block_edges(P,null)
+      m <- nrow(P$y)-ncol(P$X);p <- ncol(P$y)-ncol(P$Z)
+      P$inflation <- max(1,median(P$randomized)/(sqrt(m)+sqrt(p))^2)
+    }
+  }
+  z <- null
+  path <- list()
+  record <- function(z,action,accept=TRUE){
+    path[[length(path)+1L]] <<- data.frame(action=action,k=z$k,loss=z$loss,
+         penalty=z$penalty,Q=z$gic,accept=accept)
+  }
+  record(null,"null")
+  if(!is.null(init)){
+    U <- as.matrix(init$U);V <- as.matrix(init$V)
+    stopifnot(nrow(U)==nrow(P$y),nrow(V)==ncol(P$y),ncol(U)==ncol(V),
+         ncol(U)<=cap,all(is.finite(U)),all(is.finite(V)),!P$nn||!ncol(U)||min(U,V)>=0)
+    z <- .state(P,U,V,if(is.null(init$a))null$a else init$a,parent=null)
+    if(!is.finite(z$gic))stop("Supplied factors are outside the link domain.")
+  } else if(P$dictionary && !pilot)z <- .dictionary(P,z,cap)
+  if(z$k){
+    z <- .refit(P,z,P$sweeps)
+    z <- .prune(P,z)
+    accept <- z$gic<null$gic
+    record(z,"initial refit",accept)
+    if(!accept)z <- null
+  }
+  for(j in seq_len(cap+1L)){
+    if(z$k>=cap)break
+    b <- .birth(P,z)
+    if(is.null(b))break
+    accept <- b$gic<z$gic-1.e-8
+    record(b,"add and refit",accept)
+    if(!accept)break
+    z <- b
+    if(P$sparse && !pilot) {
+      z <- .prune(P,z)
+      record(z,"prune")
+    }
+  }
+  z$trace <- do.call(rbind,path)
+  if(P$ic=="prediction" && !P$nn && !P$sparse && z$k>0)
+    z$shrunken <- .shrunken(P,z)
+  z$inflation <- P$inflation
+  z$randomized <- P$randomized
+  z$cap_reached <- z$k==cap
+  z
+}

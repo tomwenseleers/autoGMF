@@ -1,0 +1,345 @@
+#' Negative-binomial family with optional pilot size estimation
+#' @param theta Positive NB2 size. Leave NULL to estimate one common size.
+#' @param link Link accepted by \code{MASS::negative.binomial}.
+#' @return An ordinary family object tagged for use in \code{bestrankGMF}.
+#' @export
+#' @example examples/gmf_nb.R
+gmf_nb <- function(theta=NULL,link="log") {
+  if(!is.null(theta))stopifnot(length(theta)==1L,is.finite(theta),theta>0)
+  f <- MASS::negative.binomial(if(is.null(theta))1 else theta,link=link)
+  attr(f,"gmf_auto") <- is.null(theta)
+  f
+}
+# Standard models use the compiled sweep. Other regular family objects
+# can supply their own dev.resids, linkinv, mu.eta and variance functions.
+.model <- function(f,y,trials,offset,nn,ic,sparse,intercept,phi,compiled,
+                    sweeps,cycles,anchors,tol,bounds) {
+  key <- f$family;link <- f$link
+  autoNB <- isTRUE(attr(f,"gmf_auto"))
+  theta <- 1
+  if(grepl("^negative binomial",tolower(key))) {
+    if(is.function(f$getTheta)) {
+       autoNB <- isTRUE(f$n.theta>0)
+       theta <- as.numeric(f$getTheta(TRUE))
+       f <- MASS::negative.binomial(theta,link=link)
+    }else theta <- get(".Theta",envir=environment(f$variance),inherits=FALSE)
+    key <- "NB"
+  }
+  if(inherits(f,"extended.family"))stop("Supply a scalar ordinary GLM family or gmf_nb().")
+  quasi <- startsWith(key,"quasi")
+  id <- match(key,c("gaussian","poisson","binomial","Gamma","inverse.gaussian","NB"),0L)-1L
+  if(key=="quasipoisson")id <- 1L
+  if(key=="quasibinomial")id <- 2L
+  lid <- match(link,c("identity","log","inverse","sqrt","logit","probit","cloglog","cauchit","1/mu^2"),0L)-1L
+  if(id==2L) {
+    if(any(y<0|y>1) || (!quasi && any(abs(y*trials-round(y*trials))>1.e-6)))
+       stop("Binomial y must contain proportions with compatible trial totals.")
+  } else if(any(trials!=1))stop("Use trial totals only with binomial or quasibinomial.")
+  if(id %in% c(1L,5L) && (any(y<0)||(!quasi && any(abs(y-round(y))>1.e-6))))
+      stop("Use nonnegative counts, or quasipoisson for noninteger intensities.")
+  if(id %in% 3:4 && min(y)<=0)stop("Positive responses required.")
+  if(!quasi && id %in% c(1,2,5) && !is.null(phi) && phi!=1)stop("Unit dispersion is required.")
+  autoPhi <- is.null(phi) && (quasi||id %in% c(0,3,4))
+  if(is.null(phi))phi <- 1
+  n <- nrow(y);p <- ncol(y)
+  s <- list(y=y,w=trials,offset=offset,f=f,id=id,nn=nn,sparse=sparse,
+            intercept=intercept,ic=ic,phi=phi,theta=theta,autoNB=autoNB,autoPhi=autoPhi,
+            quasi=quasi,sweeps=sweeps,cycles=cycles,tol=tol,anchors=anchors,
+            dictionary=nn&&sparse&&id==2L&&link=="logit",
+            tax=if(ic=="fgd")gmf_gd_penalty(n,p) else max(n,p)*log(min(n,p)),
+            price=if(sparse)log(c(n,p))*log(log(sum(trials))) else c(0,0))
+  lo <- -Inf; hi <- Inf
+  if(link=="log"){lo <- -30;hi <- if(id==2L)-1e-8 else 30}
+  if(link=="identity" && id %in% 1:5)lo <- 1e-10
+  if(link=="identity" && id==2L)hi <- 1-1.e-10
+  if(link %in% c("sqrt","1/mu^2") || (link=="inverse"&&id>0))lo <- 1e-10
+  if(link=="logit"){lo <- -8;hi <- 8}
+  if(link=="probit"){lo <- -7;hi <- 7}
+  if(link=="cauchit"){lo <- -1e6;hi <- 1e6}
+  if(link=="cloglog"){lo <- -25;hi <- 3.3}
+  if(!is.null(bounds)){
+    stopifnot(length(bounds)==2L,!anyNA(bounds),bounds[1]<bounds[2])
+    lo <- max(lo,bounds[1]); hi <- min(hi,bounds[2])
+  }
+  if(lo>=hi)stop("Empty predictor range.")
+  s$lo <- lo;s$hi <- hi
+  s$cfg <- c(id,lid,theta,lo,hi,phi)
+  if(compiled && id>=0 && lid>=0)s$native <- coordinate_sweep
+  if(compiled && id==1L && link=="log"){
+    positive <- y[y>0]
+    s$constant <- sum(positive*(log(positive)-1))
+  }
+  s
+}
+# Use a single provisional mean fit for nuisance estimation. Holding the
+# scale fixed prevents a candidate from improving its score by inflating it.
+.estimate <- function(P,cap) {
+  A <- P
+  n <- nrow(P$y);p <- ncol(P$y)
+  k <- min(cap,6L,max(1L,floor(min(n,p)/12)))
+  A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE
+  A$sweeps <- min(P$sweeps,3L);A$cycles <- 1L;A$anchors <- min(A$anchors,1L)
+  z <- .search(A,k,pilot=TRUE)
+  mu <- A$f$linkinv(c(z$eta))
+  nr <- n-ncol(A$X);nc <- p-ncol(A$Z)
+  df <- max(1,(nr-z$k)*(nc-z$k)-as.integer(A$intercept))
+  if(P$autoNB) {
+     obj <- function(a) -sum(dnbinom(P$y,mu=mu,size=exp(a),log=TRUE))
+     th <- exp(optimize(obj,log(c(1e-4,1e6)))$minimum)
+     P$f <- MASS::negative.binomial(th,link=P$f$link)
+     P$theta <- P$cfg[3] <- th
+  }else{
+     v <- sum(c(P$w)*(c(P$y)-mu)^2/P$f$variance(mu))/df
+     if(!is.finite(v))stop("Cannot estimate dispersion. Supply a positive dispersion.")
+     P$phi <- P$cfg[6] <- max(if(P$quasi)1 else 1e-10,v)
+  }
+  P$pilot_rank <- z$k
+  P
+}
+#' Generalized matrix factorization with automatic component selection
+#'
+#' Fit a low rank predictor with optional row and column covariates.
+#' \deqn{\eta=O+a+XA^\top+BZ^\top+UV^\top.}
+#' The selector compares scaled deviance plus charges for components.
+#' Search is local except for the unconstrained Gaussian SVD path.
+#'
+#' @param y Numeric matrix. Use proportions for binomial responses. Sparse
+#'   input is supported for uncentred Gaussian SVD. Ordered input is densified.
+#' @param family A scalar R family or constructor, or \code{\link{gmf_nb}}.
+#' @param nonnegative Constrain both latent factor matrices to be nonnegative.
+#' @param sparse Enable entrywise selection on both latent matrices.
+#' @param max_rank Search ceiling. Defaults to the smaller dimension or,
+#'   for ordered data, the ceiling of one third of the scan count.
+#' @param intercept Include a scalar intercept. Defaults to TRUE for general
+#'   models without designs or offsets, except Gaussian identity and ordered fits.
+#' @param offset Scalar or matrix on the link scale. Ordered fits estimate a
+#'   background when this is NULL.
+#' @param trials Positive integer binomial trial totals, scalar or matrix.
+#' @param dispersion Positive scale. If omitted, estimate by a spectral or
+#'   pilot method where applicable. Ordered quasi-counts require a scale
+#'   unless a noninteger count lattice can be verified.
+#' @param ic Prediction-oriented spectral optimism, support-oriented
+#'   noise envelope, fixed Fisher GD or Chen-Li reference. The first two
+#'   are approximations outside the Gaussian reference experiment.
+#' @param X,Z Full-column-rank numeric design matrices with one row per row
+#'   or column of y. Include a constant in a design if needed. No separate
+#'   intercept or centring is allowed with designs.
+#' @param alpha Tail level in (0,1) for the support penalty. It is not a
+#'   guaranteed error rate after adaptive non-Gaussian fitting.
+#' @param null_draws Number of real white-Wishart draws for an optional
+#'   Gaussian SVD support threshold. Zero uses the analytic envelope.
+#'   For finite-sample error control use known variance and an independent
+#'   random seed. Use at least 1/alpha - 1 draws. See the theory article.
+#' @param blocks Optional vector of labels for dependent groups of columns.
+#'   For signed dense general models, use a row-by-block sign randomization
+#'   of the null Pearson residuals to estimate a spectral inflation factor.
+#'   The result is a sensitivity analysis under fitted nuisance effects.
+#' @param permutations Number of sign randomizations for block calibration.
+#' @param ordered Use the localized identity Poisson or quasi-Poisson solver.
+#'   Requires nonnegativity and always applies entrywise selection.
+#' @param scope Window or full-matrix pricing for ordered data.
+#' @param radius Window half-width in scans.
+#' @param sweeps Maximum number of refit passes per stage.
+#' @param cycles Repetitions per side in a general Fisher sweep.
+#' @param anchors Number of additional positive starting directions.
+#' @param rounds Extra searches for peaks in ordered residuals.
+#' @param init Optional list of general starting factors U, V and scalar a.
+#' @param tol Relative stopping tolerance for general refits.
+#' @param center Centre columns for dense unconstrained Gaussian SVD.
+#' @param materialize Store fitted matrices. Defaults to FALSE on sparse
+#'   inputs and ordered fits.
+#' @param compiled Use compiled general sweeps. Set FALSE to use custom R
+#'   variance or link functions with built-in names. Ordered fits require TRUE.
+#' @param bounds Pair of additional predictor bounds for the general solver.
+#' @return An object of class \code{bestrankGMF}. Components include count
+#'   \code{k}, factors \code{U,V}, score \code{gic}, \code{loss},
+#'   \code{penalty}, \code{trace}, \code{cap_reached} and dispersion.
+#'   Design coefficients \code{A,B} use the supplied bases. Adaptive fits
+#'   report component prices in \code{calibration} when terms survive.
+#' @seealso \code{\link{component_price}}, \code{\link{validate_terms}}
+#' @export
+#' @example examples/bestrankGMF.R
+bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
+       max_rank=NULL,intercept=NULL,offset=NULL,trials=1,dispersion=NULL,
+       ic=c("prediction","support","fgd","chen_li"),X=NULL,Z=NULL,alpha=.05,
+       ordered=FALSE,scope=c("local","global"),radius=40L,null_draws=0L,
+       blocks=NULL,permutations=39L,
+       sweeps=if(ordered)10L else if(nonnegative && !sparse)12L else 6L,
+       cycles=2L,anchors=3L,rounds=1L,
+       init=NULL,tol=1.e-6,center=FALSE,materialize=NULL,compiled=TRUE,bounds=NULL) {
+  ic <- match.arg(ic)
+  scope <- match.arg(scope)
+  stopifnot(length(alpha)==1L,alpha>0,alpha<1)
+  for(x in list(ordered,center,compiled,nonnegative,sparse))
+    if(!is.logical(x)||length(x)!=1L||is.na(x))stop("Switches must be TRUE or FALSE.")
+  for(x in list(intercept,materialize))
+    if(!is.null(x)&&(!is.logical(x)||length(x)!=1L||is.na(x)))stop("Invalid logical argument.")
+  if(is.function(family))family <- family()
+  if(!inherits(family,"family"))stop("Supply a scalar R family object.")
+  if(!is.function(family$dev.resids) || !is.function(family$mu.eta) ||
+     !is.function(family$variance)||!is.function(family$linkfun)||!is.function(family$linkinv)||
+     length(family$link)!=1L||length(family$family)!=1L)
+     stop("Need a named GLM family with deviance, variance, link, inverse and derivative.")
+  if(!is.function(family$valideta))family$valideta <- function(x)TRUE
+  if(!is.function(family$validmu))family$validmu <- function(x)TRUE
+  if(length(dim(y))!=2L||min(dim(y))<2L)stop("Supply a matrix with at least two rows and columns.")
+  n <- nrow(y);p <- ncol(y)
+  dx <- .basis(X,n);dz <- .basis(Z,p)
+  design <- ncol(dx$Q)>0L||ncol(dz$Q)>0L
+  if(design && (ordered || center || isTRUE(intercept)))
+    stop("Include an intercept in X or Z. Design matrices require ordered=FALSE and center=FALSE.")
+  thin <- inherits(y,"sparseMatrix")
+  if(thin && !inherits(y,"dgCMatrix"))y <- methods::as(y,"dgCMatrix")
+  if(!thin){y <- as.matrix(y);storage.mode(y)<-"double"}
+  if(!all(is.finite(if(thin)y@x else y)))stop("All observations must be finite.")
+  whole <- function(x,low=0)length(x)==1L&&is.finite(x)&&x>=low&&x==floor(x)
+  if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else min(n,p)
+  if(is.null(materialize))materialize <- !ordered&&!thin
+  stopifnot(whole(max_rank),whole(sweeps,1),whole(cycles,1),whole(anchors),
+       whole(rounds),length(tol)==1L,is.finite(tol),tol>=0,
+       is.null(dispersion)||(length(dispersion)==1L && is.finite(dispersion)&&dispersion>0))
+  nn <- isTRUE(nonnegative)
+  if(!is.logical(nonnegative)||!is.logical(sparse)||length(nonnegative)!=1L||
+     length(sparse)!=1L||is.na(sparse)||is.na(nonnegative))stop("Use logical nonnegative and sparse.")
+  spectral_ok <- family$family=="gaussian" && family$link=="identity"
+  if(!is.null(blocks)){
+    if(length(blocks)!=p || anyNA(blocks) || length(unique(blocks))<2L ||
+       !whole(permutations,3) || spectral_ok || sparse || nn || ordered ||
+       !ic%in%c("support","prediction"))
+      stop("Use two or more column blocks with a signed, dense general model and an adaptive criterion.")
+    blocks <- match(blocks,unique(blocks))
+  }
+  if(!whole(null_draws) || (null_draws>0L &&
+      (!spectral_ok||ordered||sparse||nn||isTRUE(intercept)||!is.null(init)||
+       !is.null(bounds)||ic!="support"||alpha*(1+null_draws)<1-1e-12)))
+    stop("Use null_draws only for support on the Gaussian SVD path with enough draws.")
+  if(is.null(intercept))intercept <- !design && !ordered && !spectral_ok && is.null(offset)
+  finish <- function(ans,f=family){
+     ans$family <- f;ans$criterion <- ic;ans$alpha <- alpha
+     ans$scope <- if(ordered)scope else NULL
+     ans$trials <- trials
+     class(ans) <- "bestrankGMF"
+     ans
+  }
+  if(ordered){
+    if(!nn || !family$family %in% c("poisson","quasipoisson") || family$link!="identity" ||
+       intercept||center||!is.null(init)||!is.null(bounds)||any(trials!=1)||!compiled)
+      stop("Ordered fitting requires nonnegative identity Poisson or quasi-Poisson, a fixed background and compiled=TRUE.")
+    if(ic=="fgd")stop("Ordered fits support prediction, support or chen_li.")
+    if(thin)y <- as.matrix(y)
+    if(any(y<0))stop("Intensity cannot be negative.")
+    if(family$family=="poisson"){
+      if(any(abs(y-round(y))>1.e-6)||(!is.null(dispersion)&&dispersion!=1))stop("Use quasipoisson for noninteger intensities.")
+      dispersion <- 1
+    }
+    method <- "fixed"
+    if(is.null(dispersion)) {
+      unit <- if(any(y>0))min(y[y>0]) else 1
+      if(unit>1 && abs(unit-round(unit))>1.e-6 &&
+         max(abs(y/unit-round(y/unit)))<1.e-6){
+        dispersion <- unit; method <- "observed lattice"
+      } else {
+        stop("Supply dispersion for ordered quasi-counts unless scaled by a verifiable noninteger count unit.")
+      }
+    }
+    price <- if(scope=="global")c(log(c(n,p))*log(log(n*p)),max(n,p)*log(min(n,p))) else NULL
+    ans <- .ordered(y,dispersion,offset,max_rank,radius,sweeps,rounds,prices=price,materialize=materialize,ic=ic,scope=scope,alpha=alpha)
+    ans$dispersion_method <- method
+    return(finish(ans))
+  }
+  if(!nn && !sparse)max_rank <- min(max_rank,n-ncol(dx$Q),p-ncol(dz$Q))
+  if(is.null(offset))off <- 0 else{
+    off <- offset
+    if(length(off)!=1 && !identical(dim(off),dim(y)))stop("Offset must be scalar or match y.")
+    if(!all(is.finite(off)))stop("Offset must be finite.")
+    if(length(off)==1L)off <- as.numeric(off) else off <- as.matrix(off)
+  }
+  if(thin && (design||length(off)>1||off!=0))
+      stop("Design adjustment and offsets require a dense response.")
+  if(spectral_ok && !nn && !sparse && !intercept && is.null(init) && is.null(bounds)){
+    stopifnot(all(trials==1))
+    ans <- spectral(y,max_rank,dispersion,ic,materialize,center,alpha,dx,dz,off,null_draws)
+    ans$dispersion_method <- if(is.null(dispersion))"spectral" else "fixed"
+    return(finish(ans))
+  }
+  if(center)stop("Column centring is defined only for the signed Gaussian SVD path.")
+  if(thin)stop("For non-SVD fits supply an in-memory dense response matrix.")
+  mat <- function(x) {
+    if(length(x)==1L)return(matrix(as.numeric(x),n,p))
+    stopifnot(identical(dim(x),dim(y)));x <- as.matrix(x);storage.mode(x)<-"double";x
+  }
+  w <- mat(trials)
+  off <- mat(if(is.null(offset))0 else offset)
+  stopifnot(all(is.finite(w)),all(w>0),all(w==floor(w)),all(is.finite(off)))
+  if(!intercept && family$link=="identity" && family$family %in% c("poisson","quasipoisson") && nn)
+      off[off==0] <- 1e-10
+  P <- .model(family,y,w,off,nn,ic,sparse,intercept,dispersion,compiled,
+              sweeps,cycles,anchors,tol,bounds)
+  P$X <- dx$Q;P$Z <- dz$Q;P$design <- design;P$alpha <- alpha
+  P$blocks <- blocks;P$permutations <- permutations
+  if(P$autoPhi && P$id==2L && all(w==1)){
+    P$autoPhi <- FALSE
+    warning("Single Bernoulli observations cannot identify extra-binomial dispersion. Using one.")
+  }
+  if(P$autoPhi || P$autoNB) P <- .estimate(P,max_rank)
+  z <- .coefs(.search(P,max_rank,init),dx,dz)
+  z$solver <- if(is.null(P$native))"R Fisher" else "compiled Fisher"
+  z$dispersion <- P$phi;z$dispersion_method <- if(P$autoPhi)"pilot Pearson" else "fixed"
+  if(P$id==5){z$theta <- P$theta;z$theta_estimated <- P$autoNB}
+  z$pilot_rank <- P$pilot_rank
+  z$offset <- off; z$constrained <- nn
+  if(materialize)z$mu <- matrix(P$f$linkinv(c(z$eta)),n,p) else z$eta <- NULL
+  finish(z,P$f)
+}
+# Reconstruct just a slice when a full dense result is unnecessary.
+#' Reconstruct an in-sample block
+#' @param object A fitted \code{bestrankGMF} object.
+#' @param rows,cols Integer row and column indices. NULL includes all.
+#' @param type Report fitted means or linear predictors.
+#' @param shrink If TRUE apply spectral shrinkage within the retained
+#'   subspace for signed dense prediction fits. The fitted count stays fixed.
+#'   General families use a separable approximation to the Fisher metric.
+#' @param ... Reserved for S3 compatibility.
+#' @return A dense numeric matrix.
+#' @export
+#' @example examples/predict.R
+predict.bestrankGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link"),
+                               shrink=FALSE,...) {
+  type <- match.arg(type)
+  if(is.null(rows))rows <- seq_len(nrow(object$U))
+  if(is.null(cols))cols <- seq_len(nrow(object$V))
+  U <- object$U[rows,,drop=FALSE];V <- object$V[cols,,drop=FALSE]
+  if(shrink && object$k){
+    if(is.null(object$shrunken))stop("Shrinkage requires a signed dense prediction fit.")
+    U <- object$shrunken$U[rows,,drop=FALSE]
+    V <- object$shrunken$V[cols,,drop=FALSE]
+  }
+  e <- if(inherits(U,"Matrix")) as.matrix(Matrix::tcrossprod(U,V)) else tcrossprod(U,V)
+  if(shrink && object$k && object$shrunken$step<1){
+    t <- object$shrunken$step
+    e <- t*e+(1-t)*tcrossprod(object$U[rows,,drop=FALSE],object$V[cols,,drop=FALSE])
+  }
+  a <- object$offset
+  e <- e+object$a+(if(length(a)==1)a else a[rows,cols,drop=FALSE])
+  if(length(object$X))e <- e+tcrossprod(object$X[rows,,drop=FALSE],object$A[cols,,drop=FALSE])
+  if(length(object$Z))e <- e+tcrossprod(object$B[rows,,drop=FALSE],object$Z[cols,,drop=FALSE])
+  shift <- object[["center", exact=TRUE]]
+  if(length(shift)>1L)e <- sweep(e,2,shift[cols],"+")
+  if(type=="link")return(e)
+  matrix(object$family$linkinv(c(e)),nrow(e),ncol(e))
+}
+
+#' Print a fitted generalized matrix factorization
+#' @param x A fitted model to print.
+#' @param ... Reserved for S3 compatibility.
+#' @return The fit, invisibly.
+#' @usage \method{print}{bestrankGMF}(x, ...)
+#' @rawNamespace S3method(print,bestrankGMF)
+print.bestrankGMF <- function(x,...) {
+  cat("bestrankGMF  ",x$family$family," / ",x$family$link,"\n",sep="")
+  cat(x$k,"components |",x$criterion,"|",x$solver,"\n")
+  cat("Scaled deviance",format(x$loss),"  penalty",format(x$penalty),
+      "  criterion",format(x$gic),"\n")
+  if(isTRUE(x$cap_reached))cat("Search ceiling reached. Check max_rank.\n")
+  invisible(x)
+}

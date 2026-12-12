@@ -1,0 +1,135 @@
+---
+title: "Fitting a model and checking its rank"
+output: rmarkdown::html_document
+---
+
+Every example below runs with the installed package. The matrices are small so that the full fitted mean can be inspected. For larger inputs request `materialize = FALSE` and select a block in `predict()`.
+
+```{r setup, message=FALSE}
+library(bestrankGMF)
+set.seed(196)
+n <- 120
+p <- 80
+U <- matrix(rnorm(n * 2), n)
+V <- matrix(rnorm(p * 2), p)
+M <- tcrossprod(U, V)
+```
+
+## Gaussian noise
+
+Use an uncentred decomposition when the mean is part of the low-rank signal. For ordinary principal components set `center = TRUE`. The sample mean of each feature is then outside the rank budget.
+
+```{r gaussian}
+draw <- function() M + matrix(rnorm(n*p), n)
+Y <- draw()
+f <- bestrankGMF(Y, dispersion = 1, center = TRUE)
+f
+head(f$trace)
+g <- bestrankGMF(Y, dispersion = 1, center = TRUE,
+                 ic = "support", null_draws = 499)
+g
+validation <- draw()
+validate_terms(g, validation)
+c(raw = mean((predict(f) - M)^2),
+  shrunk = mean((predict(f, shrink = TRUE) - M)^2))
+```
+
+The null simulation uses a real Wishart bidiagonal representation. It needs one dimension of memory per draw and operates directly at the residual dimensions. Without a known variance, omit `dispersion` to use a Marchenko–Pastur median estimate. An estimated scale introduces additional uncertainty. The independent validation statistic holds the entire fit fixed, including nuisance effects.
+
+## Negative-binomial counts and nuisance covariates
+
+Here each row is a cell, each column is a gene and an observed technical variable is available for each gene. The log exposure is known. A batch indicator gets a separate coefficient per gene, and the technical variable gets a separate coefficient per cell.
+
+```{r genes}
+set.seed(107)
+X <- cbind(one = 1, batch = rep(0:1, length.out = n))
+Z <- matrix(scale(rnorm(p)), p, 1)
+O <- matrix(rnorm(n, sd = .3), n, p)
+A <- cbind(rnorm(p, .6, .35), rnorm(p, sd = .18))
+B <- matrix(rnorm(n, sd = .16))
+link <- O + tcrossprod(X, A) + tcrossprod(B, Z) + .42*M
+Y <- matrix(rnbinom(n*p, mu = exp(link), size = 8), n)
+f <- bestrankGMF(Y, gmf_nb(8), X = X, Z = Z, offset = O, max_rank = 6)
+f
+f$calibration
+pred <- O + tcrossprod(X, f$A) + tcrossprod(f$B, Z) + tcrossprod(f$U, f$V)
+max(abs(pred - predict(f, type = "link")))
+```
+
+With `gmf_nb()` the common negative-binomial size is estimated once from a pilot fit. This assumes one size shared across all genes. To specify a variance proportional to the mean use `quasipoisson()`. The dispersion is estimated once unless supplied. Extra-Poisson variance and omitted factors can be confounded.
+
+## Genotypes and grouped proportions
+
+For diploid genotypes, divide the dosage by two and specify `trials = 2`. A scalar trial count or a matrix of positive integers is allowed. For binary observations use the default of one trial.
+
+```{r genotypes}
+set.seed(41)
+pr <- plogis(-1 + .6*M)
+G <- matrix(rbinom(n*p, 2, pr), n)
+fit <- bestrankGMF(G/2, binomial(), trials = 2, ic = "support", max_rank = 6)
+fit
+predict(fit, rows = 1:3, cols = 1:5)
+```
+
+If nearby markers are correlated, try `blocks = rep(1:8, each = 10)` for these 80 columns, using defensible blocks for your study. This estimates a heuristic inflation factor from randomised null residuals. Weak structure can disappear. Evaluate downstream calibration separately from estimating the rank.
+
+## Sparse nonnegative intensities
+
+The next example gives each factor an exclusive set of rows and columns. With the identity link the background is a positive intensity. A nonnegative product with a logit link instead raises log odds relative to the intercept or offset.
+
+```{r counts}
+set.seed(11)
+L <- matrix(0, n, 3)
+R <- matrix(0, p, 3)
+for (h in 1:3) {
+  L[(1:25) + (h-1)*35, h] <- runif(25, 4, 8)
+  R[(1:20) + (h-1)*25, h] <- runif(20, 1, 3)
+}
+Y <- matrix(rpois(n*p, .5 + tcrossprod(L,R)), n)
+fit <- bestrankGMF(Y, poisson("identity"), nonnegative = TRUE,
+                   sparse = TRUE, offset = .5, max_rank = 7)
+fit
+colSums(fit$V > 0)
+fit$trace
+```
+
+## Ordered scans
+
+For chromatograms the factors are allowed to overlap. A candidate has a local time window, a free nonnegative profile inside it and a sparse spectrum. Both settings below use the same local update routine. The scope changes the size of the statistical search charged to each component. The larger global charge can suppress weak peaks.
+
+```{r chromatography}
+set.seed(82)
+t <- seq_len(1000)
+centres <- seq(40, 960, length.out = 25)
+H <- vapply(centres, function(z) dnorm(t, z, 3), numeric(1000))
+S <- matrix(rexp(25*64), 25)
+S[S < 2] <- 0
+Y <- matrix(rpois(64000, .2 + H %*% (120 * S)), 1000)
+fit_peak <- function(scope) bestrankGMF(Y, poisson("identity"),
+    nonnegative = TRUE, ordered = TRUE, offset = .2, radius = 20,
+    max_rank = 60, scope = scope)
+local <- fit_peak("local")
+global <- fit_peak("global")
+c(planted = length(centres), local = local$k, global = global$k)
+head(local$calibration)
+```
+
+```{r profile, fig.width=8, fig.height=3.1, fig.alt="Observed and reconstructed total ion intensity over the first 300 scans."}
+i <- 1:300
+par(mar = c(4,4,1,1))
+plot(i, rowSums(Y[i, ]), type = "l", col = "#9caeb8",
+     xlab = "Scan", ylab = "Total intensity")
+lines(i, rowSums(predict(local, rows = i)), col = "#087e83", lwd = 2)
+legend("topright", c("Observed", "Fitted"), col = c("#9caeb8","#087e83"),
+       lwd = 2, bty = "n")
+```
+
+The two [benchmark panels](benchmarks.html) with 500 planted peaks illustrate the effect of overlap and background. There is no log-concavity or unimodality constraint.
+
+## Numerical checks
+
+* Inspect `fit$cap_reached` and raise `max_rank` if necessary. A ceiling can censor the count.
+* On a general fit, inspect `subset(fit$trace, accept)`. A proposed addition can be rejected. Increase `sweeps` or supply `init = list(U = ..., V = ...)` to investigate alternative local optima.
+* Use a legal null predictor. For positive means and an identity link supply a positive background, or a design with an intercept.
+* With custom scalar families use `compiled = FALSE` and define the link, derivative, variance, deviance and domains consistently. Supply predictor bounds for restricted links. Custom functions, arbitrary family objects and every possible link combination have no blanket validation guarantee.
+

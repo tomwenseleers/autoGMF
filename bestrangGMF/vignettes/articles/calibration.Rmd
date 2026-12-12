@@ -1,0 +1,90 @@
+---
+title: "From Fisher information to a component penalty"
+output: rmarkdown::html_document
+---
+
+## What is being selected?
+
+For observations in an $n$ by $p$ matrix let $g$ be a link, $h=g^{-1}$ and
+
+$$
+\eta=O+a\mathbf 1\mathbf 1^\top+XA^\top+BZ^\top+\sum_{j=1}^k u_jv_j^\top,\qquad
+\mu=h(\eta).
+$$
+
+$X$ and $Z$ contain measured row and column covariates. Without constraints the residual rank is the rank after projecting out the two nuisance spaces. With sparse or nonnegative factors we count active pairs. This number can exceed the algebraic rank of the fitted matrix. No arbitrary rotation can be assumed to preserve a sparse or nonnegative representation.
+
+Fit comparisons use $Q=D(Y,\mu)/\phi+\sum_j C_j$, with $D$ the unit deviance including the binomial trial totals. The ordered solver adds individual entry charges. A common dispersion and, where needed, a common negative-binomial size are fixed during the search. Quasi-families support comparisons of scaled deviance without requiring a fully specified sampling distribution.
+
+## Directional information
+
+For trial weights $w_{il}$ and variance function $V$, freeze the information at the nuisance-only predictor $\eta_0$,
+
+$$
+W_{il}=\frac{w_{il}h'(\eta_{0,il})^2}{\phi V(h(\eta_{0,il}))}.
+$$
+
+This prevents a near-separated logit fit from making its own penalty vanish. Update weights during Fisher scoring as usual. The information used to charge a component stays fixed while its directions change.
+
+For a proposed term $uv^\top$ let $A_i=\sum_l W_{il}v_l^2$, $B_l=\sum_i W_{il}u_i^2$ and $S=\sum_i u_i^2 A_i$. If $I,J$ are its active row and column sets, put
+
+$$
+r_A=\frac{(\sum_{i\in I} A_i)^2}{|I|\sum_{i\in I} A_i^2},\qquad
+r_B=\frac{(\sum_{l\in J} B_l)^2}{|J|\sum_{l\in J} B_l^2}.
+$$
+
+Use all indices for dense fits. The product $|I|r_A$ equals the degrees of freedom obtained by matching the first two moments of $\sum_i A_i Z_i^2$ to a scaled chi-square variable for independent standard Gaussians $Z_i$. This motivates a measure of information concentration. It does not derive the null distribution after an adaptive search.
+
+Let $m,l$ be the nominal dimensions. They are $n-\mathrm{rank}(X),p-\mathrm{rank}(Z)$ for signed dense fits, $n,p$ for dense nonnegative fits, and $|I|,|J|$ for sparse fits. For sparse supports, encode both support sizes and locations with
+
+$$
+L=\log(np)+\log {n\choose |I|}+\log {p\choose |J|}.
+$$
+
+The weights $\exp(-L)$ sum to one over nonempty rectangular supports. Use $L=0$ for the dense fit. Write $E=(\sqrt m+\sqrt l)^2$ and define
+
+$$
+\omega=(1-E/S)_+,\quad
+a_*=m[1-\omega(1-r_A)],\quad b_*=l[1-\omega(1-r_B)].
+$$
+
+At zero strength use $\omega=0$. The discounted part is the fraction of empirical energy above a nominal noise edge. This interpolation is a modelling choice. Only strong signals receive the full benefit of a concentrated information profile. All terms are invariant under reciprocal rescaling of the two factors. The [ablation experiment](benchmarks.html) checks the consequences of applying the discount unconditionally.
+
+## Prediction
+
+In this section write $a,b$ for the two effective dimensions. Compute
+$$
+t=\max(2\sqrt{ab},S-a-b),\qquad
+x=\frac{t+\sqrt{t^2-4ab}}{2},\qquad
+C_P=2(a+b+2ab/x+L).
+$$
+
+Under white Gaussian noise with known variance, measure singular values in noise units. Above the spectral edge the rectangular spike relation is $S=x+a+b+ab/x$. The asymptotic Frobenius-optimal coefficient along the empirical singular directions is $(x-ab/x)/\sqrt S$. Keeping the unshrunk singular value instead of setting it to zero lowers asymptotic risk when $2(x-ab/x)>S$. Substitution gives $S>C_P$ at $L=0$, or equivalently $x^2-(a+b)x-3ab>0$. This recovers the [optimal hard threshold](https://arxiv.org/abs/1305.5870). The decision equivalence is algebraic. The underlying optimality statement is asymptotic for hard thresholding in the white-noise model.
+
+`predict(fit, shrink = TRUE)` applies [nonlinear shrinkage](https://arxiv.org/abs/1405.7511) to the retained directions. The general solver approximates $W$ by the separable matrix with the same row and column totals. A small SVD in the retained space suffices. No new terms enter.
+
+## Support and detection
+
+The alternative rule uses
+$$
+C_S=\{\sqrt a+\sqrt b+\sqrt{2(L-\log\alpha)}\}^2.
+$$
+For a fixed $a$ by $b$ rectangle of independent standard Gaussian noise $G$, the expected operator norm is at most $\sqrt a+\sqrt b$. Its Lipschitz constant is one in Frobenius norm. Gaussian concentration and a weighted union bound therefore control a pure-noise scan over the nominal rectangles. This argument assumes integer dimensions fixed by the rectangle. It gives no general family-wise guarantee for discounted dimensions, a fitted nuisance GLM, or repeated refitting.
+
+In the signed Gaussian case project off fixed nuisance spaces. In orthonormal residual coordinates the noise remains white. If the true projected rank is $k_0$, the $(k_0+1)$st observed singular value is at most the noise operator norm by the min–max principle. This proves an overestimation bound of $\alpha$ with known variance. For `null_draws = B` the threshold instead uses the $j$th ordered largest noise singular value among $B$ independent matrices, where $j=\lceil(1-\alpha)(B+1)\rceil\le B$. Exchangeability gives a bound of $(B+1-j)/(B+1)$. Simulation uses the [real bidiagonal Wishart model](https://math.mit.edu/~edelman/publications/matrix_models.pdf). Missing a weak factor remains possible.
+
+```{r prices}
+library(bestrankGMF)
+S <- c(200, 500, 1200, 4000)
+component_price(120, 80, S, fraction_rows = .5)
+component_price(120, 80, S, "support", fraction_rows = .5)
+```
+
+## Local fitting and validation
+
+The expected curvature of the GLM loss defines an iteratively reweighted least-squares problem. A rank-one term is updated conditionally on all others. General entry weights do not preserve matrix rank under whitening. Only separable weights admit a straightforward transformed SVD. Local Fisher steps use feasible intervals and deviance checks. The final acceptance test recalculates the entire objective. The method is a local search under finite iteration limits.
+
+For sparse general fits, $\log(n)\log\log(\sum w)$ and $\log(p)\log\log(\sum w)$ screen score and loading changes. These are proposal costs. The model comparison uses the full support code and component cost. The ordered intensity solver instead includes separate entry penalties in the objective. It uses information at the background plus each isolated component, an 81-scan default window, $L=\log n$ locally and $L=0$ globally.
+
+For a frozen fit and independent observations, `validate_terms()` compares the full mean against each one-term deletion. Half the scaled deviance gain is the log likelihood ratio when the independent data law and nuisance parameters are specified exactly. Its exponential has expectation at most one under that particular reduced mean. Markov's inequality and predetermined weights summing to one give a simultaneous conditional bound. This addresses *simple* reduced means. Composite rank hypotheses need a different test. Estimated scales, estimated negative-binomial size, block-adjusted fits and quasi-likelihoods receive descriptive gains only.
+

@@ -1,0 +1,5 @@
+set.seed(173)
+M <- outer(rnorm(50), rnorm(40))
+draw <- function() M + matrix(rnorm(length(M)), 50)
+f <- bestrankGMF(draw(), dispersion = 1)
+validate_terms(f, draw())
