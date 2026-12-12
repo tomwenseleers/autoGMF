@@ -4,7 +4,7 @@ llm-docs: false
 repo:
   url:
     home: https://github.com/tomwenseleers/bestrankGMF/
-    source: https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrangGMF/
+    source: https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/
     issue: https://github.com/tomwenseleers/bestrankGMF/issues
     user: https://github.com/
 destination: ../docs

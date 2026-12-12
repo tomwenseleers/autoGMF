@@ -47,10 +47,10 @@ For ordinary Gaussian NMF without entrywise sparsity, `"fgd"`, `"chen_li"` and a
 
 ```r
 install.packages(c("remotes", "RSpectra"))
-remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrangGMF")
+remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrankGMF")
 ```
 
-Source installation requires R 4.1 or later and a C++17 compiler (Rtools on Windows). The package and main function are called `bestrankGMF`. The source directory in the repository is `bestrangGMF`.
+Source installation requires R 4.1 or later and a C++17 compiler (Rtools on Windows).
 
 ## Some examples
 

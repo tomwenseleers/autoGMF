@@ -1,7 +1,7 @@
 # Redraw publication and website figures from the archived result tables.
 file <- function(n)file.path("benchmarks","results",paste0(n,".csv"))
 read <- function(n)read.csv(file(n))
-figs <- "bestrangGMF/man/figures"
+figs <- "bestrankGMF/man/figures"
 dir.create(figs,recursive=TRUE,showWarnings=FALSE)
 ink <- "#132D44"
 muted <- "#41596C"

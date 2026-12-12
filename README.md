@@ -12,7 +12,7 @@ In a principal component analysis one of the first questions is how many princip
 
 This depends in part on what one intends to do with the factorisation. Suppose that a third principal component can just be distinguished from the noise. Even if the underlying signal is indeed of rank three, its third singular vector may be so poorly estimated that the rank-two approximation gives a better reconstruction.
 
-![Rank recovery and reconstruction error as a function of signal strength.](bestrangGMF/man/figures/signal.png)
+![Rank recovery and reconstruction error as a function of signal strength.](bestrankGMF/man/figures/signal.png)
 
 We simulated matrices of rank three with independent Gaussian errors, varying the signal strength and the ratio of the two matrix dimensions. At a relative signal strength of 2.4, the simulated noise threshold gave the correct rank in 201 of 240 simulations. The Gavish–Donoho threshold gave the correct rank in none of them, yet gave a considerably smaller mean squared Frobenius error after normalisation (2.90 vs. 4.35). The isolated points at zero correspond to matrices containing noise only. The [benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) give the simulation settings and results for the other noise models.
 
@@ -47,10 +47,10 @@ For ordinary Gaussian NMF without entrywise sparsity, `"fgd"`, `"chen_li"` and a
 
 ```r
 install.packages(c("remotes", "RSpectra"))
-remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrangGMF")
+remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrankGMF")
 ```
 
-Source installation requires R 4.1 or later and a C++17 compiler (Rtools on Windows). The package and main function are called `bestrankGMF`. The source directory in the repository is `bestrangGMF`.
+Source installation requires R 4.1 or later and a C++17 compiler (Rtools on Windows).
 
 ## Some examples
 
