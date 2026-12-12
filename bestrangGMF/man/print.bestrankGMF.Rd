@@ -2,7 +2,7 @@
 % Please edit documentation in R/bestrankGMF.R
 \name{print.bestrankGMF}
 \alias{print.bestrankGMF}
-\title{Print a fitted generalized matrix factorization}
+\title{Print a fitted generalised matrix factorisation}
 \usage{
 \method{print}{bestrankGMF}(x, ...)
 }
@@ -15,5 +15,5 @@
 The fit, invisibly.
 }
 \description{
-Print a fitted generalized matrix factorization
+Print a fitted generalised matrix factorisation
 }

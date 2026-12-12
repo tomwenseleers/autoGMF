@@ -1,9 +1,9 @@
 ---
-title: "Fitting a model and checking its rank"
+title: "Generalised matrix factorisation in R"
 output: rmarkdown::html_document
 ---
 
-Every example below runs with the installed package. The matrices are small so that the full fitted mean can be inspected. For larger inputs request `materialize = FALSE` and select a block in `predict()`.
+We start with a matrix of rank two and add normally distributed errors. The same scores and loadings will subsequently be used to simulate some count and genotype data. This illustrates what changes when specifying a different error distribution or link function. A comparison of the four criteria on the same matrix is given in the [algorithm and theory article](calibration.html).
 
 ```{r setup, message=FALSE}
 library(bestrankGMF)
@@ -17,7 +17,7 @@ M <- tcrossprod(U, V)
 
 ## Gaussian noise
 
-Use an uncentred decomposition when the mean is part of the low-rank signal. For ordinary principal components set `center = TRUE`. The sample mean of each feature is then outside the rank budget.
+By default we decompose the matrix as supplied. For a principal component analysis we would usually first centre the columns (`center = TRUE`). The column means are estimated separately and do not contribute to the rank.
 
 ```{r gaussian}
 draw <- function() M + matrix(rnorm(n*p), n)
@@ -34,7 +34,7 @@ c(raw = mean((predict(f) - M)^2),
   shrunk = mean((predict(f, shrink = TRUE) - M)^2))
 ```
 
-The null simulation uses a real Wishart bidiagonal representation. It needs one dimension of memory per draw and operates directly at the residual dimensions. Without a known variance, omit `dispersion` to use a Marchenko–Pastur median estimate. An estimated scale introduces additional uncertainty. The independent validation statistic holds the entire fit fixed, including nuisance effects.
+The first fit estimates how many components to retain for prediction. The second uses a simulated cut-off on the largest singular value of a matrix containing only noise. In this example the simulations use 119 rows, since we estimated the column means. Without a known variance, omit `dispersion` to use a Marchenko–Pastur median estimate. An estimated scale introduces additional uncertainty. For the validation we take an independent measurement of the same matrix and calculate how much worse the predictions become if we omit one component at a time.
 
 ## Negative-binomial counts and nuisance covariates
 
@@ -75,7 +75,7 @@ If nearby markers are correlated, try `blocks = rep(1:8, each = 10)` for these 8
 
 ## Sparse nonnegative intensities
 
-The next example gives each factor an exclusive set of rows and columns. With the identity link the background is a positive intensity. A nonnegative product with a logit link instead raises log odds relative to the intercept or offset.
+For simplicity, in the following example we let each of three components contribute to a different set of rows and columns. With the identity link the background is a positive intensity. A nonnegative product with a logit link instead raises log odds relative to the intercept or offset.
 
 ```{r counts}
 set.seed(11)
@@ -95,7 +95,7 @@ fit$trace
 
 ## Ordered scans
 
-For chromatograms the factors are allowed to overlap. A candidate has a local time window, a free nonnegative profile inside it and a sparse spectrum. Both settings below use the same local update routine. The scope changes the size of the statistical search charged to each component. The larger global charge can suppress weak peaks.
+In a chromatogram, compounds that partly co-elute give rise to a mixture of spectra. We allow each compound to contribute over a limited number of scans, estimating both its elution profile and its mass spectrum. Both settings below use the same local update routine. The scope changes the size of the statistical search charged to each component. The larger global charge can suppress weak peaks.
 
 ```{r chromatography}
 set.seed(82)
@@ -124,12 +124,12 @@ legend("topright", c("Observed", "Fitted"), col = c("#9caeb8","#087e83"),
        lwd = 2, bty = "n")
 ```
 
-The two [benchmark panels](benchmarks.html) with 500 planted peaks illustrate the effect of overlap and background. There is no log-concavity or unimodality constraint.
+The [larger simulations](benchmarks.html#overlapping-chromatographic-peaks) with 500 compounds illustrate the effect of overlap and background. There is no log-concavity or unimodality constraint.
 
 ## Numerical checks
 
 * Inspect `fit$cap_reached` and raise `max_rank` if necessary. A ceiling can censor the count.
 * On a general fit, inspect `subset(fit$trace, accept)`. A proposed addition can be rejected. Increase `sweeps` or supply `init = list(U = ..., V = ...)` to investigate alternative local optima.
 * Use a legal null predictor. For positive means and an identity link supply a positive background, or a design with an intercept.
-* With custom scalar families use `compiled = FALSE` and define the link, derivative, variance, deviance and domains consistently. Supply predictor bounds for restricted links. Custom functions, arbitrary family objects and every possible link combination have no blanket validation guarantee.
+* With custom scalar families use `compiled = FALSE` and define the link, derivative, variance, deviance and domains consistently. Supply predictor bounds for restricted links. Check the resulting fit against a small example for which you know the expected means.
 

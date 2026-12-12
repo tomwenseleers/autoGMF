@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>From Fisher information to a component penalty • bestrankGMF</title>
+<title>How is the number of components estimated? • bestrankGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="From Fisher information to a component penalty">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="How is the number of components estimated?">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -54,7 +54,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>From Fisher information to a component penalty</h1>
+      <h1>How is the number of components estimated?</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrangGMF/vignettes/articles/calibration.Rmd" class="external-link"><code>vignettes/articles/calibration.Rmd</code></a></small>
@@ -64,137 +64,286 @@
     
     
 <div class="section level2">
-<h2 id="what-is-being-selected">What is being selected?<a class="anchor" aria-label="anchor" href="#what-is-being-selected"></a>
+<h2 id="a-simple-example">A simple example<a class="anchor" aria-label="anchor" href="#a-simple-example"></a>
 </h2>
-<p>For observations in an <span class="math inline">n</span> by <span class="math inline">p</span> matrix let <span class="math inline">g</span> be a link, <span class="math inline">h=g^{-1}</span> and</p>
-<p><span class="math display">
-\eta=O+a\mathbf 1\mathbf 1^\top+XA^\top+BZ^\top+\sum_{j=1}^k
-u_jv_j^\top,\qquad
-\mu=h(\eta).
-</span></p>
-<p><span class="math inline">X</span> and <span class="math inline">Z</span> contain measured row and column covariates.
-Without constraints the residual rank is the rank after projecting out
-the two nuisance spaces. With sparse or nonnegative factors we count
-active pairs. This number can exceed the algebraic rank of the fitted
-matrix. No arbitrary rotation can be assumed to preserve a sparse or
-nonnegative representation.</p>
-<p>Fit comparisons use <span class="math inline">Q=D(Y,\mu)/\phi+\sum_j
-C_j</span>, with <span class="math inline">D</span> the unit deviance
-including the binomial trial totals. The ordered solver adds individual
-entry charges. A common dispersion and, where needed, a common
-negative-binomial size are fixed during the search. Quasi-families
-support comparisons of scaled deviance without requiring a fully
-specified sampling distribution.</p>
+<p>Consider a <span class="math inline">100 \times 100</span> matrix
+measured with independent Gaussian errors of variance one. Suppose that
+its first three singular values are 24, 22.8 and 22, and that all
+remaining singular values are below 20. How many components would we
+retain?</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/bestrankGMF/">bestrankGMF</a></span><span class="op">)</span></span>
+<span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/diag.html" class="external-link">diag</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">24</span>, <span class="fl">22.8</span>, <span class="fl">22</span>, <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq</a></span><span class="op">(</span><span class="fl">18</span>, <span class="fl">2</span>, length.out <span class="op">=</span> <span class="fl">97</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">criteria</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prediction"</span>, <span class="st">"fgd"</span>, <span class="st">"support"</span>, <span class="st">"chen_li"</span><span class="op">)</span></span>
+<span><span class="va">fits</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="va">criteria</span>, <span class="kw">function</span><span class="op">(</span><span class="va">ic</span><span class="op">)</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y</span>, ic <span class="op">=</span> <span class="va">ic</span>, dispersion <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/data.frame.html" class="external-link">data.frame</a></span><span class="op">(</span>criterion <span class="op">=</span> <span class="va">criteria</span>,</span>
+<span>           cutoff <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="va">f</span><span class="op">$</span><span class="va">threshold</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span>,</span>
+<span>           k <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="va">f</span><span class="op">$</span><span class="va">k</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">##    criterion cutoff k</span></span>
+<span><span class="co">## 1 prediction 23.094 1</span></span>
+<span><span class="co">## 2        fgd 23.094 1</span></span>
+<span><span class="co">## 3    support 22.448 2</span></span>
+<span><span class="co">## 4    chen_li 21.460 3</span></span></code></pre>
+<p>We constructed this spectrum to illustrate the decision rules. The
+two criteria aimed at minimising the reconstruction error retain only
+the first component. The support criterion also retains the second,
+whereas the joint-likelihood information criterion (JIC) of Chen &amp;
+Li retains all three.</p>
+<p>It would be tempting to conclude that the support criterion is
+intermediate between the other two. This ordering is incidental. The
+squared cut-offs on the scale of the error variance for a square matrix
+of order <span class="math inline">m</span> are</p>
+<table class="table">
+<thead><tr class="header">
+<th align="right"><span class="math inline">m</span></th>
+<th align="right">Prediction and fixed GD</th>
+<th align="right">Support at 5%</th>
+<th align="right">Chen–Li</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">100</td>
+<td align="right">533.3</td>
+<td align="right">503.9</td>
+<td align="right">460.5</td>
+</tr>
+<tr class="even">
+<td align="right">1,000</td>
+<td align="right">5,333.3</td>
+<td align="right">4,315.6</td>
+<td align="right">6,907.8</td>
+</tr>
+</tbody>
+</table>
+<p>The three expressions are <span class="math inline">16m/3</span>,
+<span class="math inline">(2\sqrt m+\sqrt{2\log 20})^2</span> and <span class="math inline">m\log m</span>, respectively. Chen–Li therefore
+gives the smallest penalty in the first case and the largest in the
+second.</p>
 </div>
 <div class="section level2">
-<h2 id="directional-information">Directional information<a class="anchor" aria-label="anchor" href="#directional-information"></a>
+<h2 id="the-fitted-model">The fitted model<a class="anchor" aria-label="anchor" href="#the-fitted-model"></a>
 </h2>
-<p>For trial weights <span class="math inline">w_{il}</span> and
-variance function <span class="math inline">V</span>, freeze the
-information at the nuisance-only predictor <span class="math inline">\eta_0</span>,</p>
+<p>Let <span class="math inline">Y</span> be an <span class="math inline">n \times p</span> matrix of observations, <span class="math inline">\mu</span> the matrix of expected values, <span class="math inline">g</span> a link function and <span class="math inline">h=g^{-1}</span>. We fit</p>
 <p><span class="math display">
-W_{il}=\frac{w_{il}h'(\eta_{0,il})^2}{\phi V(h(\eta_{0,il}))}.
+g(\mu)=\eta=O+c\mathbf 1\mathbf 1^\top+XA^\top+BZ^\top+\sum_{j=1}^k
+u_jv_j^\top .
 </span></p>
-<p>This prevents a near-separated logit fit from making its own penalty
-vanish. Update weights during Fisher scoring as usual. The information
-used to charge a component stays fixed while its directions change.</p>
-<p>For a proposed term <span class="math inline">uv^\top</span> let
-<span class="math inline">A_i=\sum_l W_{il}v_l^2</span>, <span class="math inline">B_l=\sum_i W_{il}u_i^2</span> and <span class="math inline">S=\sum_i u_i^2 A_i</span>. If <span class="math inline">I,J</span> are its active row and column sets,
-put</p>
+<p><span class="math inline">O</span> is a known offset. The columns of
+<span class="math inline">X</span> describe the samples and those of
+<span class="math inline">Z</span> the measured variables. For instance,
+in a gene expression study, <span class="math inline">X</span> could
+contain an intercept and a batch indicator. Each gene then has its own
+mean expression on the link scale and its own batch effect. If either
+design is supplied the separate constant <span class="math inline">c</span> is omitted. For unconstrained factors the
+low-rank term is projected off both design spaces.</p>
+<p>We minimise a generalised information criterion of the form</p>
 <p><span class="math display">
-r_A=\frac{(\sum_{i\in I} A_i)^2}{|I|\sum_{i\in I} A_i^2},\qquad
-r_B=\frac{(\sum_{l\in J} B_l)^2}{|J|\sum_{l\in J} B_l^2}.
+Q=\frac{D(Y,\mu)}{\phi}+\sum_{j=1}^k C_j,
 </span></p>
-<p>Use all indices for dense fits. The product <span class="math inline">|I|r_A</span> equals the degrees of freedom obtained
-by matching the first two moments of <span class="math inline">\sum_i
-A_i Z_i^2</span> to a scaled chi-square variable for independent
-standard Gaussians <span class="math inline">Z_i</span>. This motivates
-a measure of information concentration. It does not derive the null
-distribution after an adaptive search.</p>
-<p>Let <span class="math inline">m,l</span> be the nominal dimensions.
-They are <span class="math inline">n-\mathrm{rank}(X),p-\mathrm{rank}(Z)</span> for
-signed dense fits, <span class="math inline">n,p</span> for dense
-nonnegative fits, and <span class="math inline">|I|,|J|</span> for
-sparse fits. For sparse supports, encode both support sizes and
-locations with</p>
-<p><span class="math display">
-L=\log(np)+\log {n\choose |I|}+\log {p\choose |J|}.
-</span></p>
-<p>The weights <span class="math inline">\exp(-L)</span> sum to one over
-nonempty rectangular supports. Use <span class="math inline">L=0</span>
-for the dense fit. Write <span class="math inline">E=(\sqrt m+\sqrt
-l)^2</span> and define</p>
-<p><span class="math display">
-\omega=(1-E/S)_+,\quad
-a_*=m[1-\omega(1-r_A)],\quad b_*=l[1-\omega(1-r_B)].
-</span></p>
-<p>At zero strength use <span class="math inline">\omega=0</span>. The
-discounted part is the fraction of empirical energy above a nominal
-noise edge. This interpolation is a modelling choice. Only strong
-signals receive the full benefit of a concentrated information profile.
-All terms are invariant under reciprocal rescaling of the two factors.
-The <a href="benchmarks.html">ablation experiment</a> checks the
-consequences of applying the discount unconditionally.</p>
+<p>where <span class="math inline">D</span> denotes the residual
+deviance, <span class="math inline">\phi</span> the dispersion and <span class="math inline">C_j</span> the penalty for including component <span class="math inline">j</span>. For a fully specified exponential
+dispersion family a difference in the first term is a difference in
+minus twice the log likelihood. The same calculation can be carried out
+with the quasi-deviance. Where necessary a common dispersion or
+negative-binomial size is estimated once, so that comparing different
+ranks does not amount to comparing different error scales.</p>
+<p>For the Gaussian SVD, adding the <span class="math inline">j</span>th
+singular component reduces the first term by <span class="math inline">d_j^2/\sigma^2</span>. This explains why a constant
+penalty per factor is equivalent to a cut-off on the singular values.
+For a generalised linear model we calculate the change in deviance after
+refitting.</p>
 </div>
 <div class="section level2">
-<h2 id="prediction">Prediction<a class="anchor" aria-label="anchor" href="#prediction"></a>
+<h2 id="two-published-criteria-used-for-comparison">Two published criteria used for comparison<a class="anchor" aria-label="anchor" href="#two-published-criteria-used-for-comparison"></a>
 </h2>
-<p>In this section write <span class="math inline">a,b</span> for the
-two effective dimensions. Compute <span class="math display">
+<p><strong>Gavish &amp; Donoho</strong> considered how to threshold the
+singular values of a low-rank matrix contaminated by white noise so as
+to minimise asymptotic squared Frobenius error. Write <span class="math inline">M=\max(m,l)</span> and <span class="math inline">\beta=\min(m,l)/M</span>, where <span class="math inline">m,l</span> are the matrix dimensions after
+projection on the Gaussian SVD path. The squared <a href="https://arxiv.org/abs/1305.5870" class="external-link">optimal hard threshold</a> in
+units of the error variance is</p>
+<p><span class="math display">
+C_{\rm GD}=M\left[2(1+\beta)+
+\frac{8\beta}{1+\beta+\sqrt{1+14\beta+\beta^2}}\right].
+</span></p>
+<p><code>ic = "fgd"</code> uses this fixed penalty for given dimensions.
+For a GLM the gain in scaled deviance replaces the squared singular
+value. This is a useful benchmark for prediction. The Gaussian
+optimality result does not carry over automatically with this
+substitution.</p>
+<p><strong>Chen &amp; Li</strong> studied consistent estimation of the
+number of latent factors. Their <a href="https://arxiv.org/abs/2010.02326" class="external-link">joint-likelihood information
+criterion</a> charges <span class="math inline">k\max(n,p)\log(N/\max(n,p))</span> for <span class="math inline">k</span> factors and <span class="math inline">N</span> observed entries. With a complete matrix
+<span class="math inline">N=np</span>, giving <span class="math inline">C_{\rm CL}=\max(n,p)\log(\min(n,p))</span> per
+factor. Their consistency result requires, among other conditions,
+sufficient signal relative to the increment in penalty. It concerns
+factor number. Individual nonzero loadings are a separate selection
+problem.</p>
+<p><code>ic = "chen_li"</code> uses this complete-data penalty. In the
+general dense solver the two benchmark penalties use the original
+dimensions. In the Gaussian SVD they use the residual dimensions. With
+sparse factors both benchmarks use active dimensions and add the support
+cost <span class="math inline">2L</span> defined below. The package uses
+its own local fitting algorithm. These variants have not been shown to
+satisfy the original consistency or optimality results.</p>
+</div>
+<div class="section level2">
+<h2 id="how-much-information-is-there-about-a-component">How much information is there about a component?<a class="anchor" aria-label="anchor" href="#how-much-information-is-there-about-a-component"></a>
+</h2>
+<p>Suppose a compound is present during only 30 of 10,000 scans. Even
+among those 30 scans the amount of information on its mass spectrum can
+differ appreciably, depending on the background and the signal
+intensity. Charging for 10,000 freely varying scores can then be
+excessive. Simply counting the 30 nonzero scores also ignores the fact
+that their locations have been selected from the data.</p>
+<p>For trial weights <span class="math inline">w_{ij}</span> and
+variance function <span class="math inline">V</span>, we evaluate the
+Fisher information at the model including the nuisance effects only,</p>
+<p><span class="math display">
+W_{ij}=\frac{w_{ij}h'(\eta_{0,ij})^2}{\phi V(h(\eta_{0,ij}))}.
+</span></p>
+<p>In a binomial model with a logit link, for example, this is <span class="math inline">w_{ij}\mu_{0,ij}(1-\mu_{0,ij})/\phi</span>.
+Re-evaluating the penalty at fitted probabilities close to zero or one
+can make an almost perfectly separating component artificially cheap. We
+therefore fix the information matrix for the penalty. Fisher scoring
+itself uses the current fitted means.</p>
+<p>For a proposed term <span class="math inline">uv^\top</span> the
+conditional information for score <span class="math inline">u_i</span>
+is <span class="math inline">A_i=\sum_j W_{ij}v_j^2</span>. Similarly,
+for loading <span class="math inline">v_j</span> it is <span class="math inline">B_j=\sum_i W_{ij}u_i^2</span>. Its squared length in
+the Fisher metric is <span class="math inline">S=\sum_i u_i^2
+A_i</span>. If <span class="math inline">I,J</span> denote the active
+row and column sets, put</p>
+<p><span class="math display">
+r_u=\frac{(\sum_{i\in I} A_i)^2}{|I|\sum_{i\in I} A_i^2},
+\qquad
+r_v=\frac{(\sum_{j\in J} B_j)^2}{|J|\sum_{j\in J} B_j^2}.
+</span></p>
+<p>To see how to interpret this expression, let <span class="math inline">Z_i</span> be independent standard normal variables.
+The mean and variance of <span class="math inline">\sum_i A_i
+Z_i^2</span> are <span class="math inline">\sum_i A_i</span> and <span class="math inline">2\sum_i A_i^2</span>. Equating these to the moments
+of a scaled chi-square variable gives <span class="math inline">|I|r_u</span> degrees of freedom. This number is
+equal to <span class="math inline">|I|</span> for equal information and
+approaches one if a single score accounts for almost all the
+information.</p>
+<p>In sparse fits we take <span class="math inline">m=|I|</span> and
+<span class="math inline">l=|J|</span>. For signed dense fits <span class="math inline">m=n-\mathrm{rank}(X)</span> and <span class="math inline">l=p-\mathrm{rank}(Z)</span>. For dense nonnegative
+fits we use <span class="math inline">n,p</span>. Let <span class="math inline">E=(\sqrt m+\sqrt l)^2</span> and</p>
+<p><span class="math display">
+\omega=(1-E/S)_+,\qquad
+a=m[1-\omega(1-r_u)],\qquad b=l[1-\omega(1-r_v)].
+</span></p>
+<p>We set <span class="math inline">\omega=0</span> at <span class="math inline">S=0</span>. Thus we use the nominal dimensions at
+the noise edge and progressively more of the information adjustment as
+the fitted signal becomes stronger. This interpolation is the part of
+the method we wanted to test. Using the full adjustment even for weak
+signals gave very poor results on the null simulations in the <a href="benchmarks.html#single-cell-counts-and-diploid-genotypes">comparison
+of the three variants</a>.</p>
+<p>All these quantities are unchanged if we multiply the scores by a
+constant and divide the loadings by the same constant. They can change
+under rotations of the factors.</p>
+</div>
+<div class="section level2">
+<h2 id="prediction-and-the-relation-with-fixed-gd">Prediction and the relation with fixed GD<a class="anchor" aria-label="anchor" href="#prediction-and-the-relation-with-fixed-gd"></a>
+</h2>
+<p>For the proposed prediction criterion, set</p>
+<p><span class="math display">
 t=\max(2\sqrt{ab},S-a-b),\qquad
 x=\frac{t+\sqrt{t^2-4ab}}{2},\qquad
 C_P=2(a+b+2ab/x+L).
 </span></p>
-<p>Under white Gaussian noise with known variance, measure singular
-values in noise units. Above the spectral edge the rectangular spike
-relation is <span class="math inline">S=x+a+b+ab/x</span>. The
-asymptotic Frobenius-optimal coefficient along the empirical singular
-directions is <span class="math inline">(x-ab/x)/\sqrt S</span>. Keeping
-the unshrunk singular value instead of setting it to zero lowers
-asymptotic risk when <span class="math inline">2(x-ab/x)&gt;S</span>.
-Substitution gives <span class="math inline">S&gt;C_P</span> at <span class="math inline">L=0</span>, or equivalently <span class="math inline">x^2-(a+b)x-3ab&gt;0</span>. This recovers the <a href="https://arxiv.org/abs/1305.5870" class="external-link">optimal hard threshold</a>. The
-decision equivalence is algebraic. The underlying optimality statement
-is asymptotic for hard thresholding in the white-noise model.</p>
-<p><code>predict(fit, shrink = TRUE)</code> applies <a href="https://arxiv.org/abs/1405.7511" class="external-link">nonlinear shrinkage</a> to the
-retained directions. The general solver approximates <span class="math inline">W</span> by the separable matrix with the same row
-and column totals. A small SVD in the retained space suffices. No new
-terms enter.</p>
+<p>For dense fits <span class="math inline">L=0</span>. In the
+rectangular Gaussian spike model, above the noise edge the empirical
+squared singular value in noise units satisfies <span class="math inline">S=x+a+b+ab/x</span> asymptotically. The optimal
+coefficient along the empirical singular directions is <span class="math inline">(x-ab/x)/\sqrt S</span> to first order. Keeping the
+unshrunk singular value improves the reconstruction over omitting the
+component when <span class="math inline">2(x-ab/x)&gt;S</span>.
+Substitution gives <span class="math inline">S&gt;C_P</span>, or
+equivalently <span class="math inline">x^2-(a+b)x-3ab&gt;0</span>.
+Solving the latter inequality gives precisely the GD threshold
+above.</p>
+<p>The two penalties therefore yield the same selected Gaussian rank.
+Their values need not coincide. In the example at the beginning of this
+article the cost of the retained component is</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">vapply</a></span><span class="op">(</span><span class="va">fits</span><span class="op">[</span><span class="fl">1</span><span class="op">:</span><span class="fl">2</span><span class="op">]</span>, <span class="kw">function</span><span class="op">(</span><span class="va">f</span><span class="op">)</span> <span class="va">f</span><span class="op">$</span><span class="va">penalty</span>, <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">numeric</a></span><span class="op">(</span><span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<pre><code><span><span class="co">## [1] 515.2080 533.3333</span></span></code></pre>
+<p>In generalised models the fitted directions need not be singular
+vectors and the information need not be constant. The two fits can then
+differ. For prediction one can additionally apply <a href="https://arxiv.org/abs/1405.7511" class="external-link">singular value shrinkage</a>
+within the selected subspace. This option,
+<code>predict(fit, shrink = TRUE)</code>, is available for signed dense
+<code>"prediction"</code> fits. It uses a separable approximation to the
+Fisher metric with the same row and column totals.</p>
 </div>
 <div class="section level2">
-<h2 id="support-and-detection">Support and detection<a class="anchor" aria-label="anchor" href="#support-and-detection"></a>
+<h2 id="support-selection-and-the-probability-of-fitting-noise">Support selection and the probability of fitting noise<a class="anchor" aria-label="anchor" href="#support-selection-and-the-probability-of-fitting-noise"></a>
 </h2>
-<p>The alternative rule uses <span class="math display">
+<p>For a fixed rectangle of <span class="math inline">s</span> rows and
+<span class="math inline">t</span> columns of independent standard
+normal errors <span class="math inline">G</span>, the maximum reduction
+in residual sum of squares obtainable with a rank-one term is the square
+of the largest singular value. A standard <a href="https://case.edu/artsci/math/szarek/TeX/DavSzaHB.pdf" class="external-link">Gaussian
+concentration inequality</a> gives</p>
+<p><span class="math display">
+\Pr\{\sigma_1(G)&gt;\sqrt{s}+\sqrt{t}+z\}\le\exp(-z^2/2).
+</span></p>
+<p>If the support is unknown we can allocate part of the overall error
+probability to each rectangle. For each of the <span class="math inline">np</span> possible pairs of sizes we allocate the
+same total probability and divide it equally over all sets with these
+sizes. This gives</p>
+<p><span class="math display">
+L=\log(np)+\log {n\choose s}+\log {p\choose t}.
+</span></p>
+<p>Since <span class="math inline">\sum_{I,J}\exp(-L)=1</span>, taking
+<span class="math inline">z=\sqrt{2(L-\log\alpha)}</span> and summing
+the probabilities over all supports bounds the chance of any exceedance
+by <span class="math inline">\alpha</span>. For a dense fit there is
+only one possible support and <span class="math inline">L=0</span>.</p>
+<p>The support criterion implemented here takes the corresponding
+squared cut-off,</p>
+<p><span class="math display">
 C_S=\{\sqrt a+\sqrt b+\sqrt{2(L-\log\alpha)}\}^2.
-</span> For a fixed <span class="math inline">a</span> by <span class="math inline">b</span> rectangle of independent standard Gaussian
-noise <span class="math inline">G</span>, the expected operator norm is
-at most <span class="math inline">\sqrt a+\sqrt b</span>. Its Lipschitz
-constant is one in Frobenius norm. Gaussian concentration and a weighted
-union bound therefore control a pure-noise scan over the nominal
-rectangles. This argument assumes integer dimensions fixed by the
-rectangle. It gives no general family-wise guarantee for discounted
-dimensions, a fitted nuisance GLM, or repeated refitting.</p>
-<p>In the signed Gaussian case project off fixed nuisance spaces. In
-orthonormal residual coordinates the noise remains white. If the true
-projected rank is <span class="math inline">k_0</span>, the <span class="math inline">(k_0+1)</span>st observed singular value is at most
-the noise operator norm by the min–max principle. This proves an
-overestimation bound of <span class="math inline">\alpha</span> with
-known variance. For <code>null_draws = B</code> the threshold instead
-uses the <span class="math inline">j</span>th ordered largest noise
-singular value among <span class="math inline">B</span> independent
-matrices, where <span class="math inline">j=\lceil(1-\alpha)(B+1)\rceil\le B</span>.
-Exchangeability gives a bound of <span class="math inline">(B+1-j)/(B+1)</span>. Simulation uses the <a href="https://math.mit.edu/~edelman/publications/matrix_models.pdf" class="external-link">real
-bidiagonal Wishart model</a>. Missing a weak factor remains
-possible.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/bestrankGMF/">bestrankGMF</a></span><span class="op">)</span></span>
-<span><span class="va">S</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">200</span>, <span class="fl">500</span>, <span class="fl">1200</span>, <span class="fl">4000</span><span class="op">)</span></span>
+</span></p>
+<p>The calculation with <span class="math inline">a=s,b=t</span> is a
+bound for one search in a pure-noise matrix. It can be conservative,
+particularly when factors must be nonnegative. Substitution of fitted
+effective dimensions or repeated refitting after a search requires
+additional justification. There is no general <span class="math inline">\alpha</span> guarantee for selecting nonzero
+entries in a sparse GMF.</p>
+<p><strong>What can we guarantee for rank itself?</strong> Suppose the
+residual mean matrix <span class="math inline">F</span> has rank <span class="math inline">k_0</span>. With independent Gaussian noise and
+known variance, <span class="math inline">\sigma_{k_0+1}(F+\sigma
+G)\leq\sigma\,\sigma_1(G)</span> by the min–max principle. Projecting
+out fixed designs preserves independent normal errors in orthonormal
+residual coordinates. The dense support cut-off therefore gives <span class="math inline">\Pr(\hat k&gt;k_0)\leq\alpha</span>. The probability
+of underestimating <span class="math inline">k_0</span> depends on the
+weakest signal.</p>
+<p>The optional Monte Carlo version orders <span class="math inline">B</span> independent simulated largest noise
+singular values from smallest to largest and takes the <span class="math inline">j</span>th, where <span class="math inline">j=\lceil(1-\alpha)(B+1)\rceil\le B</span>. By
+exchangeability the probability of a new noise value exceeding it is
+<span class="math inline">(B+1-j)/(B+1)</span>. For
+<code>null_draws = 199</code> and <code>alpha = .05</code> this gives
+order statistic 190. Simulation uses the <a href="https://math.mit.edu/~edelman/publications/matrix_models.pdf" class="external-link">bidiagonal
+Wishart representation</a>. Estimating the error variance removes the
+exact finite-sample guarantee.</p>
+<p><strong>Relation to previous work.</strong> Penalising the rank by a
+bound on the norm of the noise has a direct precedent in <a href="https://doi.org/10.1214/11-AOS876" class="external-link">Bunea, She &amp; Wegkamp</a>.
+Weighted penalties for searching over many models have a long history,
+e.g. <a href="https://doi.org/10.1007/s100970100031" class="external-link">Birgé &amp;
+Massart</a>. Our proposal combines these ideas with the directional
+Fisher information and the strength-dependent adjustment above. Neither
+the Gaussian bound nor the multiple-model argument is new. The extent to
+which the particular combination improves rank or support recovery is an
+empirical question.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">S</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">200</span>, <span class="fl">500</span>, <span class="fl">1200</span>, <span class="fl">4000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/component_price.html">component_price</a></span><span class="op">(</span><span class="fl">120</span>, <span class="fl">80</span>, <span class="va">S</span>, fraction_rows <span class="op">=</span> <span class="fl">.5</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   strength      rows columns component code</span></span>
 <span><span class="co">## 1      200 120.00000      80  791.9184    0</span></span>
 <span><span class="co">## 2      500 107.51510      80  497.0408    0</span></span>
 <span><span class="co">## 3     1200  79.79796      80  344.2909    0</span></span>
 <span><span class="co">## 4     4000  65.93939      80  297.3556    0</span></span></code></pre>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="../reference/component_price.html">component_price</a></span><span class="op">(</span><span class="fl">120</span>, <span class="fl">80</span>, <span class="va">S</span>, <span class="st">"support"</span>, fraction_rows <span class="op">=</span> <span class="fl">.5</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##   strength      rows columns component code</span></span>
 <span><span class="co">## 1      200 120.00000      80  499.3647    0</span></span>
@@ -203,34 +352,42 @@ possible.</p>
 <span><span class="co">## 4     4000  65.93939      80  380.7309    0</span></span></code></pre>
 </div>
 <div class="section level2">
-<h2 id="local-fitting-and-validation">Local fitting and validation<a class="anchor" aria-label="anchor" href="#local-fitting-and-validation"></a>
+<h2 id="fitting-the-factorisation">Fitting the factorisation<a class="anchor" aria-label="anchor" href="#fitting-the-factorisation"></a>
 </h2>
-<p>The expected curvature of the GLM loss defines an iteratively
-reweighted least-squares problem. A rank-one term is updated
-conditionally on all others. General entry weights do not preserve
-matrix rank under whitening. Only separable weights admit a
-straightforward transformed SVD. Local Fisher steps use feasible
-intervals and deviance checks. The final acceptance test recalculates
-the entire objective. The method is a local search under finite
-iteration limits.</p>
-<p>For sparse general fits, <span class="math inline">\log(n)\log\log(\sum w)</span> and <span class="math inline">\log(p)\log\log(\sum w)</span> screen score and
-loading changes. These are proposal costs. The model comparison uses the
-full support code and component cost. The ordered intensity solver
-instead includes separate entry penalties in the objective. It uses
-information at the background plus each isolated component, an 81-scan
-default window, <span class="math inline">L=\log n</span> locally and
-<span class="math inline">L=0</span> globally.</p>
-<p>For a frozen fit and independent observations,
-<code><a href="../reference/validate_terms.html">validate_terms()</a></code> compares the full mean against each
-one-term deletion. Half the scaled deviance gain is the log likelihood
-ratio when the independent data law and nuisance parameters are
-specified exactly. Its exponential has expectation at most one under
-that particular reduced mean. Markov’s inequality and predetermined
-weights summing to one give a simultaneous conditional bound. This
-addresses <em>simple</em> reduced means. Composite rank hypotheses need
-a different test. Estimated scales, estimated negative-binomial size,
-block-adjusted fits and quasi-likelihoods receive descriptive gains
-only.</p>
+<p>At each iteration we approximate the log likelihood locally by a
+quadratic function. For a given component we put the contributions of
+all other components in the offset. We then update its scores and
+loadings by alternating one-variable regressions. Only when the
+information weights factorise into a row and a column term can the
+quadratic problem be reduced to an ordinary SVD by rescaling rows and
+columns. For arbitrary entry weights such a transformation can itself
+change the rank.</p>
+<p>For sparse models, <span class="math inline">\log(n)\log\log(\sum
+w_{ij})</span> and <span class="math inline">\log(p)\log\log(\sum
+w_{ij})</span> are used to propose changes to the nonzero scores and
+loadings. We compare the resulting fits using the change in the full
+criterion. In the general solver the entry penalties are therefore used
+during the search only. The ordered Poisson solver includes these terms
+in the criterion itself. It evaluates the information at the background
+plus the individual component. Local pricing uses the window width (81
+scans by default) and <span class="math inline">L=\log n</span> to
+account for the choice of its position. Global pricing uses the full
+scan count and <span class="math inline">L=0</span>. Both restrict the
+elution profile to the same window. The ordered Chen–Li fit uses the
+corresponding dimensions and adds <span class="math inline">2\log
+n</span> for local pricing. Fixed GD is unavailable for ordered
+data.</p>
+<p>Finally, if an independent measurement of the same matrix is
+available, <code><a href="../reference/validate_terms.html">validate_terms()</a></code> compares the fitted mean with
+the mean obtained by deleting each component in turn. Half the gain in
+scaled deviance is the log likelihood ratio when the independent data
+law is specified exactly. Its exponential has expectation one under the
+corresponding reduced mean. Markov’s inequality and prespecified weights
+summing to one give a simultaneous conditional bound. This tests each
+specific reduced mean with the nuisance coefficients held fixed. It
+cannot establish the rank of an unknown composite model. For estimated
+dispersion or size, quasi families and block adjustment the function
+reports descriptive gains only.</p>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

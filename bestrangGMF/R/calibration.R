@@ -1,10 +1,18 @@
-#' Calibrate a component in Fisher units
+#' Calculate the penalty for including a component
 #'
-#' Evaluate the predictive or support-oriented charge for a candidate
-#' with a nominal search rectangle of size \code{rows} by \code{columns}.
-#' The participation fractions are inverse concentration indices of
-#' directional Fisher information divided by the active dimensions.
-#' See the theory article for the precise Gaussian calibration and limits.
+#' Calculate how much the scaled deviance should decrease to justify
+#' retaining a rank-one term, all other terms being held fixed. Use
+#' \code{prediction} to assess reconstruction and \code{support} to assess
+#' the size of a component relative to what could be fitted to noise.
+#' The two comparison criteria are available in \code{\link{bestrankGMF}}.
+#'
+#' @details If \eqn{d_i} is the conditional Fisher information for the
+#' \eqn{i}th score, the row fraction is
+#' \eqn{(\sum_i d_i)^2/(s\sum_i d_i^2)}, where \eqn{s} is the number of
+#' rows considered. Define the column fraction analogously for the loadings.
+#' Equal information gives a fraction of one. The effective dimensions
+#' decrease only when the fitted strength exceeds the nominal noise edge.
+#' The adjustment for unequal information is experimental.
 #'
 #' @param rows,columns Positive search dimensions, after nuisance adjustment.
 #' @param strength Squared Fisher length of the fitted term.

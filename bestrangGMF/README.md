@@ -1,23 +1,54 @@
 # bestrankGMF
 
-**How many components should you keep?** A weak component may be detectable even when fitting it increases prediction error. `bestrankGMF` lets you choose which question to ask. It fits Gaussian, count, proportion and binary matrices, with optional nonnegative factors, sparse loadings and scores, and row and column covariates.
+**Generalised matrix factorisation with automatic rank selection, optional sparsity and nonnegativity constraints**
 
-[Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Theory](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
+[Getting started](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Algorithm & theory](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
 
-![Rank recovery and reconstruction error for low-rank Gaussian signals. At intermediate strength the simulated threshold recovers more true ranks while the prediction rule gives lower error.](man/figures/signal.png)
+In a principal component analysis one of the first questions is how many principal components to retain. Much the same question arises in nonnegative matrix factorisation (NMF), e.g. when trying to estimate how many compounds co-elute in a GC–MS run and what their individual elution profiles and mass spectra look like.
 
-Each point summarises 240 simulations. At relative signal strength 2.4 the simulated support rule recovered rank three 201 times. The prediction criterion never selected all three, yet its mean normalised squared reconstruction loss was 2.90 compared with 4.35. Rank zero is the target at the isolated leftmost points. See the [experiment scripts and tables](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) for stratified results.
+`bestrankGMF` estimates the number of components as part of the factorisation. For normally distributed errors, an identity link and unconstrained factors, this amounts to a truncated singular value decomposition (SVD) with an automatically selected rank. For counts, binary data or proportions, one can specify the error distribution and link function in much the same way as in `glm()`. The low-rank structure then applies to the **linear predictor**. Both the scores and the loadings can optionally be constrained to be nonnegative and/or sparse.
+
+## How many components should one retain?
+
+This depends in part on what one intends to do with the factorisation. Suppose that a third principal component can just be distinguished from the noise. Even if the underlying signal is indeed of rank three, its third singular vector may be so poorly estimated that the rank-two approximation gives a better reconstruction.
+
+![Rank recovery and reconstruction error as a function of signal strength.](man/figures/signal.png)
+
+We simulated matrices of rank three with independent Gaussian errors, varying the signal strength and the ratio of the two matrix dimensions. At a relative signal strength of 2.4, the simulated noise threshold gave the correct rank in 201 of 240 simulations. The Gavish–Donoho threshold gave the correct rank in none of them, yet gave a considerably smaller mean squared Frobenius error after normalisation (2.90 vs. 4.35). The isolated points at zero correspond to matrices containing noise only. The [benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) give the simulation settings and results for the other noise models.
+
+### Which information criterion to use?
+
+For **prediction or denoising**, we would generally start with `ic = "prediction"`. If the main interest is in **detecting individual components**, we would also fit the model with `ic = "support"`. Two further criteria are implemented to allow a direct comparison with the methods of Gavish & Donoho and Chen & Li.
+
+| `ic` | Aim | Criterion used in `bestrankGMF` |
+|---|---|---|
+| `"prediction"` | Minimise reconstruction error | Adjusts the penalty for each component according to its estimated strength and the distribution of Fisher information over the rows and columns. |
+| `"fgd"` | Prediction, using a fixed GD penalty | Uses the [Gavish–Donoho hard threshold](https://arxiv.org/abs/1305.5870) for the given matrix dimensions, expressed on the scale of the deviance divided by the dispersion. There is no further adjustment for signal strength. |
+| `"support"` | Detect components and, in sparse models, account for selection of the nonzero scores and loadings | Estimates how large a component one might fit to noise alone, allowing for the number of possible choices of the active rows and columns. |
+| `"chen_li"` | Estimate the number of latent factors | Uses the penalty from the [joint-likelihood information criterion of Chen & Li](https://doi.org/10.1093/biomet/asab044). For a complete matrix with `n` rows and `p` columns the penalty per factor is `max(n,p) * log(min(n,p))`. |
+
+For the usual unconstrained Gaussian SVD, `"prediction"` and `"fgd"` select **exactly the same rank** at a given noise variance, although their numerical penalties differ. The optimality result of Gavish & Donoho concerns the asymptotic reconstruction error of hard thresholding in white noise. The consistency result of Chen & Li concerns the number of factors in their generalised latent factor model. Neither result establishes which elements of a loading vector are nonzero.
+
+The distinction is quite relevant in NMF. For example, in the Swimmer data there are four limbs, each of which can take four positions. The 256 noiseless images have ordinary rank 13 and nonnegative rank 16. Even a factorisation with 16 components need not recover the 16 limb masks. We therefore report both the estimated number of components and the similarity of the estimated and true masks.
+
+### What is the basis of the support criterion?
+
+The largest singular value of an `n` by `p` matrix of independent standard normal errors is unlikely to exceed `sqrt(n) + sqrt(p) + sqrt(2 * log(1/alpha))`. In the Gaussian SVD problem with known noise variance and fixed covariates, this gives an upper bound of `alpha` on the probability of **overestimating** the rank. Setting `null_draws = 199` gives a generally less conservative cut-off by simulating the largest noise singular value. Neither calculation controls how often a weak component is missed.
+
+This argument builds on [Gaussian singular value bounds](https://case.edu/artsci/math/szarek/TeX/DavSzaHB.pdf), [rank-penalised estimation](https://doi.org/10.1214/11-AOS876) and [penalties for searching over many models](https://doi.org/10.1007/s100970100031). What we investigate here is whether the effective dimensions of the matrix can be estimated from the Fisher information for the individual scores and loadings, and how much weight to give these estimates as a function of signal strength. For generalised and constrained factorisations this is a proposed approximation. Its performance varies considerably across datasets. The [theory article](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) derives the four criteria and illustrates them on the same matrix.
 
 ## Installation
-
-The package requires R 4.1 or later and a C++17 toolchain for source installation. The package and function are named `bestrankGMF`. The source subdirectory is `bestrangGMF`.
 
 ```r
 install.packages(c("remotes", "RSpectra"))
 remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrangGMF")
 ```
 
-## Start with a low-rank signal
+Source installation requires R 4.1 or later and a C++17 compiler (Rtools on Windows). The package and main function are called `bestrankGMF`. The source directory in the repository is `bestrangGMF`.
+
+## Some examples
+
+### Truncated SVD and principal component analysis
 
 ```r
 library(bestrankGMF)
@@ -26,30 +57,25 @@ U <- matrix(rnorm(160), 80)
 V <- matrix(rnorm(120), 60)
 M <- tcrossprod(U, V)
 draw <- function() M + matrix(rnorm(length(M)), nrow(M))
-
 Y <- draw()
+
 fit <- bestrankGMF(Y, dispersion = 1)
-fit$k
-fit$calibration
+fit$k                           # estimated rank
+fit$calibration                 # strength and penalty per component
 predict(fit, rows = 1:3, cols = 1:4, shrink = TRUE)
 
+# Compare the four criteria on the same data
+vapply(c("prediction", "fgd", "support", "chen_li"), function(ic)
+  bestrankGMF(Y, dispersion = 1, ic = ic)$k, numeric(1))
+
+# Check the contribution of each component on a new measurement
 detect <- bestrankGMF(Y, ic = "support", dispersion = 1, null_draws = 199)
 validate_terms(detect, draw())
 ```
 
-The signed Gaussian identity case uses truncated SVD and permits `center = TRUE` for PCA. Supply a known variance in `dispersion` when available. With a fixed design, independent Gaussian noise and known variance, `null_draws` calibrates the probability of overestimating the residual rank. Outside this setting the error guarantee need not hold. The validation function compares a frozen fitted mean with each single-component deletion on an independent replicate.
+For PCA use `center = TRUE` to subtract the column means before the SVD. In this example the error variance is known. Leaving out `dispersion` estimates it from the bulk of the singular values. For signed dense prediction fits, `shrink = TRUE` shrinks the retained singular values without changing the reported number of components.
 
-## Choose a model
-
-| Data | Main arguments |
-|---|---|
-| Continuous, signed | `gaussian()`, optionally `center = TRUE` |
-| Nonnegative factors | `nonnegative = TRUE`, optionally `sparse = TRUE` |
-| Count intensity | `poisson("identity")`, `nonnegative = TRUE`, positive background in `offset` |
-| Count ratios | `poisson("log")` or `gmf_nb(theta = 8)`, optionally a log-exposure offset |
-| Binary or grouped proportions | `binomial("logit")` with `trials = 1` or the observed totals |
-| Extra dispersion | `quasipoisson()`, `quasibinomial()` or `gmf_nb()` |
-| Ordered peaks | `poisson("identity")`, `nonnegative = TRUE`, `ordered = TRUE` |
+### Count data with row and column covariates
 
 ```r
 set.seed(61)
@@ -57,28 +83,34 @@ eta <- 0.6 + 0.45 * M
 counts <- matrix(rpois(length(eta), exp(eta)), nrow(eta))
 X <- cbind(intercept = 1, batch = rep(0:1, 40))
 Z <- matrix(seq(-1, 1, length.out = ncol(counts)))
-f <- bestrankGMF(counts, poisson(), X = X, Z = Z, max_rank = 8)
+f <- bestrankGMF(counts, poisson("log"), X = X, Z = Z, max_rank = 8)
 f
 f$trace
 ```
 
-`X` has one row per sample. `Z` has one row per feature. Include a constant in the design when needed. The fitted predictor is the sum of an offset, the nuisance terms and the latent product. Only latent components contribute to the reported count.
+Here `X` specifies an intercept and a batch effect for each column. Each row has its own regression coefficient for the covariate in `Z`. Only the residual low-rank term is counted. For overdispersed counts one can use `quasipoisson()` or `gmf_nb()`, which estimates a common negative-binomial size parameter. For grouped binary data use proportions as the response, `binomial("logit")` or `quasibinomial("logit")` as the family, and pass the denominators via `trials`.
 
-## Choose a criterion
+### Nonnegative factorisation of multichannel data
 
-* **Prediction** uses `ic = "prediction"`. On the signed Gaussian SVD path it selects exactly the [Gavish–Donoho hard threshold](https://arxiv.org/abs/1305.5870) for the supplied or estimated scale. For signed dense fits, `predict(f, shrink = TRUE)` shrinks the retained directions.
-* **Detection and support** use `ic = "support"`. A noise bound and a support search cost favour reproducible structure. This can be conservative for sparse binary masks. Gaussian simulations can replace the analytic bound on the signed SVD path.
-* **References** use `ic = "fgd"` or `ic = "chen_li"`. The latter uses the complete-data [Chen–Li](https://doi.org/10.1093/biomet/asab044) component charge, with separate adaptations for sparse supports and ordered windows.
+```r
+# Two partially overlapping elution profiles measured in 20 ion channels
+set.seed(28)
+H <- cbind(dnorm(1:200, 80, 4), dnorm(1:200, 90, 5))
+S <- matrix(rexp(40), 2)
+S[S < 1] <- 0
+ions <- matrix(rpois(4000, 0.2 + H %*% (300 * S)), 200)
+peaks <- bestrankGMF(ions, poisson("identity"), nonnegative = TRUE,
+                    ordered = TRUE, scope = "local", radius = 20, offset = 0.2)
+peaks$k
+```
 
-## Limits of this research version
+The [chromatography example](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html#ordered-scans) gives a larger example. Both `"local"` and `"global"` restrict the time interval over which a compound can elute. The difference is whether the component penalty is calculated for this interval or for the whole chromatogram. No log-concavity or unimodality constraint is imposed. The ordered solver supports `"prediction"`, `"support"` and `"chen_li"`.
 
-General fits use local Fisher scoring with cyclic rank-one updates and whole-model acceptance. Results depend on starting values, the rank ceiling and the optimisation budget. Inspect `cap_reached` and `trace`. Quasi-families supply a deviance comparison. A single binary observation per cell cannot identify extra-binomial dispersion. Outside the Gaussian reference case, the two adaptive penalties are research proposals. Correlation, separation, residual background and near-collinearity can change the selected count substantially.
+## Interpretation and limitations
 
-The ordered method assumes local time support and a fixed or estimated background. It imposes no elution shape constraints. General GLMs use in-memory dense matrices. Sparse matrix input is supported for uncentred signed Gaussian SVD. No missing-value likelihood is implemented.
+General fits use conditional Fisher scoring, revisiting all previously fitted components. As in other alternating NMF algorithms, the solution may depend on the starting values. Check `cap_reached` and `trace`, particularly when several components overlap. In sparse fits both comparison penalties depend on the active dimensions and the cost of selecting the support. These and the windowed penalties are adaptations of the published criteria.
 
-## Reproduce the study
-
-See the [benchmark guide](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/README.md) for seeds, downloads, scoring, limitations and the independent confirmation set. The site includes results for simulated single-cell counts, genotype structure, noisy LCD and Swimmer masks, high-component chromatography and measured spectra.
+The general solver requires a complete matrix that fits in memory. An uncentred signed Gaussian SVD can also use a sparse input matrix. The [benchmark scripts and results](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) include simulated single-cell RNA counts, genotype data, noisy LCD digits and Swimmer images, chromatograms, hyperspectral images and fluorescence data.
 
 GPL version 2 or later.
 

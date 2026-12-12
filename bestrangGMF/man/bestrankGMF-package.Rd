@@ -3,9 +3,9 @@
 \docType{package}
 \name{bestrankGMF-package}
 \alias{bestrankGMF-package}
-\title{bestrankGMF: Automatic Rank Selection for Generalized Matrix Factorization}
+\title{bestrankGMF: Automatic Rank Selection for Generalised Matrix Factorisation}
 \description{
-Fits generalized matrix factorizations with row and column covariates, optional sparsity and nonnegativity. Offers predictive and support-oriented component criteria, an adaptive truncated singular value decomposition and a windowed Poisson solver for ordered data. Includes conditional validation of proposed components on independent data.
+Estimates the number of components in a generalised matrix factorisation with optional row and column covariates, sparsity and nonnegativity constraints. Compares criteria aimed at reconstructing the mean matrix and at estimating the number of factors. Includes truncated singular value decomposition, cyclic Fisher scoring and a Poisson model for overlapping chromatographic peaks.
 }
 \seealso{
 Useful links:

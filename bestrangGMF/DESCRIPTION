@@ -1,14 +1,15 @@
 Package: bestrankGMF
 Type: Package
-Title: Automatic Rank Selection for Generalized Matrix Factorization
+Title: Automatic Rank Selection for Generalised Matrix Factorisation
 Version: 0.1.0.9000
 Authors@R: person("Tom", "Wenseleers", role = c("aut", "cre"),
     email = "tom.wenseleers@kuleuven.be")
-Description: Fits generalized matrix factorizations with row and column
-    covariates, optional sparsity and nonnegativity. Offers predictive and
-    support-oriented component criteria, an adaptive truncated singular
-    value decomposition and a windowed Poisson solver for ordered data.
-    Includes conditional validation of proposed components on independent data.
+Description: Estimates the number of components in a generalised matrix
+    factorisation with optional row and column covariates, sparsity and
+    nonnegativity constraints. Compares criteria aimed at reconstructing
+    the mean matrix and at estimating the number of factors. Includes
+    truncated singular value decomposition, cyclic Fisher scoring and
+    a Poisson model for overlapping chromatographic peaks.
 Depends: R (>= 4.1.0)
 Imports: Matrix, Rcpp, MASS, methods, stats, utils
 Suggests: RSpectra, testthat (>= 3.0.0), mgcv, pkgdown, knitr, rmarkdown

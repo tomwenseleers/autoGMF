@@ -2,7 +2,7 @@
 % Please edit documentation in R/bestrankGMF.R
 \name{bestrankGMF}
 \alias{bestrankGMF}
-\title{Generalized matrix factorization with automatic component selection}
+\title{Generalised matrix factorisation with automatic rank selection}
 \usage{
 bestrankGMF(
   y,
@@ -61,9 +61,12 @@ background when this is NULL.}
 pilot method where applicable. Ordered quasi-counts require a scale
 unless a noninteger count lattice can be verified.}
 
-\item{ic}{Prediction-oriented spectral optimism, support-oriented
-noise envelope, fixed Fisher GD or Chen-Li reference. The first two
-are approximations outside the Gaussian reference experiment.}
+\item{ic}{Information criterion. Use \code{"prediction"} for reconstruction
+or \code{"support"} for component detection. Two alternative penalties
+are implemented for comparison. \code{"fgd"} uses the fixed
+Gavish--Donoho prediction threshold, and \code{"chen_li"} uses the
+joint-likelihood information criterion for estimating the number of
+latent factors. See Details for the assumptions and adaptations.}
 
 \item{X, Z}{Full-column-rank numeric design matrices with one row per row
 or column of y. Include a constant in a design if needed. No separate
@@ -121,10 +124,51 @@ An object of class \code{bestrankGMF}. Components include count
   report component prices in \code{calibration} when terms survive.
 }
 \description{
-Fit a low rank predictor with optional row and column covariates.
+Estimate the number of components, scores and loadings of a matrix of
+observations. Row and column covariates can be included as nuisance
+effects. With inverse link h the fitted mean is h(eta), where
 \deqn{\eta=O+a+XA^\top+BZ^\top+UV^\top.}
 The selector compares scaled deviance plus charges for components.
-Search is local except for the unconstrained Gaussian SVD path.
+For independent Gaussian errors and an identity link, the unconstrained
+fit reduces to a truncated singular value decomposition. The other models
+are fitted locally by updating one component at a time.
+}
+\details{
+The criterion is the residual deviance divided by the dispersion plus the
+sum of the component penalties. In a Gaussian SVD a component reduces the
+first term by its squared singular value divided by the error variance.
+\describe{
+\item{\code{prediction}}{Adjust the cost of retaining each component
+according to its estimated strength and the Fisher information for its
+individual scores and loadings. For a signed dense fit one can additionally
+use \code{predict(fit, shrink = TRUE)} to reduce reconstruction error.}
+\item{\code{fgd}}{Use the squared Gavish--Donoho threshold in noise units
+for the given dimensions. In an unconstrained identity-Gaussian SVD this
+selects the same rank as \code{prediction} at a common noise scale, even
+though the numerical penalties differ. With a general link or unequal
+Fisher weights the two rules can select different numbers of components.
+This option is unavailable for ordered data.}
+\item{\code{support}}{For a dense Gaussian matrix with residual dimensions
+\eqn{m,l}, the squared threshold in noise units is
+\eqn{(\sqrt m+\sqrt l+\sqrt{2\log(1/\alpha)})^2}.
+With fixed designs, independent Gaussian errors and known variance, the
+chance of retaining too many components is at most \code{alpha}.
+A simulated threshold is available via \code{null_draws}. With sparse
+factors the support is the set of nonzero entries. The criterion charges
+for searching over these sets. Correct recovery of the individual entries
+requires additional assumptions.}
+\item{\code{chen_li}}{For a complete matrix of dimensions \eqn{n,p}, the
+Chen--Li penalty per factor is \eqn{\max(n,p)\log(\min(n,p))}.
+The original consistency result concerns the number of latent factors
+under the assumptions of their joint-likelihood model.}
+}
+On the Gaussian SVD path the dimensions exclude fitted design spaces.
+For sparse fits, both comparison criteria use the numbers of active rows
+and columns and include a penalty for the choice of these rows and columns.
+Ordered Chen--Li fits use either the whole matrix or the local window,
+adding twice the log of the scan count for the choice of a window.
+The extensions to generalised, sparse and ordered models are proposals.
+See the \href{https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html}{derivation and numerical comparison}.
 }
 \examples{
 set.seed(18)
@@ -137,6 +181,19 @@ fit$calibration
 X <- cbind(1, rep(0:1, 40))
 adjusted <- bestrankGMF(Y, X = X, ic = "support", dispersion = 1)
 predict(adjusted, rows = 1:3, cols = 1:4)
+}
+\references{
+Gavish, M. and Donoho, D. L. (2014). The optimal hard threshold for
+singular values is \eqn{4/\sqrt{3}}. \doi{10.1109/TIT.2014.2323359}.
+
+Chen, Y. and Li, X. (2022). Determining the number of factors in
+high-dimensional generalized latent factor models. \doi{10.1093/biomet/asab044}.
+
+Bunea, F., She, Y. and Wegkamp, M. H. (2011). Optimal selection of reduced
+rank estimators of high-dimensional matrices. \doi{10.1214/11-AOS876}.
+
+Birge, L. and Massart, P. (2001). Gaussian model selection.
+\doi{10.1007/s100970100031}.
 }
 \seealso{
 \code{\link{component_price}}, \code{\link{validate_terms}}

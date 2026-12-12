@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Fitting a model and checking its rank • bestrankGMF</title>
+<title>Generalised matrix factorisation in R • bestrankGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Fitting a model and checking its rank">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Generalised matrix factorisation in R">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -54,7 +54,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Fitting a model and checking its rank</h1>
+      <h1>Generalised matrix factorisation in R</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrangGMF/vignettes/articles/examples.Rmd" class="external-link"><code>vignettes/articles/examples.Rmd</code></a></small>
@@ -63,10 +63,11 @@
 
     
     
-<p>Every example below runs with the installed package. The matrices are
-small so that the full fitted mean can be inspected. For larger inputs
-request <code>materialize = FALSE</code> and select a block in
-<code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code>.</p>
+<p>We start with a matrix of rank two and add normally distributed
+errors. The same scores and loadings will subsequently be used to
+simulate some count and genotype data. This illustrates what changes
+when specifying a different error distribution or link function. A
+comparison of the four criteria on the same matrix is given in the <a href="calibration.html">algorithm and theory article</a>.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/bestrankGMF/">bestrankGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">196</span><span class="op">)</span></span>
@@ -78,10 +79,10 @@ request <code>materialize = FALSE</code> and select a block in
 <div class="section level2">
 <h2 id="gaussian-noise">Gaussian noise<a class="anchor" aria-label="anchor" href="#gaussian-noise"></a>
 </h2>
-<p>Use an uncentred decomposition when the mean is part of the low-rank
-signal. For ordinary principal components set
-<code>center = TRUE</code>. The sample mean of each feature is then
-outside the rank budget.</p>
+<p>By default we decompose the matrix as supplied. For a principal
+component analysis we would usually first centre the columns
+(<code>center = TRUE</code>). The column means are estimated separately
+and do not contribute to the rank.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">draw</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="va">M</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span><span class="op">*</span><span class="va">p</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>
 <span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu">draw</span><span class="op">(</span><span class="op">)</span></span>
@@ -117,13 +118,15 @@ outside the rank budget.</p>
 <span>  shrunk <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">f</span>, shrink <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span> <span class="op">-</span> <span class="va">M</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##        raw     shrunk </span></span>
 <span><span class="co">## 0.05323125 0.05251429</span></span></code></pre>
-<p>The null simulation uses a real Wishart bidiagonal representation. It
-needs one dimension of memory per draw and operates directly at the
-residual dimensions. Without a known variance, omit
-<code>dispersion</code> to use a Marchenko–Pastur median estimate. An
-estimated scale introduces additional uncertainty. The independent
-validation statistic holds the entire fit fixed, including nuisance
-effects.</p>
+<p>The first fit estimates how many components to retain for prediction.
+The second uses a simulated cut-off on the largest singular value of a
+matrix containing only noise. In this example the simulations use 119
+rows, since we estimated the column means. Without a known variance,
+omit <code>dispersion</code> to use a Marchenko–Pastur median estimate.
+An estimated scale introduces additional uncertainty. For the validation
+we take an independent measurement of the same matrix and calculate how
+much worse the predictions become if we omit one component at a
+time.</p>
 </div>
 <div class="section level2">
 <h2 id="negative-binomial-counts-and-nuisance-covariates">Negative-binomial counts and nuisance covariates<a class="anchor" aria-label="anchor" href="#negative-binomial-counts-and-nuisance-covariates"></a>
@@ -193,10 +196,11 @@ Evaluate downstream calibration separately from estimating the rank.</p>
 <div class="section level2">
 <h2 id="sparse-nonnegative-intensities">Sparse nonnegative intensities<a class="anchor" aria-label="anchor" href="#sparse-nonnegative-intensities"></a>
 </h2>
-<p>The next example gives each factor an exclusive set of rows and
-columns. With the identity link the background is a positive intensity.
-A nonnegative product with a logit link instead raises log odds relative
-to the intercept or offset.</p>
+<p>For simplicity, in the following example we let each of three
+components contribute to a different set of rows and columns. With the
+identity link the background is a positive intensity. A nonnegative
+product with a logit link instead raises log odds relative to the
+intercept or offset.</p>
 <div class="sourceCode" id="cb22"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">11</span><span class="op">)</span></span>
 <span><span class="va">L</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fl">0</span>, <span class="va">n</span>, <span class="fl">3</span><span class="op">)</span></span>
@@ -230,8 +234,9 @@ to the intercept or offset.</p>
 <div class="section level2">
 <h2 id="ordered-scans">Ordered scans<a class="anchor" aria-label="anchor" href="#ordered-scans"></a>
 </h2>
-<p>For chromatograms the factors are allowed to overlap. A candidate has
-a local time window, a free nonnegative profile inside it and a sparse
+<p>In a chromatogram, compounds that partly co-elute give rise to a
+mixture of spectra. We allow each compound to contribute over a limited
+number of scans, estimating both its elution profile and its mass
 spectrum. Both settings below use the same local update routine. The
 scope changes the size of the statistical search charged to each
 component. The larger global charge can suppress weak peaks.</p>
@@ -269,9 +274,9 @@ component. The larger global charge can suppress weak peaks.</p>
 <span><span class="fu"><a href="https://rdrr.io/r/graphics/legend.html" class="external-link">legend</a></span><span class="op">(</span><span class="st">"topright"</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"Observed"</span>, <span class="st">"Fitted"</span><span class="op">)</span>, col <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"#9caeb8"</span>,<span class="st">"#087e83"</span><span class="op">)</span>,</span>
 <span>       lwd <span class="op">=</span> <span class="fl">2</span>, bty <span class="op">=</span> <span class="st">"n"</span><span class="op">)</span></span></code></pre></div>
 <p><img src="examples_files/figure-html/profile-1.png" class="r-plt" alt="Observed and reconstructed total ion intensity over the first 300 scans." width="768"></p>
-<p>The two <a href="benchmarks.html">benchmark panels</a> with 500
-planted peaks illustrate the effect of overlap and background. There is
-no log-concavity or unimodality constraint.</p>
+<p>The <a href="benchmarks.html#overlapping-chromatographic-peaks">larger
+simulations</a> with 500 compounds illustrate the effect of overlap and
+background. There is no log-concavity or unimodality constraint.</p>
 </div>
 <div class="section level2">
 <h2 id="numerical-checks">Numerical checks<a class="anchor" aria-label="anchor" href="#numerical-checks"></a>
@@ -287,9 +292,9 @@ alternative local optima.</li>
 supply a positive background, or a design with an intercept.</li>
 <li>With custom scalar families use <code>compiled = FALSE</code> and
 define the link, derivative, variance, deviance and domains
-consistently. Supply predictor bounds for restricted links. Custom
-functions, arbitrary family objects and every possible link combination
-have no blanket validation guarantee.</li>
+consistently. Supply predictor bounds for restricted links. Check the
+resulting fit against a small example for which you know the expected
+means.</li>
 </ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
