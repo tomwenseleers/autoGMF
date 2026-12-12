@@ -1,121 +1,196 @@
 # bestrankGMF
 
-**Matrix factorisation with automatic rank selection**
+**Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery**
 
-`bestrankGMF()` fits a truncated SVD, PCA, sparse PCA and several forms of nonnegative matrix factorisation (NMF) as special cases of one generalised linear model. It selects the number of components for **prediction** (`ic = "prediction"`) or **support recovery** (`ic = "support"`).
+[Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Theory & Complexity](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function Reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
+
+---
+
+`bestrankGMF` brings **truncated SVD**, **PCA**, **high-dimensional sparse PCA**, **biclustering**, **exponential-family generalised matrix factorisation (GMF)**, **nonnegative matrix factorisation (NMF)** across Bregman divergences (Euclidean, Kullback–Leibler, Itakura–Saito, negative-binomial, and binary logistic), and **multi-family ordered additive mixtures** into a single Fisher-information penalised deviance framework. The optimal rank (or number of active components) is inferred automatically in one adaptive pass.
+
+Instead of $V$-fold cross-validation loops over candidate ranks $k = 1, \dots, K_{\max}$, multi-start cophenetic rank surveys, regularisation-path $\lambda$-grids, or cubic $O(k^3)$ IRLS solves, `bestrankGMF` combines:
+
+1. **Separate criteria for prediction and detection**: `ic = "prediction"` targets mean-matrix reconstruction error (matching Gavish–Donoho hard thresholding exactly on Gaussian SVD), while `ic = "support"` targets component detection and sparse support recovery (with exact finite-sample bidiagonal Wishart calibration and Kraft support coding).
+2. **Signal-weighted effective dimensions**: $\omega(S) = (1 - E_0/S)_+$ adjusts component penalties for uneven Fisher information across rows and columns above the noise edge $E_0$, avoiding overfitting under pure noise.
+3. **Fast linear-in-rank C++17 computation**: adaptive doubling Krylov partial SVD (`RSpectra`) on the spectral path, provably monotone one-step Newton/Fisher cyclic updates costing $O(np(k+q+r))$ per sweep on the general path, and windowed updates on ordered 1-D grids.
+
+---
+
+## One Objective, Eleven Matrix Factorisations
+
+For an $n \times p$ data matrix $Y$ from any exponential dispersion family or quasi-likelihood with smooth inverse link $h = g^{-1}$, fixed offset $O$, and optional row/column covariates $X \in \mathbb{R}^{n\times q}$ and $Z \in \mathbb{R}^{p\times r}$, `bestrankGMF()` models
+
+$$\mu = h(\eta), \qquad \eta = O + c_0 \mathbf{1}_n \mathbf{1}_p^\top + X A^\top + B Z^\top + \sum_{d=1}^{k} u_d v_d^\top$$
+
+and chooses the active component set $\mathcal{F}$ by minimising the scaled unit deviance (twice the weighted Bregman divergence) plus component-wise Fisher-information penalties:
+
+$$Q_\bullet(\mathcal{F}) = \frac{D(Y, \widehat{\mu})}{\phi} + \sum_{d \in \mathcal{F}} C_\bullet(S_d, a_d, b_d, L_d), \qquad \bullet \in \{\mathrm{P}, \mathrm{S}\}.$$
+
+Each standard factorisation follows from the choice of distribution, link, and constraints:
+
+| Factorisation | Noise Family / Bregman Loss | Link | `bestrankGMF(Y, ...)` Call | Solver & Rank Selection |
+|---|---|---|---|---|
+| **Truncated SVD** | Gaussian (Frobenius) | Identity | `family = gaussian()` (default) | Adaptive doubling Krylov partial SVD |
+| **PCA** | Gaussian (Frobenius) | Identity | `center = TRUE` | Projected Krylov SVD ($X = \mathbf{1}_n$) |
+| **Sparse PCA** | Gaussian (Frobenius) | Identity | `center = TRUE, sparse = "loadings"` | Kraft-coded exact $\ell_0$ C++17 cyclic + screening |
+| **Biclustering / Sparse SVD** | Gaussian (Frobenius) | Identity | `sparse = "both"` | Two-sided Kraft-coded $\ell_0$ C++17 cyclic |
+| **Exponential-Family GMF** | Arbitrary EDF / quasi | Admissible | `family = gmf_nb(), X = X, Z = Z, offset = O` | 1-D C++17 Newton/Fisher ($O(npk)$) |
+| **Euclidean NMF** | Gaussian (Frobenius) | Identity | `nonnegative = TRUE` | Exact closed-form HALS/NNLS C++17 cyclic |
+| **Kullback–Leibler NMF** | Poisson (gen. KL / I-div.) | Identity | `family = poisson("identity"), nonnegative = TRUE, offset = b` | Projected 1-D Fisher C++17 cyclic |
+| **Itakura–Saito NMF** | Gamma (IS divergence) | Identity | `family = Gamma("identity"), nonnegative = TRUE, offset = b` | Checked 1-D Fisher C++17 cyclic |
+| **Logistic PCA** | Bernoulli / Binomial | Logit | `family = binomial("logit"), center = TRUE` | 1-step 1-D Newton C++17 cyclic |
+| **Logistic Binary NMF** | Bernoulli / Binomial | Logit | `family = binomial("logit"), nonnegative = TRUE, sparse = "both"` | Correlation dictionary + 1-step 1-D Newton |
+| **Ordered Additive Mixtures** | 8 native EDF / quasi families | Identity | `family = poisson("identity"), ordered = TRUE, nonnegative = TRUE` | Windowed 1-D Newton/Fisher + merges ($K > p$) |
+
+> For additive Poisson and Gamma NMF, `offset = b` supplies a positive background on the mean scale (using `Gamma("log")` instead factorises $\log \mu$). Ordered additive mixtures natively support 8 variance families in C++17 (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian, binomial, quasi-binomial). Under nonnegativity or sparsity, $k$ counts the active components, which can exceed the ordinary algebraic matrix rank (for instance, noiseless Swimmer has $\mathrm{rank} = 13$ but $\mathrm{rank}_+ = 16$).
+
+---
+
+## Selected Results Across Six Application Domains
+
+### 1. Truncated SVD and High-Dimensional Sparse PCA
+
+![Truncated SVD and high-dimensional Sparse PCA phase transitions](bestrankGMF/man/figures/signal.png)
+
+- **Prediction vs. detection in Gaussian SVD (1,680 matrices)**: At signal $c = 2.4$, 199-draw bidiagonal Wishart detection (`ic = "support"`, $\alpha = 0.05$) recovers the exact rank in **201/240** cases (vs. `11` analytic support, `5` Chen–Li, `0` prediction/GD) with null false positives at `15/240` (`6.25%`). At the same signal level, `ic = "prediction"` gives the lowest Frobenius loss (**2.90** vs. `4.35` Wishart and `4.48` oracle true-rank SVD), showing that dropping weakly aligned spikes lowers estimation error.
+- **High-dimensional Sparse PCA**: On $96 \times 960$ sparse spiked covariance matrices (36 active loadings), Kraft-coded `sparse = "loadings"` recovers `15/20` exact rank at $c = 1.3$ (above centred $c_{\mathrm{BBP}} = 1.005$, well below dense $c_{\mathrm{GD}} = 4.229$) and `20/20` at $c \ge 1.8$, cutting Frobenius loss by **6.6×–12.5×** at $c = 2.4$ (`0.314` vs. `2.073` dense GD and `3.921` Wishart). At $p = 7{,}680$, Sparse PCA (`prediction`) recovers components strictly below the dense BBP edge ($c = 0.8 < 1$), achieving **20/20 exact rank** (dense Wishart & GD: `0/20`), `0.988` variable $F_1$, `0.982` mean loading cosine, and `50/60` exact individual supports ([Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#sparse-pca)).
+
+### 2. Single-Threaded Runtime Scaling
+
+![Single-threaded empirical runtime scaling across SVD, GMF, NMF, and Sparse PCA](bestrankGMF/man/figures/scaling.png)
+
+Median single-threaded post-warmup runtimes (R 4.5.0, 1 BLAS/OpenMP thread; [raw timings](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/scaling_repeat.csv)):
+
+- **Truncated SVD**: `1.16 s` vs. `12.09 s` for full SVD + GD on $3{,}000 \times 3{,}000$ (**10.5× faster**, exact $k = 5$); **94 ms** on an $8{,}000 \times 8{,}000$ (`0.5%` nonzero, 64M-entry) sparse matrix (exact $k = 5$).
+- **Poisson GMF with $X, Z$ covariates**: `2.09 s` (exact $k = 3$) vs. `23.21 s` for 3-fold `sgdGMF` CV (`k = 4`, **11.1× faster**) and `2.34 s` for `sgdGMF` Onatski+AIRWLS at $400 \times 300$.
+- **Euclidean & Poisson-KL NMF**: `0.163 s` (exact $k = 4$) vs. `0.620 s` for `RcppML` 3-rep CV (**3.8×**), `6.34 s` for `NNLM` 3-fold CV (**39×**), and `24.64 s` for `NMF` Lee rank surveys (**151×**, `k = 2`) at $240 \times 180$; Poisson-KL NMF selects exact $k = 4$ across all four sizes in `0.44–12.3 s` (**2.8×–10.8×** faster than `NNLM` MKL CV).
+- **High-dimensional Sparse PCA**: linear $O(np)$ scaling from **34 ms** ($p = 100$) to **275 ms** ($p = 2{,}000$).
+
+### 3. Parts-Based Binary NMF: Swimmer Denoising and Limb Recovery
 
 ![Noisy binary Swimmer images, their reconstructions and the 16 fitted limb masks](bestrankGMF/man/figures/swimmer.png)
 
-**Swimmer.** With a 1% chance of flipping each pixel, logistic NMF found all 16 limb positions and reconstructed all 256 images exactly in [this run](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#binary-images). The clean matrix has ordinary rank 13 and nonnegative rank 16.
+The noiseless $256 \times 1{,}024$ Swimmer image bank has ordinary rank `13` and nonnegative rank `16`. Under independent `1%` bit flips, sparse nonnegative logit-binomial `bestrankGMF()` recovered all **16/16** limb masks without supervision and corrected **all 2,682 flipped pixels with 0 errors across all 256 images** in two of four replicates (and maintained exact `16/16` limb recovery, Jaccard `1.000`, up to `10%` flip noise; [Binary Images](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#binary-images)).
+
+### 4. Scaling to 94,655 Human Blood Cells (32,738 Genes, 163.4M Molecules)
 
 ![Nearest neighbours from the same blood population using all genes and using 11 negative-binomial NMF scores](bestrankGMF/man/figures/metagenes.png)
 
-**Single-cell RNA sequencing.** We grouped all 32,738 genes into 64 metagenes and fitted negative-binomial NMF to [94,655 cells](https://doi.org/10.1038/ncomms14049) in 6½ minutes. The model selected 11 components in the run shown and 9–10 in three further fits. We used the ten population labels only for evaluation. In five balanced samples of 400 cells, the proportion of neighbours from the same population rose from 46% with the original counts to 70% after grouping and 71% with the fitted scores. [Which populations remained difficult to distinguish?](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-up-to-94655-cells)
+On the full 10-population human PBMC single-cell RNA-seq atlas ([Zheng et al., 2017](https://doi.org/10.1038/ncomms14049); `60,001,026` nonzeros), direct sparse SVD across all 32,738 genes takes `29.6 s`. Grouping genes into 64 KL-Bregman metagenes on a label-free pilot takes `3.57 s` (preserving every cell's exact UMI total and additive structure while shrinking `723 MB` sparse counts to `48.5 MB` dense), allowing NB2-NMF across **all 94,655 cells** to finish in **6.5 minutes** (`11` components; `9–10` in three converged pilots). Across balanced 400-cell evaluations, 10-nearest-neighbour same-population purity rises from **46.4%** (all 32,738 genes; `25.9%` among T cells) to **70.3%** after metagene grouping and **70.8%** in the 11 NB2-NMF dimensions (`54.7%` among T cells; [Single-Cell Analysis](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-to-94655-human-blood-cells)).
 
-[Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Theory](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
+### 5. Reproducible 16-Sample, 8,000-Peak GC/MS Deconvolution
 
-## One model, many familiar factorisations
+![Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks](bestrankGMF/man/figures/chromatography.png)
 
-For observations $Y_{ij}$ with mean $\mu_{ij}$, the simplest form of the model is
+Across 16 simulated GC/MS chromatograms ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$, 1,000 compounds from the public [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads), 8,000 planted peaks), identity-link Poisson `bestrankGMF(ordered = TRUE)`—with no peak-shape assumptions and $K > p$—matched **7,995 / 8,000** peaks ($F_1 = 0.9977$, `MAE = 1.69` peaks/sample) under global Chen–Li on evenly spaced times. Under crowded retention-index co-elution, global prediction fitted `8,010` peaks with `7,147` one-to-one spectral+elution matches ($F_1 = 0.8928$), showing why joint spectral and profile matching is needed alongside peak counts ([GC/MS Benchmark](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#reproducible-8000-peak-gcms-deconvolution)).
 
-$$
-g(\mu_{ij}) = O_{ij} + \sum_{d=1}^{k} u_{id}v_{jd}.
-$$
+---
 
-Here $g$ is the link function, $O$ is an optional offset and $u_d$ and $v_d$ are the scores and loadings of component $d$. We can also include row and column covariates. The family determines how we measure lack of fit, and the link determines whether the terms add on the original scale, the log scale or, for example, the log-odds scale.
+## Information Criteria
 
-| Factorisation | Arguments to `bestrankGMF(Y, ...)` | What is fitted |
-|---|---|---|
-| Truncated SVD | `family = gaussian()` (default) | Least-squares approximation of the matrix |
-| PCA | `center = TRUE` | Low-rank approximation after column centring |
-| Sparse PCA | `center = TRUE, sparse = "loadings"` | A subset of variables for each component |
-| Sparse SVD / biclustering | `sparse = "both"` | A subset of rows and columns for each component |
-| Euclidean NMF | `nonnegative = TRUE` | Nonnegative factors with squared-error loss |
-| Kullback–Leibler NMF | `family = poisson("identity"), nonnegative = TRUE, offset = b` | Additive intensities over a background $b$ |
-| Itakura–Saito NMF | `family = Gamma("identity"), nonnegative = TRUE, offset = b` | Positive means with constant coefficient of variation |
-| Logistic PCA | `family = binomial("logit"), center = TRUE` | Low-rank log odds with column intercepts |
-| Logistic NMF | `family = binomial("logit"), nonnegative = TRUE, sparse = "both"` | Nonnegative contributions to the background log odds |
-| Generalised matrix factorisation | `family = gmf_nb(), X = X, Z = Z, offset = O` | Here, log mean counts adjusted for row and column effects and an offset |
-| Ordered additive mixtures | `family = poisson("identity"), ordered = TRUE, nonnegative = TRUE` | Localised profiles and channel loadings, here with Poisson errors |
+| Criterion (`ic = ...`) | Goal | Theoretical Guarantee | Practical Role |
+|---|---|---|---|
+| `"prediction"` (default) | Minimise mean-matrix Bregman / Frobenius error | Exact equivalence to **Gavish–Donoho** hard thresholding ($\lambda_{\mathrm{GD}}$) on white Gaussian SVD | Best mean reconstruction; combine with `predict(fit, shrink = TRUE)` on signed dense fits |
+| `"support"` | Detect true components & active supports | Finite-sample $\mathbb{P}(\hat{k} > k_0) \le \alpha$ on Gaussian SVD (analytic or bidiagonal Wishart via `null_draws`) | Higher power on weak components (`8/12` vs `0/12` on weak NB2 scRNA, `10/12` vs `2/12` on genotypes) |
+| `"fgd"` | Constant Gavish–Donoho penalty | Matches `"prediction"` on white Gaussian SVD; equivalent to He & Gu column-$\ell_{2,0}$ NMF at $\lambda = \phi\lambda_{\mathrm{GD}}/4$ | Fixed-threshold baseline (not available for `ordered = TRUE`) |
+| `"chen_li"` | Joint-likelihood factor count | Chen & Li $\max(m,l)\log(\min(m,l))$ penalty (+ Kraft support code $2L$ on sparse/ordered models) | Conservative high-signal factor-count reference |
 
-For Poisson and Gamma NMF, $b$ denotes a supplied positive background. The same ordered model can be fitted with several [other noise distributions](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html#ordered-additive-mixtures). The examples also cover binomial trial totals, quasi-likelihoods and nuisance effects.
+> **Scope**: Exact finite-sample error-rate guarantees hold for white Gaussian SVD (known $\sigma^2$, fixed designs), single-search non-Gaussian scan envelopes, and split-sample conditional deletion tests (`validate_terms()`). For general non-Gaussian, sparse, nonnegative, and ordered fits, the criteria act as calibrated design objectives optimised by local C++17 cyclic search; neither guarantees a global optimum or exact recovery of every individual nonzero entry. See [Theory & Complexity](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html).
 
-For an unrestricted factorisation, $k$ is the rank of the fitted signal on the link scale after adjustment for nuisance effects. With nonnegativity or sparsity constraints we count the fitted terms. For instance, the noise-free [Swimmer images](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#binary-images) have ordinary rank 13 but require 16 nonnegative components.
+---
 
 ## Installation
 
-The R package is in the `bestrankGMF` subdirectory. Installation from source requires an R toolchain with a C++17 compiler.
+The R package lives in the `bestrankGMF` subdirectory and requires a C++17 toolchain:
 
 ```r
 install.packages(c("remotes", "RSpectra"))
 remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrankGMF")
 ```
 
-## Prediction or support recovery?
+---
 
-A weak component can be detectable even when including it increases prediction error. Here we simulate two components and compare the selected ranks and mean squared errors.
+## Quick-Start Examples
+
+### Truncated SVD & PCA (Prediction vs. Wishart Support Calibration)
 
 ```r
 library(bestrankGMF)
 set.seed(12)
 n <- 100
-U <- qr.Q(qr(matrix(rnorm(2*n), n)))
-V <- qr.Q(qr(matrix(rnorm(2*n), n)))
+U <- qr.Q(qr(matrix(rnorm(2 * n), n)))
+V <- qr.Q(qr(matrix(rnorm(2 * n), n)))
 M <- U %*% diag(c(35, 14)) %*% t(V)
-Y <- M + matrix(rnorm(n*n), n)
+Y <- M + matrix(rnorm(n * n), n)
 
+# 1. Prediction-optimal truncated SVD (exact Gavish–Donoho) + optimal shrinkage
 pred <- bestrankGMF(Y, dispersion = 1, ic = "prediction")
+mse_raw    <- mean((predict(pred) - M)^2)
+mse_shrunk <- mean((predict(pred, shrink = TRUE) - M)^2)
+
+# 2. Exact finite-sample Wishart support detection (499 bidiagonal draws)
 supp <- bestrankGMF(Y, dispersion = 1, ic = "support", null_draws = 499)
 
-rbind(prediction = c(k = pred$k, MSE = mean((predict(pred) - M)^2)),
-      support    = c(k = supp$k, MSE = mean((predict(supp) - M)^2)))
+c(pred_k = pred$k, supp_k = supp$k, mse_raw = mse_raw, mse_shrunk = mse_shrunk)
 ```
 
-| Criterion | Selected rank | Mean squared error |
-|---|---:|---:|
-| Prediction | 1 | 0.0421 |
-| Support, simulated Gaussian threshold | 2 | 0.0543 |
-
-In this realisation the support criterion recovers the true rank. Omitting the second component gives the better estimate of the signal. The [replicated comparison](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#truncated-svd) shows how the result changes with signal strength.
-
-### What changes in sparse PCA?
-
-In the next example only the first 12 variables measure the underlying factor. We leave the scores dense and select the loadings.
+### High-Dimensional Sparse PCA
 
 ```r
 set.seed(12)
 z <- rnorm(100)
 Y <- outer(z, c(rep(2, 12), rep(0, 188))) + matrix(rnorm(20000), 100)
-pca <- bestrankGMF(Y, center = TRUE, dispersion = 1)
+
 sp <- bestrankGMF(Y, center = TRUE, sparse = "loadings", dispersion = 1, ic = "prediction")
-ss <- bestrankGMF(Y, center = TRUE, sparse = "loadings", dispersion = 1, ic = "support")
-c(PCA = pca$k, prediction = sp$k, support = ss$k)
+sp$k
 which(rowSums(sp$V != 0) > 0)
-which(rowSums(ss$V != 0) > 0)
 ```
 
-All three fits select one component. Both sparse fits recover the 12 relevant variables and also select variables 39 and 163. Getting the rank right does not ensure exact recovery of the support.
+### Exponential-Family GMF (Negative-Binomial Counts with Offset & Covariates)
 
-## How is the rank selected?
+```r
+# counts: cells x genes UMI matrix; batch: cell batch vector
+L <- rowSums(counts)
+O <- matrix(log(L), nrow(counts), ncol(counts))
+X <- model.matrix(~ batch)
 
-For each candidate factorisation we add a penalty for each component to the scaled deviance. The penalty depends on the number of active rows and columns, how evenly the Fisher information is distributed over them and the strength of the fitted term. If the support is unknown we also account for the number of possible subsets. The [derivation](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html#comparing-the-criteria) explains how the two criteria differ.
+fit_nb <- bestrankGMF(counts, family = gmf_nb(link = "log"), X = X, offset = O)
+mu_hat <- predict(fit_nb, shrink = TRUE)   # separable-metric spectral shrinkage
+```
 
-For independent Gaussian errors with a common known variance and unrestricted factors, `prediction` gives the [Gavish–Donoho hard threshold](https://arxiv.org/abs/1305.5870). In this setting `support` controls the probability of overestimating the rank. Setting `null_draws` uses a simulated noise threshold, as in the example. For generalised, sparse or nonnegative fits these are design objectives. The search is local and neither criterion guarantees an optimal fit or exact recovery of every nonzero entry.
+### NMF Across Bregman Divergences (Euclidean, KL, Itakura–Saito, Binary)
 
-Two further criteria are implemented for comparison. `ic = "fgd"` uses the fixed Gavish–Donoho prediction threshold for the specified dimensions and is unavailable for ordered fits. `ic = "chen_li"` uses the [Chen–Li](https://doi.org/10.1093/biomet/asab044) penalty for estimating the number of latent factors. Its extensions to sparse and ordered models are described in the [theory article](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html).
+```r
+# Euclidean NMF (squared Frobenius error)
+nmf_euc <- bestrankGMF(Y_pos, family = gaussian(), nonnegative = TRUE)
 
-## Ordered additive mixtures
+# Kullback–Leibler / I-divergence NMF over positive background b
+nmf_kl  <- bestrankGMF(Y_cnt, family = poisson("identity"), nonnegative = TRUE, offset = b)
 
-When rows follow a time or spatial sequence, each component may be confined to a short interval. With `ordered = TRUE`, each fitted profile can be nonzero in a window of consecutive rows. Its shape is otherwise unrestricted. The corresponding loadings specify how much each channel contributes. With `scope = "local"` the component penalty depends on the window width and accounts for the choice of location. With `scope = "global"` it uses the full matrix dimensions. Both fits use the same windows.
+# Itakura–Saito NMF (additive Gamma variance V(mu) = mu^2)
+nmf_is  <- bestrankGMF(Y_pos, family = Gamma("identity"), nonnegative = TRUE, offset = b)
 
-The identity link keeps contributions additive on the measurement scale. A Poisson model suits counts, a Gaussian model allows for constant measurement variance and a Gamma model allows the standard deviation to increase in proportion to the mean. The [worked example](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html#ordered-additive-mixtures) shows how to specify the background.
+# Parts-based sparse binary logistic NMF
+nmf_bin <- bestrankGMF(Y_01,  family = binomial("logit"), nonnegative = TRUE, sparse = "both")
+```
 
-### How many peaks are in a chromatogram?
+### Multi-Family Ordered Additive Mixtures (e.g. Chromatography / Spectroscopy)
 
-We simulated 16 GC/MS samples with 1,000 compounds. Each occurred in eight samples. The counts below are totals over the 16 separate fits. A match required agreement in both spectrum and elution profile.
+```r
+# 1-D ordered additive mixture (8 native exponential families supported on identity link)
+fit_ord <- bestrankGMF(
+  Y_chrom,
+  family = poisson("identity"),
+  nonnegative = TRUE,
+  ordered = TRUE,
+  scope = "global",
+  radius = 40L,
+  max_rank = 1500L
+)
+```
 
-![Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks](bestrankGMF/man/figures/chromatography.png)
+---
 
-With evenly spaced reference times, global Chen–Li selected 8,027 peaks and matched 7,995 of the 8,000. With retention times proportional to predicted retention indices, global prediction selected 8,010, of which 7,147 could be matched. The apparent error of ten peaks concealed 863 extra and 853 missed peaks.
+## Reproducibility
 
-The [script](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/atlas.R) downloads predicted spectra from [GCMS-ID](https://gcms-id.ca/downloads) and verifies the archive. No commercial library is needed. The [benchmark article](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) gives all six comparisons, the individual sample counts and results on Gaussian matrices, sparse PCA, counts, genotypes and binary images.
+All benchmark tables and figures can be reproduced from the scripts in [`benchmarks/`](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) and are verified by [`benchmarks/check_results.R`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/check_results.R). See [Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html), [Theory & Complexity](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html), and [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) for worked code, derivations, and detailed results.

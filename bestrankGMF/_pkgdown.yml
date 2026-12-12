@@ -9,11 +9,12 @@ repo:
     user: https://github.com/
 destination: ../docs
 home:
-  title: "bestrankGMF — Matrix factorisation with automatic rank selection"
+  title: "bestrankGMF — Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery"
   description: >-
-    Fit a truncated SVD, PCA, sparse PCA, generalised or nonnegative matrix
-    factorisation or an ordered additive mixture. Choose the rank for
-    prediction or support recovery.
+    Unifying truncated SVD, PCA, high-dimensional sparse PCA, exponential-family
+    GMF, Euclidean/KL/Itakura-Saito/binary NMF, and multi-family ordered additive
+    mixtures under one fast, scalable penalised-deviance framework with automatic
+    best-rank recovery.
 template:
   bootstrap: 5
   math-rendering: katex
@@ -40,22 +41,22 @@ navbar:
       text: Examples
       href: articles/examples.html
     calibration:
-      text: Theory
+      text: Theory & Complexity
       href: articles/calibration.html
     benchmarks:
       text: Benchmarks
       href: articles/benchmarks.html
 reference:
-- title: Matrix factorisations with automatic rank selection
-  desc: Fit a truncated SVD, PCA, sparse PCA, generalised or nonnegative factors and ordered additive mixtures for prediction or support recovery.
+- title: Core Unified Matrix Factorisation Engine
+  desc: Fit truncated SVD, PCA, sparse PCA, exponential-family GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank recovery.
   contents:
   - bestrankGMF
   - gmf_nb
   - gcms_id_spectra
   - predict.bestrankGMF
   - print.bestrankGMF
-- title: Component penalties and independent validation
-  desc: Compute adaptive component penalties and test fitted components on independent replicates.
+- title: Fisher-Information Penalties & Independent Validation
+  desc: Evaluate adaptive component penalties directly and test fitted components on independent replicates.
   contents:
   - component_price
   - validate_terms

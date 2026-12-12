@@ -3,9 +3,9 @@
 \docType{package}
 \name{bestrankGMF-package}
 \alias{bestrankGMF-package}
-\title{bestrankGMF: Generalised Matrix Factorisation with Automatic Rank Selection}
+\title{bestrankGMF: Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery}
 \description{
-Fit truncated singular value decompositions, principal component analysis, sparse principal components, nonnegative matrix factorisations and ordered additive mixtures as special cases of generalised matrix factorisation. Select the rank automatically by penalised deviance, with criteria for prediction or support recovery. Include row and column covariates, offsets and binomial trial totals, shrink fitted singular values or assess component deletions on independent observations.
+A unified, scalable framework for low-rank matrix factorisation with automatic rank selection across arbitrary exponential dispersion families and quasi-likelihoods. Truncated singular value decomposition (SVD), principal component analysis (PCA), high-dimensional sparse PCA, biclustering, exponential-family generalised matrix factorisation (GMF), Euclidean/Kullback-Leibler/Itakura-Saito/binary nonnegative matrix factorisation (NMF), and multi-family ordered additive mixtures all arise as special cases of one Fisher-information penalised deviance objective. The rank is selected automatically in a single adaptive pass using separate criteria for mean-matrix prediction error or component and support recovery, combining adaptive partial SVD with compiled C++17 linear-in-rank cyclic scoring, row/column covariates, offsets, spectral shrinkage, and split-sample deletion tests.
 }
 \seealso{
 Useful links:

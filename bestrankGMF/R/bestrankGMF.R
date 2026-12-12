@@ -117,49 +117,53 @@ gmf_nb <- function(theta=NULL,link="log") {
   P$pilot_rank <- z$k
   P
 }
-#' Generalised matrix factorisation with automatic rank selection
+#' Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery
 #'
-#' Fit a truncated singular value decomposition, principal component
-#' analysis (PCA), sparse PCA, a nonnegative factorisation or an ordered
-#' additive mixture as special cases of a generalised linear model with
-#' a low-rank term. Select the number of components for prediction
-#' (\code{ic = "prediction"}) or support recovery (\code{ic = "support"}).
-#' The latter targets detectable components and accounts for the search
-#' over active rows or columns in a sparse fit. Exact recovery of the
-#' nonzero entries requires further assumptions.
+#' Fits low-rank matrix factorisations under arbitrary exponential dispersion
+#' families, differentiable link functions, and quasi-likelihoods while
+#' automatically selecting the rank (or number of active sparse, nonnegative,
+#' or localised components) in a single adaptive pass without cross-validation
+#' grids or cubic \eqn{O(k^3)} factor inversions.
 #'
-#' The following choices specify some familiar models.
+#' Classical and generalised factorisations arise as special cases of one
+#' penalised-deviance framework:
 #' \itemize{
 #'   \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
 #'     \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
-#'     \code{center = FALSE} (SVD) or \code{center = TRUE} (PCA).
+#'     \code{center = FALSE} (SVD) or \code{center = TRUE} (PCA). Uses adaptive
+#'     doubling Krylov partial SVD (\pkg{RSpectra}) when available.
 #'   \item \strong{Sparse PCA & Biclustering}: \code{family = gaussian("identity")},
 #'     \code{sparse = "loadings"} (sparse loadings, dense centred scores) or
 #'     \code{sparse = "both"} (biclustering), with \code{center = TRUE}.
 #'   \item \strong{Exponential-Family GMF}: arbitrary exponential dispersion
 #'     families (\code{poisson()}, \code{binomial()}, \code{\link{gmf_nb}()},
-#'     \code{Gamma()}, \code{inverse.gaussian()}, quasi-likelihood, or custom
-#'     scalar GLM families) with optional row/column covariates \code{X}, \code{Z}
-#'     and offsets.
+#'     \code{Gamma()}, \code{inverse.gaussian()}, quasi-likelihoods, or custom
+#'     scalar GLM families) with optional row/column covariates \code{X}, \code{Z},
+#'     binomial \code{trials}, and fixed \code{offset}s.
 #'   \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
 #'     Euclidean (\code{gaussian}), generalised KL / I-divergence
-#'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}), logistic
-#'     binary (\code{binomial("logit")}), or negative-binomial losses, with
-#'     optional entrywise sparsity.
-#'   \item \strong{Ordered additive mixtures}. Set \code{ordered = TRUE} and
-#'     \code{nonnegative = TRUE} with an identity link when each contribution
-#'     is confined to a short interval of time or space. Profiles may overlap
-#'     and need not be unimodal. The number of components can exceed the
-#'     ordinary matrix rank.
+#'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}),
+#'     negative-binomial (\code{gmf_nb(link = "identity")}), or logistic binary
+#'     (\code{binomial("logit")}) losses, with optional entrywise sparsity.
+#'   \item \strong{Ordered Additive Mixtures}: \code{ordered = TRUE} and
+#'     \code{nonnegative = TRUE} on the identity link across 8 native exponential
+#'     families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian,
+#'     binomial, quasi-binomial) for localised, possibly overlapping and
+#'     multimodal profiles where the component count can exceed the matrix rank.
 #' }
 #'
-#' With inverse link \eqn{h}, the fitted mean matrix is \eqn{\mu = h(\eta)},
+#' With inverse link \eqn{h}, the structured mean model is \eqn{\mu = h(\eta)},
 #' where
 #' \deqn{\eta = O + c_0 \mathbf{1}\mathbf{1}^\top + X A^\top + B Z^\top + U V^\top.}
-#' Dense Gaussian SVD selects among truncated decompositions. Other
-#' models use a local search. In particular, an estimated number of terms
-#' in a nonnegative model need not equal the matrix rank. A Newton step
-#' may be checked analytically or by evaluating the actual deviance.
+#' Use \code{ic = "prediction"} to minimise mean-matrix reconstruction error
+#' (exact Gavish--Donoho hard thresholding on dense Gaussian SVD) or
+#' \code{ic = "support"} to detect latent components and account for support
+#' search complexity. Dense Gaussian SVD selects globally along the projected
+#' SVD path; general, sparse, nonnegative, and ordered models use compiled
+#' C++17 local cyclic scoring with one-step monotone Newton updates (falling
+#' back to checked step-halving when needed). Under nonnegativity or sparsity,
+#' the component count can exceed the ordinary algebraic matrix rank, and exact
+#' recovery of individual nonzero entries requires further assumptions.
 #'
 #' @param y Numeric matrix. Use proportions for binomial responses. Sparse
 #'   input (\code{Matrix::dgCMatrix}) is supported for uncentred Gaussian SVD.

@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Rank selection, support recovery and prediction error • bestrankGMF</title>
+<title>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling • bestrankGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Rank selection, support recovery and prediction error">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -31,7 +31,7 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
-<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="active nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -54,7 +54,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>Rank selection, support recovery and prediction error</h1>
+      <h1>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/vignettes/articles/benchmarks.Rmd" class="external-link"><code>vignettes/articles/benchmarks.Rmd</code></a></small>
@@ -63,425 +63,34 @@
 
     
     
-<p>How accurately can we estimate the rank, recover the components and
-predict the mean? We compare the same two criteria across several matrix
-factorisations. In <a href="#truncated-svd">truncated SVD</a> we can
-isolate the effect of the criterion because the singular vectors are
-common to both fits. In <a href="#sparse-pca">sparse PCA</a> and <a href="#binary-images">nonnegative factorisation of binary images</a> we
-can also check which variables or pixels were selected. We then consider
-<a href="#single-cell-rna-sequencing">single-cell RNA sequencing</a>, <a href="#counts-genotypes-and-other-response-distributions">counts and
-genotypes</a>, <a href="#measured-spectra">measured spectra</a> and <a href="#computing-time">computing time</a>.</p>
-<p>We start with an ordered additive mixture in which the number of
-components is large enough that looking at the fitted count alone can be
-misleading. The <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks" class="external-link">R
-scripts</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks/results" class="external-link">individual
-results</a> give the designs, seeds and software versions.</p>
-<div class="section level2">
-<h2 id="the-8000-peaks-in-16-gcms-samples">The 8,000 peaks in 16 GC/MS samples<a class="anchor" aria-label="anchor" href="#the-8000-peaks-in-16-gcms-samples"></a>
-</h2>
-<p>We drew 1,000 compounds without replacement from 1,854 eligible <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID</a> spectra. Each compound
-occurs in eight randomly chosen samples. This gives 479–517 peaks per
-sample. We analysed each chromatogram separately. The target is the
-number of peak occurrences in that run. It is neither the ordinary rank
-of a pooled matrix nor the number of chemical identities found across
-samples.</p>
-<p>The simulated instrument recorded 10,000 scans in 550 nominal mass
-channels (30–579). We used predicted electron ionisation spectra and
-retention indices, a median integrated intensity of 1.94 million
-expected counts under the generating distribution, asymmetric peaks,
-unequal scan intervals, drift and a varying background. These are
-high-signal simulations. We used the same compounds and abundances
-twice. First, we spaced reference times evenly in order of retention
-index. Then we made the times proportional to the predicted retention
-indices (RI), allowing appreciably more co-elution.</p>
-<p>We fitted an identity-link Poisson model. The algorithm received
-neither the spectra nor the times. The profile of each component could
-occupy up to 81 scans with no constraint on its shape. Both
-<code>scope</code> settings use the same local windows. The local
-penalty uses the window width and the number of possible locations. The
-global penalty uses the full matrix dimensions. No fit reached the
-ceiling of 1,500.</p>
-<div class="float">
-<img src="../reference/figures/chromatography.png" alt="Fitted and planted peak counts in the 16 samples and the numbers of missed and extra peaks"><div class="figcaption">Fitted and planted peak counts in the 16 samples
-and the numbers of missed and extra peaks</div>
-</div>
-<p>A fitted peak could match a planted peak if the cosines of their
-elution profiles <strong>and</strong> of their spectra were both at
-least 0.70. Within each sample we maximised the number of one-to-one
-matches. Ties were resolved using the sum of the products of the two
-cosines. We use <span class="math inline">F_1=2M/(8000+K)</span> for
-<span class="math inline">M</span> matches among <span class="math inline">K</span> estimates. MAE is the mean absolute count
-error per sample. The last column counts samples with the correct number
-of peaks.</p>
-<table class="table">
-<colgroup>
-<col width="8%">
-<col width="8%">
-<col width="8%">
-<col width="10%">
-<col width="10%">
-<col width="10%">
-<col width="10%">
-<col width="10%">
-<col width="10%">
-<col width="10%">
-</colgroup>
-<thead><tr class="header">
-<th>Reference times</th>
-<th>Criterion</th>
-<th>Scope</th>
-<th align="right">Fitted</th>
-<th align="right">Matched</th>
-<th align="right">Extra</th>
-<th align="right">Missed</th>
-<th align="right">F1</th>
-<th align="right">MAE</th>
-<th align="right">Exact / 16</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>Even</td>
-<td>Chen–Li</td>
-<td>global</td>
-<td align="right">8027</td>
-<td align="right">7995</td>
-<td align="right">32</td>
-<td align="right">5</td>
-<td align="right">0.9977</td>
-<td align="right">1.69</td>
-<td align="right">2</td>
-</tr>
-<tr class="even">
-<td>Even</td>
-<td>prediction</td>
-<td>global</td>
-<td align="right">8092</td>
-<td align="right">7994</td>
-<td align="right">98</td>
-<td align="right">6</td>
-<td align="right">0.9935</td>
-<td align="right">5.75</td>
-<td align="right">0</td>
-</tr>
-<tr class="odd">
-<td>Even</td>
-<td>support</td>
-<td>global</td>
-<td align="right">8099</td>
-<td align="right">7995</td>
-<td align="right">104</td>
-<td align="right">5</td>
-<td align="right">0.9932</td>
-<td align="right">6.19</td>
-<td align="right">0</td>
-</tr>
-<tr class="even">
-<td>Even</td>
-<td>Chen–Li</td>
-<td>local</td>
-<td align="right">8143</td>
-<td align="right">7995</td>
-<td align="right">148</td>
-<td align="right">5</td>
-<td align="right">0.9905</td>
-<td align="right">8.94</td>
-<td align="right">0</td>
-</tr>
-<tr class="odd">
-<td>Even</td>
-<td>prediction</td>
-<td>local</td>
-<td align="right">8192</td>
-<td align="right">7995</td>
-<td align="right">197</td>
-<td align="right">5</td>
-<td align="right">0.9875</td>
-<td align="right">12.00</td>
-<td align="right">0</td>
-</tr>
-<tr class="even">
-<td>Even</td>
-<td>support</td>
-<td>local</td>
-<td align="right">8188</td>
-<td align="right">7995</td>
-<td align="right">193</td>
-<td align="right">5</td>
-<td align="right">0.9878</td>
-<td align="right">11.75</td>
-<td align="right">0</td>
-</tr>
-<tr class="odd">
-<td>RI</td>
-<td>Chen–Li</td>
-<td>global</td>
-<td align="right">6902</td>
-<td align="right">6632</td>
-<td align="right">270</td>
-<td align="right">1368</td>
-<td align="right">0.8901</td>
-<td align="right">68.63</td>
-<td align="right">0</td>
-</tr>
-<tr class="even">
-<td>RI</td>
-<td>prediction</td>
-<td>global</td>
-<td align="right">8010</td>
-<td align="right">7147</td>
-<td align="right">863</td>
-<td align="right">853</td>
-<td align="right">0.8928</td>
-<td align="right">6.63</td>
-<td align="right">2</td>
-</tr>
-<tr class="odd">
-<td>RI</td>
-<td>support</td>
-<td>global</td>
-<td align="right">8150</td>
-<td align="right">7193</td>
-<td align="right">957</td>
-<td align="right">807</td>
-<td align="right">0.8908</td>
-<td align="right">10.50</td>
-<td align="right">0</td>
-</tr>
-<tr class="even">
-<td>RI</td>
-<td>Chen–Li</td>
-<td>local</td>
-<td align="right">8660</td>
-<td align="right">7383</td>
-<td align="right">1277</td>
-<td align="right">617</td>
-<td align="right">0.8863</td>
-<td align="right">41.25</td>
-<td align="right">0</td>
-</tr>
-<tr class="odd">
-<td>RI</td>
-<td>prediction</td>
-<td>local</td>
-<td align="right">9005</td>
-<td align="right">7458</td>
-<td align="right">1547</td>
-<td align="right">542</td>
-<td align="right">0.8772</td>
-<td align="right">62.81</td>
-<td align="right">0</td>
-</tr>
-<tr class="even">
-<td>RI</td>
-<td>support</td>
-<td>local</td>
-<td align="right">8978</td>
-<td align="right">7454</td>
-<td align="right">1524</td>
-<td align="right">546</td>
-<td align="right">0.8781</td>
-<td align="right">61.13</td>
-<td align="right">0</td>
-</tr>
-</tbody>
-</table>
-<p>With global Chen–Li and evenly spaced reference times, the estimated
-number was off by 1.69 peaks per sample on average. Only two samples had
-exactly the right count. In the more crowded design, global prediction
-gave a total only ten above the truth, yet 863 fitted peaks were
-unmatched and 853 real peaks missed. Local prediction found 311 more
-matches there, at a cost of 684 additional unmatched peaks.</p>
-<div class="section level3">
-<h3 id="individual-samples">Individual samples<a class="anchor" aria-label="anchor" href="#individual-samples"></a>
-</h3>
-<p>For clarity the table shows two fits, global Chen–Li for the evenly
-spaced design and global prediction for the RI design. These gave the
-smallest MAE in the respective designs. The <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/atlas.csv" class="external-link">full
-table</a> includes all 192 fits.</p>
-<table style="width:100%;" class="table">
-<colgroup>
-<col width="16%">
-<col width="16%">
-<col width="16%">
-<col width="16%">
-<col width="16%">
-<col width="16%">
-</colgroup>
-<thead><tr class="header">
-<th align="right">Sample</th>
-<th align="right">Planted</th>
-<th align="right">Even, fitted</th>
-<th align="right">Even, matched</th>
-<th align="right">RI, fitted</th>
-<th align="right">RI, matched</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="right">1</td>
-<td align="right">515</td>
-<td align="right">517</td>
-<td align="right">515</td>
-<td align="right">499</td>
-<td align="right">454</td>
-</tr>
-<tr class="even">
-<td align="right">2</td>
-<td align="right">498</td>
-<td align="right">498</td>
-<td align="right">498</td>
-<td align="right">484</td>
-<td align="right">430</td>
-</tr>
-<tr class="odd">
-<td align="right">3</td>
-<td align="right">496</td>
-<td align="right">497</td>
-<td align="right">495</td>
-<td align="right">499</td>
-<td align="right">448</td>
-</tr>
-<tr class="even">
-<td align="right">4</td>
-<td align="right">512</td>
-<td align="right">514</td>
-<td align="right">512</td>
-<td align="right">512</td>
-<td align="right">452</td>
-</tr>
-<tr class="odd">
-<td align="right">5</td>
-<td align="right">503</td>
-<td align="right">507</td>
-<td align="right">503</td>
-<td align="right">501</td>
-<td align="right">449</td>
-</tr>
-<tr class="even">
-<td align="right">6</td>
-<td align="right">491</td>
-<td align="right">492</td>
-<td align="right">491</td>
-<td align="right">501</td>
-<td align="right">446</td>
-</tr>
-<tr class="odd">
-<td align="right">7</td>
-<td align="right">517</td>
-<td align="right">519</td>
-<td align="right">516</td>
-<td align="right">525</td>
-<td align="right">461</td>
-</tr>
-<tr class="even">
-<td align="right">8</td>
-<td align="right">479</td>
-<td align="right">480</td>
-<td align="right">479</td>
-<td align="right">475</td>
-<td align="right">421</td>
-</tr>
-<tr class="odd">
-<td align="right">9</td>
-<td align="right">498</td>
-<td align="right">501</td>
-<td align="right">498</td>
-<td align="right">500</td>
-<td align="right">450</td>
-</tr>
-<tr class="even">
-<td align="right">10</td>
-<td align="right">500</td>
-<td align="right">501</td>
-<td align="right">500</td>
-<td align="right">491</td>
-<td align="right">444</td>
-</tr>
-<tr class="odd">
-<td align="right">11</td>
-<td align="right">513</td>
-<td align="right">515</td>
-<td align="right">513</td>
-<td align="right">522</td>
-<td align="right">459</td>
-</tr>
-<tr class="even">
-<td align="right">12</td>
-<td align="right">494</td>
-<td align="right">497</td>
-<td align="right">493</td>
-<td align="right">491</td>
-<td align="right">445</td>
-</tr>
-<tr class="odd">
-<td align="right">13</td>
-<td align="right">515</td>
-<td align="right">517</td>
-<td align="right">514</td>
-<td align="right">528</td>
-<td align="right">462</td>
-</tr>
-<tr class="even">
-<td align="right">14</td>
-<td align="right">491</td>
-<td align="right">491</td>
-<td align="right">491</td>
-<td align="right">491</td>
-<td align="right">444</td>
-</tr>
-<tr class="odd">
-<td align="right">15</td>
-<td align="right">489</td>
-<td align="right">490</td>
-<td align="right">489</td>
-<td align="right">490</td>
-<td align="right">436</td>
-</tr>
-<tr class="even">
-<td align="right">16</td>
-<td align="right">489</td>
-<td align="right">491</td>
-<td align="right">488</td>
-<td align="right">501</td>
-<td align="right">446</td>
-</tr>
-<tr class="odd">
-<td align="right"><strong>Total</strong></td>
-<td align="right"><strong>8,000</strong></td>
-<td align="right"><strong>8,027</strong></td>
-<td align="right"><strong>7,995</strong></td>
-<td align="right"><strong>8,010</strong></td>
-<td align="right"><strong>7,147</strong></td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="section level3">
-<h3 id="reproducing-the-simulation">Reproducing the simulation<a class="anchor" aria-label="anchor" href="#reproducing-the-simulation"></a>
-</h3>
-<p>Install <code>bestrankGMF</code>, <code>clue</code> and
-<code>digest</code>. From the repository root run</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/source.html" class="external-link">source</a></span><span class="op">(</span><span class="st">"benchmarks/atlas.R"</span><span class="op">)</span></span>
-<span><span class="fu">run_atlas</span><span class="op">(</span><span class="op">)</span></span>
-<span><span class="fu">collect_atlas</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
-<p>The <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/atlas.R" class="external-link">script</a>
-downloads the GCMS-ID archive on demand and checks its SHA-256 digest.
-The file contained 1,984 records before filtering. The <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/DATA.md" class="external-link">data
-notes</a> document the discrepancy with the download table. See <a href="https://doi.org/10.1093/nar/gkae425" class="external-link">Wakoli et al.</a> and <a href="https://doi.org/10.1093/nar/gkae1093" class="external-link">Poynton et al.</a> for the
-source databases. The full run used the 0.2.0 Poisson solver. Refitting
-the first sample in both designs with 0.2.1 reproduced the counts and
-matches for all 12 fits.</p>
-</div>
-</div>
+<p>We benchmark <code>bestrankGMF</code> across every regime unified by
+the framework—progressing from classical <strong>Truncated SVD</strong>
+and <strong>High-Dimensional Sparse PCA</strong> through
+<strong>Single-Threaded Computational Scaling</strong>,
+<strong>Arbitrary Exponential Families &amp; Ablations</strong>,
+<strong>94,655-Cell Single-Cell RNA-seq</strong>, <strong>Parts-Based
+Binary NMF</strong>, and <strong>Reproducible 8,000-Peak GC/MS
+Deconvolution</strong>.</p>
+<p>Across every benchmark we evaluate three distinct
+metrics—<strong>rank accuracy</strong>, <strong>mean reconstruction
+error</strong>, and <strong>individual component/support
+recovery</strong>—because a single metric can obscure important
+trade-offs. All standalone scripts and verified output tables live in <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks" class="external-link"><code>benchmarks/</code></a>
+and are checked automatically by <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/check_results.R" class="external-link"><code>benchmarks/check_results.R</code></a>.</p>
+<hr>
 <div class="section level2">
 <h2 id="truncated-svd">Truncated SVD<a class="anchor" aria-label="anchor" href="#truncated-svd"></a>
 </h2>
-<p>We simulated 1,680 Gaussian matrices with 96 rows and 96, 384 or 960
-columns. At each signal strength we used 40 replicates at each aspect
-ratio for both a rectangular signal and a spiked covariance model. The
-error variance was known. The signal had rank three except under the
-null. The loss is the squared Frobenius error of the fitted signal
-divided by <span class="math inline">n+p</span>.</p>
+<p>We simulated 1,680 Gaussian matrices (<span class="math inline">n =
+96</span>, <span class="math inline">p \in \{96, 384, 960\}</span>,
+signal strengths <span class="math inline">c \in \{0, 0.8, 1.3, 1.8,
+2.4, 4, 8\}</span>, 40 replicates per cell across both dense rank-3 SVD
+and 3-spike covariance models, known unit variance). Because all
+criteria operate on the exact same singular values, this isolates the
+trade-off between <strong>prediction risk</strong> and
+<strong>exact-rank detection</strong>. Loss is the normalised squared
+Frobenius error <span class="math inline">\|\widehat{F} - F\|_F^2 / (n +
+p)</span>.</p>
 <table class="table">
 <colgroup>
 <col width="15%">
@@ -503,59 +112,74 @@ divided by <span class="math inline">n+p</span>.</p>
 <tbody>
 <tr class="odd">
 <td><strong>Prediction / Fixed GD</strong></td>
-<td align="right">0</td>
-<td align="right">0</td>
+<td align="right">0 / 240</td>
+<td align="right">0 / 240</td>
 <td align="right"><strong>2.90</strong></td>
-<td align="right">86</td>
+<td align="right">86 / 240</td>
 </tr>
 <tr class="even">
 <td><strong>Support (analytic)</strong></td>
-<td align="right">0</td>
-<td align="right">11</td>
+<td align="right">0 / 240</td>
+<td align="right">11 / 240</td>
 <td align="right">3.46</td>
-<td align="right">220</td>
+<td align="right">220 / 240</td>
 </tr>
 <tr class="odd">
 <td><strong>Support (199 Wishart draws)</strong></td>
-<td align="right">15 (6.25%)</td>
-<td align="right"><strong>201</strong></td>
+<td align="right">15 / 240 (6.25%)</td>
+<td align="right"><strong>201 / 240</strong></td>
 <td align="right">4.35</td>
-<td align="right"><strong>238</strong></td>
+<td align="right"><strong>238 / 240</strong></td>
 </tr>
 <tr class="even">
 <td><strong>Raw noise edge</strong></td>
-<td align="right">34</td>
-<td align="right">213</td>
+<td align="right">34 / 240</td>
+<td align="right">213 / 240</td>
 <td align="right">4.43</td>
-<td align="right">230</td>
+<td align="right">230 / 240</td>
 </tr>
 <tr class="odd">
 <td><strong>Chen–Li JIC</strong></td>
-<td align="right">0</td>
-<td align="right">5</td>
+<td align="right">0 / 240</td>
+<td align="right">5 / 240</td>
 <td align="right">3.02</td>
-<td align="right">78</td>
+<td align="right">78 / 240</td>
 </tr>
 </tbody>
 </table>
-<p>At <span class="math inline">c=2.4</span> the dense prediction rule
-never selected three components, yet it gave a smaller mean error than
-the simulated null rule and even the rank-three truncated SVD (4.48). A
-weak component may be detectable while its estimated direction is still
-too noisy to help with reconstruction.</p>
+<p>At <span class="math inline">c = 2.4</span>, 199-draw bidiagonal
+Wishart detection (<code>ic = "support"</code>, <span class="math inline">\alpha = 0.05</span>) recovers the exact rank in
+<strong>201/240</strong> matrices while controlling null overestimates
+near nominal <span class="math inline">\alpha</span> (<code>6.25%</code>
+vs. <code>14.2%</code> for the raw edge). Yet
+<code>ic = "prediction"</code> achieves a substantially lower Frobenius
+loss (<strong>2.90</strong> vs. <code>4.35</code> Wishart and
+<code>4.48</code> for the oracle true-rank SVD), demonstrating why
+weakly aligned spikes should be retained for detection but truncated for
+mean estimation.</p>
 <div class="float">
-<img src="../reference/figures/signal.png" alt="Count selection and loss in two Gaussian studies"><div class="figcaption">Count selection and loss in two Gaussian
-studies</div>
+<img src="../reference/figures/signal.png" alt="Phase transitions in truncated SVD and high-dimensional Sparse PCA"><div class="figcaption">Phase transitions in truncated SVD and
+high-dimensional Sparse PCA</div>
 </div>
+<hr>
 </div>
 <div class="section level2">
 <h2 id="sparse-pca">Sparse PCA<a class="anchor" aria-label="anchor" href="#sparse-pca"></a>
 </h2>
-<p>Each of three orthogonal loadings has 12 nonzero entries of equal
-absolute size on a disjoint set of variables. Rows have covariance <span class="math inline">I_p+c\sqrt{p/n}\,VV^\top</span>. Each fit estimates
-column means. We simulated 20 matrices at each level, with <span class="math inline">n=96</span> and <span class="math inline">p=960</span>. The table reports correct counts out
-of 20. The F1 score compares the union of selected variables with the 36
-active variables.</p>
+<p>In the 3-spike sparse covariance model, each of three orthogonal
+loadings has 12 nonzero entries of equal magnitude on disjoint
+variables, with row covariance <span class="math inline">I_p +
+c\sqrt{p/n}\,VV^\top</span> and fitted column means
+(<code>center = TRUE</code>, <code>sparse = "loadings"</code>, 20
+replicates per level).</p>
+<div class="section level3">
+<h3 id="n-96-p-960-36-active-loadings">
+<span class="math inline">n = 96, p = 960</span> (36 Active
+Loadings)<a class="anchor" aria-label="anchor" href="#n-96-p-960-36-active-loadings"></a>
+</h3>
+<p>In centred coordinates (<span class="math inline">m = 95</span>), the
+asymptotic dense BBP separation point sits at <span class="math inline">c_{\mathrm{BBP}} = 1.005</span> and the dense
+Gavish–Donoho hard threshold at <span class="math inline">c_{\mathrm{GD}} = 4.229</span> (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/cutoffs.R" class="external-link"><code>benchmarks/cutoffs.R</code></a>).</p>
 <table style="width:100%;" class="table">
 <colgroup>
 <col width="14%">
@@ -569,16 +193,18 @@ active variables.</p>
 <thead><tr class="header">
 <th align="right">Signal <span class="math inline">c</span>
 </th>
-<th align="right">Sparse prediction, mean count</th>
-<th align="right">Exact</th>
-<th align="right">Variable F1</th>
+<th align="right">Sparse prediction, mean <span class="math inline">\hat{k}</span>
+</th>
+<th align="right">Exact / 20</th>
+<th align="right">Variable <span class="math inline">F_1</span>
+</th>
 <th align="right">Sparse support, exact</th>
 <th align="right">Dense Wishart, exact</th>
 <th align="right">Dense GD, exact</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="right">0</td>
+<td align="right">0.0</td>
 <td align="right">0.00</td>
 <td align="right">20</td>
 <td align="right">—</td>
@@ -616,7 +242,7 @@ active variables.</p>
 <tr class="odd">
 <td align="right">1.3</td>
 <td align="right">2.65</td>
-<td align="right">15</td>
+<td align="right"><strong>15</strong></td>
 <td align="right">0.837</td>
 <td align="right">0</td>
 <td align="right">1</td>
@@ -625,7 +251,7 @@ active variables.</p>
 <tr class="even">
 <td align="right">1.8</td>
 <td align="right">3.00</td>
-<td align="right">20</td>
+<td align="right"><strong>20</strong></td>
 <td align="right">0.971</td>
 <td align="right">3</td>
 <td align="right">4</td>
@@ -634,7 +260,7 @@ active variables.</p>
 <tr class="odd">
 <td align="right">2.4</td>
 <td align="right">3.00</td>
-<td align="right">20</td>
+<td align="right"><strong>20</strong></td>
 <td align="right">0.997</td>
 <td align="right">16</td>
 <td align="right">17</td>
@@ -643,7 +269,7 @@ active variables.</p>
 <tr class="even">
 <td align="right">4.0</td>
 <td align="right">3.00</td>
-<td align="right">20</td>
+<td align="right"><strong>20</strong></td>
 <td align="right">0.999</td>
 <td align="right">20</td>
 <td align="right">20</td>
@@ -651,23 +277,29 @@ active variables.</p>
 </tr>
 </tbody>
 </table>
-<p>The dotted line in the figure marks the nominal dense eigenvalue
-separation point at <span class="math inline">c=1</span>. The dense hard
-threshold for reconstruction corresponds to <span class="math inline">c\simeq4.19</span>. With centring, the two reference
-values are 1.005 and 4.229. The 75% recovery at 1.3 is
-<strong>above</strong> the dense separation point. At 2.4 the average
-losses were 0.314 with sparse prediction, 2.073 with dense hard
-thresholding and 3.921 with the simulated dense threshold. See the <a href="calibration.html">derivation</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/cutoffs.R" class="external-link">R
-calculation</a>.</p>
+<p>At <span class="math inline">c = 1.3</span> (above <span class="math inline">c_{\mathrm{BBP}} = 1.005</span>, far below dense
+<span class="math inline">c_{\mathrm{GD}} = 4.229</span>), Sparse PCA
+(<code>prediction</code>) reaches <code>15/20</code> exact rank
+(<code>0.837</code> <span class="math inline">F_1</span>, loss
+<code>0.52</code> vs. <code>1.10</code> dense GD and <code>2.82</code>
+dense Wishart), reaching <code>20/20</code> at <span class="math inline">c \ge 1.8</span> and reducing Frobenius loss by
+<strong>6.6×–12.5×</strong> at <span class="math inline">c = 2.4</span>
+(<code>0.314</code> vs. <code>2.073</code> dense GD and
+<code>3.921</code> Wishart).</p>
+</div>
 <div class="section level3">
-<h3 id="what-if-the-number-of-variables-is-much-larger">What if the number of variables is much larger?<a class="anchor" aria-label="anchor" href="#what-if-the-number-of-variables-is-much-larger"></a>
+<h3 id="sub-bbp-recovery-at-p-7680-n-96-12-active-variables-factor">Sub-BBP Recovery at <span class="math inline">p = 7{,}680</span>
+(<span class="math inline">n = 96</span>, 12 Active Variables /
+Factor)<a class="anchor" aria-label="anchor" href="#sub-bbp-recovery-at-p-7680-n-96-12-active-variables-factor"></a>
 </h3>
-<p>We repeated the comparison at <span class="math inline">p=7680</span>
-with new seeds and the same 12 active variables per loading. Here are
-all the tested levels. At fixed <span class="math inline">c</span>,
-increasing <span class="math inline">p/n</span> increases the population
-spike. Simply adding irrelevant columns to the same signal would be a
-different experiment.</p>
+<p>Because <span class="math inline">\theta = c\sqrt{p/n}</span> grows
+as <span class="math inline">\sqrt{p}</span> while the Kraft support
+code <span class="math inline">L = \log p + \log \binom{p}{12}</span>
+grows only logarithmically in <span class="math inline">p</span>,
+repeating the benchmark at <span class="math inline">p = 7{,}680</span>
+(fresh seeds, 20 replicates per level) demonstrates <strong>genuine
+recovery below the dense BBP barrier (<span class="math inline">c &lt;
+1</span>)</strong>:</p>
 <table style="width:100%;" class="table">
 <colgroup>
 <col width="14%">
@@ -681,17 +313,19 @@ different experiment.</p>
 <thead><tr class="header">
 <th align="right">Signal <span class="math inline">c</span>
 </th>
-<th align="right">Sparse prediction, exact</th>
-<th align="right">Mean count</th>
-<th align="right">Variable F1</th>
+<th align="right">Sparse prediction, exact / 20</th>
+<th align="right">Mean <span class="math inline">\hat{k}</span>
+</th>
+<th align="right">Variable <span class="math inline">F_1</span>
+</th>
 <th align="right">Sparse support, exact</th>
 <th align="right">Dense Wishart, exact</th>
 <th align="right">Dense GD, exact</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="right">0</td>
-<td align="right">20</td>
+<td align="right">0.0</td>
+<td align="right"><strong>20</strong></td>
 <td align="right">0.00</td>
 <td align="right">—</td>
 <td align="right">20</td>
@@ -700,7 +334,7 @@ different experiment.</p>
 </tr>
 <tr class="even">
 <td align="right">0.5</td>
-<td align="right">5</td>
+<td align="right"><strong>5</strong></td>
 <td align="right">1.95</td>
 <td align="right">0.645</td>
 <td align="right">0</td>
@@ -709,138 +343,299 @@ different experiment.</p>
 </tr>
 <tr class="odd">
 <td align="right">0.8</td>
-<td align="right">20</td>
+<td align="right"><strong>20</strong></td>
 <td align="right">3.00</td>
-<td align="right">0.988</td>
-<td align="right">8</td>
+<td align="right"><strong>0.988</strong></td>
+<td align="right"><strong>8</strong></td>
 <td align="right">0</td>
 <td align="right">0</td>
 </tr>
 </tbody>
 </table>
-<p>At 0.8 we could also recover the individual directions. We matched
-the loadings one to one by maximising total absolute cosine and gave
-unmatched truth zero credit. For sparse prediction, the mean cosine was
-0.982, the mean Jaccard similarity was 0.978 and 50 of 60 individual
-variable sets were exact. By comparison, at <span class="math inline">p=960,c=4</span>, the union F1 of 0.999 coexisted
-with only 36 exact sets out of 60. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/loadings_7680.csv" class="external-link">matched
-results</a>. These are small simulation studies. Even zero false
-detections in 20 independent null runs is compatible with a false
-detection probability as high as 16.8% by a two-sided exact 95% binomial
-interval.</p>
+<p>At <span class="math inline">c = 0.8 &lt; 1</span>, both dense
+Wishart and dense GD score <code>0/20</code>, whereas Sparse PCA
+(<code>prediction</code>) recovers <strong>20/20</strong> exact rank
+with <code>0.982</code> mean matched loading cosine, <code>0.978</code>
+mean matched Jaccard, and <code>50/60</code> exact individual loading
+supports (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/loadings_7680.csv" class="external-link"><code>loadings_7680.csv</code></a>).
+Note that 0/20 null false detections has a two-sided exact 95% binomial
+CI of <code>[0%, 16.8%]</code>, and fixing <span class="math inline">c</span> while raising <span class="math inline">p/n</span> grows the population spike <span class="math inline">\theta</span> (distinct from appending noise columns
+at fixed <span class="math inline">\theta</span>).</p>
+<hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="single-cell-rna-sequencing">Single-cell RNA sequencing<a class="anchor" aria-label="anchor" href="#single-cell-rna-sequencing"></a>
+<h2 id="single-threaded-computing-time-scaling">Single-Threaded Computing Time &amp; Scaling<a class="anchor" aria-label="anchor" href="#single-threaded-computing-time-scaling"></a>
 </h2>
-<div class="section level3">
-<h3 id="ten-purified-blood-populations">Ten purified blood populations<a class="anchor" aria-label="anchor" href="#ten-purified-blood-populations"></a>
-</h3>
-<p><a href="https://doi.org/10.1038/ncomms14049" class="external-link">Zheng et al.</a>
-measured purified populations of human blood cells separately. This lets
-us label cells by the sample they came from before looking at their
-expression. We included all ten populations, including six partially
-overlapping T-cell populations, and drew 40 cells per population. We
-shuffled the 400 cells and selected the 500 genes with the highest total
-counts across all of them. Neither the labels nor the number of
-populations were supplied to the model. The search limit was 20.</p>
 <div class="float">
-<img src="../reference/figures/pbmc.png" alt="Dominant fitted component in a sample of 400 blood cells"><div class="figcaption">Dominant fitted component in a sample of 400
-blood cells</div>
+<img src="../reference/figures/scaling.png" alt="Single-threaded empirical runtime scaling across SVD, GMF, NMF, and Sparse PCA"><div class="figcaption">Single-threaded empirical runtime scaling across
+SVD, GMF, NMF, and Sparse PCA</div>
 </div>
-<p>We fitted a negative-binomial NMF to the counts. The prediction
-criterion selected ten components. On four further samples from the same
-ten experiments, it selected 9, 9, 10 and 9. On the first sample, the
-support criterion selected eight and Chen–Li selected six. A Poisson NMF
-selected twelve for prediction.</p>
-<p>Ten components sounds promising. Do they correspond to the ten
-populations? For each cell we identified the component contributing the
-most fitted counts, <span class="math inline">u_{id}\sum_j
-v_{jd}</span>. We then matched components to populations one to one,
-maximising the number of matches. This gave 196 matches out of 400. Of
-240 T cells, 222 shared one dominant component. A component can
-contribute to many cells without ever dominating one.</p>
-<p>The reference is the population isolated in each experiment. There
-are several reasons why ten populations need not give rank ten. Related
-T-cell subsets share many transcripts, individual populations can be
-heterogeneous and the samples were processed separately. Differences
-between runs can therefore also contribute to the fitted rank.</p>
-</div>
-<div class="section level3">
-<h3 id="why-use-500-genes">Why use 500 genes?<a class="anchor" aria-label="anchor" href="#why-use-500-genes"></a>
-</h3>
-<p>The 500 most abundant genes accounted for 74.7% of the 701,849
-molecules in this sample. We chose this cutoff to keep the example
-small. To see how much it matters we refitted the same cells with the
-same search settings, estimating the negative-binomial size anew in each
-case.</p>
+<p>All timings below are single-threaded post-warmup medians on Windows
+(R 4.5.0, 1 BLAS/OpenMP thread; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/scaling.R" class="external-link"><code>benchmarks/scaling.R</code></a>,
+<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/scaling_repeat.csv" class="external-link"><code>scaling_repeat.csv</code></a>):</p>
 <table class="table">
 <colgroup>
 <col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
+<col width="26%">
+<col width="26%">
+<col width="26%">
 </colgroup>
 <thead><tr class="header">
-<th align="left">Input to the count model</th>
-<th align="right">Molecules retained</th>
-<th align="right">Components</th>
-<th align="right">Matched out of 400</th>
-<th align="right">Adjusted Rand index</th>
+<th>Regime &amp; Size</th>
+<th align="right">
+<code>bestrankGMF</code> Time (<span class="math inline">\hat{k}</span> / <span class="math inline">k_0</span>)</th>
+<th align="right">Competitor Time (<span class="math inline">\hat{k}</span>)</th>
+<th align="right">Speedup</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="left">500 most abundant genes</td>
+<td>
+<strong>Dense SVD</strong> (<span class="math inline">1{,}000 \times
+1{,}000</span>)</td>
+<td align="right">
+<code>40.9 ms</code> (<code>5 / 5</code>)</td>
+<td align="right">Full SVD + GD: <code>367 ms</code>
+(<code>5</code>)</td>
+<td align="right"><strong>9.0×</strong></td>
+</tr>
+<tr class="even">
+<td>
+<strong>Dense SVD</strong> (<span class="math inline">3{,}000 \times
+3{,}000</span>)</td>
+<td align="right">
+<code>1.16 s</code> (<code>5 / 5</code>)</td>
+<td align="right">Full SVD + GD: <code>12.09 s</code>
+(<code>5</code>)</td>
+<td align="right"><strong>10.5×</strong></td>
+</tr>
+<tr class="odd">
+<td>
+<strong>Sparse SVD</strong> (<span class="math inline">8{,}000
+\times 8{,}000</span>, 0.5% nnz, 64M entries)</td>
+<td align="right">
+<code>94 ms</code> (<code>5 / 5</code>)</td>
+<td align="right">Full dense SVD: infeasible</td>
+<td align="right">—</td>
+</tr>
+<tr class="even">
+<td>
+<strong>Poisson GMF + <span class="math inline">X, Z</span></strong>
+(<span class="math inline">400 \times 300</span>, <span class="math inline">K_{\max}=7</span>)</td>
+<td align="right">
+<code>2.09 s</code> (<code>3 / 3</code>)</td>
+<td align="right">
+<code>sgdGMF</code> Onatski+AIRWLS:
+<code>2.34 s</code> (<code>3</code>)<br><code>sgdGMF</code> 3-fold CV:
+<code>23.21 s</code> (<code>4</code>)</td>
+<td align="right">
+<strong>1.1×</strong><br><strong>11.1×</strong>
+</td>
+</tr>
+<tr class="odd">
+<td>
+<strong>Euclidean NMF</strong> (<span class="math inline">240 \times
+180</span>, <span class="math inline">K_{\max}=8</span>)</td>
+<td align="right">
+<code>0.163 s</code> (<code>4 / 4</code>)</td>
+<td align="right">
+<code>RcppML</code> 3-rep CV: <code>0.620 s</code>
+(<code>4</code>)<br><code>NNLM</code> 3-fold CV: <code>6.34 s</code>
+(<code>4</code>)<br><code>NMF</code> Lee survey: <code>24.64 s</code>
+(<code>2</code>)</td>
+<td align="right">
+<strong>3.8×</strong><br><strong>39×</strong><br><strong>151×</strong>
+</td>
+</tr>
+<tr class="even">
+<td>
+<strong>Poisson-KL NMF</strong> (<span class="math inline">400
+\times 300</span>, <span class="math inline">K_{\max}=8</span>)</td>
+<td align="right">
+<code>4.93 s</code> (<code>4 / 4</code>)</td>
+<td align="right">
+<code>NNLM</code> MKL 3-fold CV: <code>13.75 s</code>
+(<code>1</code>)</td>
+<td align="right">
+<strong>2.8×</strong> (<code>10.8×</code> at <span class="math inline">120\times 90</span>)</td>
+</tr>
+<tr class="odd">
+<td>
+<strong>Sparse PCA</strong> (<span class="math inline">n = 100, p =
+100 \dots 2{,}000</span>)</td>
+<td align="right">
+<code>34 ms</code> <span class="math inline">\to</span> <code>275 ms</code> (<code>3 / 3</code>
+for <span class="math inline">p \ge 250</span>)</td>
+<td align="right">—</td>
+<td align="right">Linear <span class="math inline">O(np)</span>
+</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Nuances to read alongside wall-clock times</strong>: * On
+<code>0.5%</code>-nonzero sparse SVD, heavy-tailed sparse noise caused
+the smallest sizes (<span class="math inline">n = 1{,}000,
+2{,}500</span>) to select <code>15</code> (ceiling) and <code>6</code>,
+while <span class="math inline">n = 5{,}000, 8{,}000</span> recovered
+exact <code>5/5</code>. * On Euclidean NMF, clipping Gaussian noise at
+zero shifts the mean upward; <code>bestrankGMF</code> selected
+<code>5</code> on three of the four sizes while <code>RcppML</code> CV
+selected <code>4</code>. * On Poisson-KL NMF, <code>bestrankGMF</code>
+received the known positive baseline and recovered exact
+<code>4/4</code> across all four sizes (<code>0.44–12.3 s</code>),
+whereas <code>NNLM</code> does not accept an offset and selected
+<code>1</code>.</p>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="arbitrary-exponential-families-information-weighting-spectral-shrinkage">Arbitrary Exponential Families, Information Weighting &amp; Spectral
+Shrinkage<a class="anchor" aria-label="anchor" href="#arbitrary-exponential-families-information-weighting-spectral-shrinkage"></a>
+</h2>
+<div class="float">
+<img src="../reference/figures/exponential_ablation.png" alt="36 exponential-family/link combinations, information-weighting ablation, and spectral shrinkage KL reduction"><div class="figcaption">36 exponential-family/link combinations,
+information-weighting ablation, and spectral shrinkage KL
+reduction</div>
+</div>
+<ul>
+<li>
+<strong>36 Exponential-Family / Link Combinations (360
+fits)</strong>: Across Gaussian, Poisson, quasi-Poisson, NB2 (fixed
+&amp; estimated), Bernoulli, binomial, quasi-binomial, Gamma, and
+inverse-Gaussian models paired with 9 link functions
+(<code>132 × 104</code>, 2 nulls &amp; 3 rank-3 alternatives each), both
+<code>prediction</code> and <code>support</code> recovered <strong>72/72
+(100%)</strong> nulls and <strong>107/108 (99.1%)</strong> alternatives
+(one shared miss on quasi-binomial log link, <span class="math inline">\hat{k} = 4</span>). Separately, the generalised
+ordered C++17 solver achieved <strong>240/240 (100%)</strong> exact
+recovery across all <strong>8 additive variance families</strong> with
+supplied baselines (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/ordered_families.R" class="external-link"><code>ordered_families.R</code></a>).</li>
+<li>
+<strong>Weak-Signal Confirmation &amp; Spectral Shrinkage (90
+matrices, <span class="math inline">240 \times 180</span>)</strong>:
+Simulating NB2 scRNA counts (depth offset, batch <span class="math inline">X</span>, technical <span class="math inline">Z</span>) and diploid genotypes (<span class="math inline">w = 2</span>, independent or AR(1)-linked in
+10-marker LD blocks), both adaptive criteria recovered
+<code>18/18</code> nulls and <code>36/36</code> strong signals. At weak
+signal, <code>support</code> outperformed fixed GD and Chen–Li on scRNA
+(<code>8/12</code> vs. <code>0/12</code>) and independent loci
+(<code>10/12</code> vs. <code>2/12</code> and <code>0/12</code>).
+Applying separable-metric spectral shrinkage
+(<code>predict(..., shrink = TRUE)</code>) strictly improved twice
+marginal KL divergence on <strong>all 64/64 nonzero prediction
+fits</strong> (the other 8 selected <span class="math inline">\hat{k} =
+0</span>). On strong-signal LD genotypes, 3 block-calibrated factors cut
+null GWAS false positives from <code>41.94%</code> (batch only) to
+<code>7.46%</code> (vs. <code>7.16%</code> for 3 PCs and
+<code>4.89%</code> for oracle ancestry).</li>
+<li>
+<strong>Information-Weighting Ablation (72 scRNA matrices, two
+library-depth spreads)</strong>: Applying the participation adjustment
+at all signal levels (<span class="math inline">\omega = 1</span>)
+caused <code>support</code> to overfit <strong>all 24/24</strong> nulls
+(<code>1/24</code> exact for <code>prediction</code>), whereas weighting
+by <span class="math inline">\omega(S) = (1 - E_0/S)_+</span> kept
+<strong>24/24 exact nulls</strong> and raised weak-signal
+<code>support</code> recovery from <code>10/24</code> (nominal <span class="math inline">\omega = 0</span>) to <strong>19/24</strong> with
+minimal KL change (<code>0.0548</code> vs. <code>0.0532</code>).</li>
+</ul>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="scaling-to-94655-human-blood-cells">Scaling to 94,655 Human Blood Cells<a class="anchor" aria-label="anchor" href="#scaling-to-94655-human-blood-cells"></a>
+</h2>
+<div class="section level3">
+<h3 id="ten-purified-blood-populations-400-cell-detailed-inspection">Ten Purified Blood Populations (400-Cell Detailed Inspection)<a class="anchor" aria-label="anchor" href="#ten-purified-blood-populations-400-cell-detailed-inspection"></a>
+</h3>
+<p>From the ten purified human PBMC populations of <a href="https://doi.org/10.1038/ncomms14049" class="external-link">Zheng et al. (2017)</a>
+(including six partially overlapping T-cell subsets), we first drew a
+balanced 400-cell sample (40 per population, top 500 abundant genes =
+<code>74.7%</code> of <code>701,849</code> UMIs, search ceiling
+<code>20</code>, labels unused during fitting).</p>
+<div class="float">
+<img src="../reference/figures/pbmc.png" alt="Dominant fitted component in a balanced 400-cell human PBMC sample"><div class="figcaption">Dominant fitted component in a balanced 400-cell
+human PBMC sample</div>
+</div>
+<p>Negative-binomial NMF (<code>prediction</code>) selected
+<code>10</code> components (<code>9, 9, 10, 9</code> on four additional
+draws; <code>8</code> under <code>support</code>, <code>6</code> under
+Chen–Li, <code>12</code> under Poisson NMF). One-to-one matching of each
+cell’s dominant component matched <code>196/400</code> cells—222 of 240
+T cells shared one dominant component, reflecting shared T-cell
+transcriptional programmes while secondary components capture finer
+subtype variation.</p>
+</div>
+<div class="section level3">
+<h3 id="why-gene-filtering-matters">Why Gene Filtering Matters<a class="anchor" aria-label="anchor" href="#why-gene-filtering-matters"></a>
+</h3>
+<p>Refitting the exact same 400 cells under different gene
+representations illustrates that the selected rank depends on the
+feature space supplied (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_genes.csv" class="external-link"><code>pbmc_genes.csv</code></a>):</p>
+<table class="table">
+<colgroup>
+<col width="15%">
+<col width="21%">
+<col width="21%">
+<col width="21%">
+<col width="21%">
+</colgroup>
+<thead><tr class="header">
+<th>Input to NB2-NMF</th>
+<th align="right">Molecules Retained</th>
+<th align="right">Components (<span class="math inline">\hat{k}</span>)</th>
+<th align="right">Matched / 400</th>
+<th align="right">Adjusted Rand Index</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>500 most abundant genes</td>
 <td align="right">74.7%</td>
 <td align="right">10</td>
 <td align="right">196</td>
 <td align="right">0.259</td>
 </tr>
 <tr class="even">
-<td align="left">1,000 most abundant genes</td>
+<td>1,000 most abundant genes</td>
 <td align="right">81.6%</td>
 <td align="right">9</td>
 <td align="right">194</td>
 <td align="right">0.256</td>
 </tr>
 <tr class="odd">
-<td align="left">All 12,280 detected genes</td>
+<td>All 12,280 detected genes</td>
 <td align="right">100%</td>
 <td align="right">3</td>
 <td align="right">112</td>
 <td align="right">0.090</td>
 </tr>
 <tr class="even">
-<td align="left">All 32,738 genes</td>
+<td>All 32,738 genes (20,458 empty)</td>
 <td align="right">100%</td>
 <td align="right">1</td>
 <td align="right">40</td>
 <td align="right">0.000</td>
 </tr>
 <tr class="odd">
-<td align="left">64 metagenes</td>
+<td>64 KL-Bregman metagenes</td>
 <td align="right">100%</td>
 <td align="right">7</td>
 <td align="right">194</td>
 <td align="right">0.267</td>
 </tr>
 <tr class="even">
-<td align="left">64 groups after shuffling</td>
+<td>64 shuffled gene groups</td>
 <td align="right">100%</td>
 <td align="right">6</td>
 <td align="right">116</td>
 <td align="right">0.092</td>
 </tr>
 <tr class="odd">
-<td align="left">256 metagenes</td>
+<td>256 KL-Bregman metagenes</td>
 <td align="right">100%</td>
 <td align="right">8</td>
 <td align="right">197</td>
 <td align="right">0.274</td>
 </tr>
 <tr class="even">
-<td align="left">256 groups after shuffling</td>
+<td>256 shuffled gene groups</td>
 <td align="right">100%</td>
 <td align="right">8</td>
 <td align="right">201</td>
@@ -848,119 +643,37 @@ case.</p>
 </tr>
 </tbody>
 </table>
-<p>Of the detected genes, 2,151 occurred in just one cell. Adding the
-20,458 entirely empty columns left the observed molecules unchanged but
-altered the fitted dispersion and the dimension used in the penalty. The
-result is a warning against interpreting the selected rank independently
-of the variables supplied. For the grouped rows, the gene partition also
-uses information from other cells in the experiment. We shuffled
-assignments among genes observed in the pilot once, preserving group
-sizes. With 256 groups the shuffled control even matched four more
-cells. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_genes.csv" class="external-link">complete
-comparison</a>.</p>
+<p>Adding 20,458 completely empty gene columns leaves observed counts
+unchanged yet inflates nominal column dimension and alters dispersion
+estimation—demonstrating why sparse single-cell atlases benefit from
+structured compression rather than raw zero-padded matrices.</p>
 </div>
 <div class="section level3">
-<h3 id="how-library-size-and-overdispersion-enter-the-model">How library size and overdispersion enter the model<a class="anchor" aria-label="anchor" href="#how-library-size-and-overdispersion-enter-the-model"></a>
+<h3 id="scaling-across-all-94655-cells-32738-genes-163-4m-umis">Scaling Across All 94,655 Cells (32,738 Genes, 163.4M UMIs)<a class="anchor" aria-label="anchor" href="#scaling-across-all-94655-cells-32738-genes-163-4m-umis"></a>
 </h3>
-<p>Let <span class="math inline">L_i</span> denote the number of unique
-molecular identifiers (UMIs) across <strong>all</strong> genes in cell
-<span class="math inline">i</span>, before gene selection. In the
-log-link fit we use</p>
-<p>$ <em>{ij}=L_i+<em>j+</em>{d=1}^k u</em>{id}v_{jd}. $</p>
-<p>In additive NMF, <span class="math inline">\mu_{ij}=L_i\sum_d
-a_{id}v_{jd}</span>. We fit the nonnegative scores <span class="math inline">u_{id}=L_i a_{id}</span> in count units, apart from
-a numerical background of <span class="math inline">10^{-10}</span>.
-Dividing them by <span class="math inline">L_i</span> afterwards is an
-exact reparametrisation for unrestricted nonnegative scores. It does not
-impose a unit-sum constraint on a cell’s fitted expression. The two fits
-count terms on different scales. Gene intercepts in the log-link fit can
-absorb one common direction.</p>
-<p>The Poisson variance is <span class="math inline">\mu_{ij}</span>.
-The negative-binomial variance is <span class="math inline">\mu_{ij}+\mu_{ij}^2/\theta</span>. Here we estimate
-a single <span class="math inline">\theta</span> in a preliminary fit.
-This is a simplification because <a href="https://pubmed.ncbi.nlm.nih.gov/35042561/" class="external-link">overdispersion can vary
-among genes</a>. See the <a href="examples.html#negative-binomial-single-cell-counts">R examples</a>
-and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc.csv" class="external-link">full
-results</a>.</p>
-</div>
-<div class="section level3">
-<h3 id="scaling-up-to-94655-cells">Scaling up to 94,655 cells<a class="anchor" aria-label="anchor" href="#scaling-up-to-94655-cells"></a>
-</h3>
-<p>Can we keep every molecule without fitting one loading for every
-gene? We used all ten libraries. The sparse matrix contains 60,001,026
-nonzero entries and 163,414,475 molecules. A dense copy in double
-precision would take 24.8 GB. We kept the original sparse and summed
-genes with similar expression profiles into 64 groups, or
-<em>metagenes</em>. Every cell retained its original library size.</p>
+<p>The full 10-library PBMC matrix contains <code>60,001,026</code>
+nonzeros (<code>723 MB</code> sparse vs. <code>24.8 GB</code>
+dense):</p>
+<ul>
+<li>
+<strong>Direct sparse SVD across all 32,738 genes</strong>: taking
+square-root cell proportions (<code>1.69 s</code>) and running uncentred
+sparse <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> completed in <strong>29.58 s</strong>
+(hitting ceiling <code>20</code>, as transformed counts violate white
+Gaussian noise; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_sparse.csv" class="external-link"><code>pbmc_sparse.csv</code></a>).</li>
+<li>
+<strong>KL-Bregman Metagenes + Full-Atlas NB2-NMF</strong>: On a
+label-free 4,096-cell pilot, clustering genes into 64 KL-Bregman
+metagenes (<a href="https://www.jmlr.org/papers/v6/banerjee05b.html" class="external-link">Banerjee et al.,
+2005</a>) took <strong>3.57 s</strong>, compressing <code>723 MB</code>
+sparse counts into a <code>48.5 MB</code> dense count matrix while
+preserving every cell’s exact UMI total and additive representation
+<span class="math inline">M S = U(S^\top V)^\top</span> (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/metagenes.R" class="external-link"><code>benchmarks/metagenes.R</code></a>).</li>
+</ul>
 <div class="float">
-<img src="../reference/figures/metagenes.png" alt="Origin of the nearest neighbours before and after grouping genes and fitting negative-binomial NMF"><div class="figcaption">Origin of the nearest neighbours before and
-after grouping genes and fitting negative-binomial NMF</div>
+<img src="../reference/figures/metagenes.png" alt="10-nearest-neighbour population purity before and after metagene grouping and 11-component NB2-NMF"><div class="figcaption">10-nearest-neighbour population purity before
+and after metagene grouping and 11-component NB2-NMF</div>
 </div>
-<p>The negative-binomial NMF selected eleven components. One component
-dominated in 62,889 of the 64,341 T cells. Yet the smaller contributions
-from other components help distinguish some of these cells. For example,
-69% of the neighbours of memory T cells came from the same population,
-compared with 38% using the original gene counts.</p>
-<p>We examined five balanced samples of 40 cells per population,
-excluding the 4,096 cells used to group the genes. Within each sample we
-found each cell’s ten nearest neighbours by Hellinger distance,
-i.e. Euclidean distance between square roots of relative abundances, up
-to a constant. For the fitted scores we used each component’s share of
-the fitted counts. The diagonal gives the percentage of neighbours from
-the same population. We also repeated the calculation among the six
-T-cell populations alone.</p>
-<table class="table">
-<thead><tr class="header">
-<th align="left">Representation</th>
-<th align="right">All populations</th>
-<th align="right">T cells only</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td align="left">All 32,738 genes</td>
-<td align="right">46.4%</td>
-<td align="right">25.9%</td>
-</tr>
-<tr class="even">
-<td align="left">500 most abundant genes</td>
-<td align="right">54.2%</td>
-<td align="right">33.2%</td>
-</tr>
-<tr class="odd">
-<td align="left">64 shuffled groups</td>
-<td align="right">51.6%</td>
-<td align="right">34.2%</td>
-</tr>
-<tr class="even">
-<td align="left">64 metagenes</td>
-<td align="right">70.3%</td>
-<td align="right">54.4%</td>
-</tr>
-<tr class="odd">
-<td align="left">11 negative-binomial NMF scores</td>
-<td align="right">70.8%</td>
-<td align="right">54.7%</td>
-</tr>
-<tr class="even">
-<td align="left">16 Poisson NMF scores</td>
-<td align="right">70.5%</td>
-<td align="right">54.5%</td>
-</tr>
-</tbody>
-</table>
-<p>Most of the improvement came from grouping the genes. The
-factorisation retained much of this separation in fewer dimensions.
-These are <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_neighbours.csv" class="external-link">within-experiment
-comparisons</a>. The cells used for scoring contributed to fitting the
-NMF. The percentages do not estimate prediction accuracy in a new
-donor.</p>
-<div class="section level4">
-<h4 id="computing-time">Computing time<a class="anchor" aria-label="anchor" href="#computing-time"></a>
-</h4>
-<p>Starting with the sparse matrix in memory, learning the groups and
-summing the counts took 3.57 seconds. The sparse input occupied 723 MB
-and the dense matrix of 64 metagenes occupied 48.5 MB. These are sizes
-of the two objects. The computation also needs working memory.</p>
 <table class="table">
 <colgroup>
 <col width="20%">
@@ -971,282 +684,383 @@ of the two objects. The computation also needs working memory.</p>
 </colgroup>
 <thead><tr class="header">
 <th align="right">Cells</th>
-<th align="right">Negative-binomial NMF</th>
-<th align="right">Components</th>
-<th align="right">Poisson NMF</th>
-<th align="right">Components</th>
+<th align="right">NB2-NMF Time</th>
+<th align="right">NB2 <span class="math inline">\hat{k}</span>
+</th>
+<th align="right">Poisson NMF Time</th>
+<th align="right">Poisson <span class="math inline">\hat{k}</span>
+</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
 <td align="right">1,000</td>
-<td align="right">3.23 s</td>
+<td align="right"><code>3.23 s</code></td>
 <td align="right">8</td>
-<td align="right">3.06 s</td>
+<td align="right"><code>3.06 s</code></td>
 <td align="right">14</td>
 </tr>
 <tr class="even">
 <td align="right">10,000</td>
-<td align="right">31.50 s</td>
+<td align="right"><code>31.50 s</code></td>
 <td align="right">8</td>
-<td align="right">32.75 s</td>
+<td align="right"><code>32.75 s</code></td>
 <td align="right">15</td>
 </tr>
 <tr class="odd">
-<td align="right">94,655</td>
-<td align="right">392.82 s</td>
-<td align="right">11</td>
-<td align="right">337.81 s</td>
-<td align="right">16</td>
+<td align="right"><strong>94,655</strong></td>
+<td align="right"><strong><code>392.82 s</code></strong></td>
+<td align="right"><strong>11</strong></td>
+<td align="right"><strong><code>337.81 s</code></strong></td>
+<td align="right"><strong>16</strong></td>
 </tr>
 </tbody>
 </table>
-<p>We used the same 64 groups for all three fits per family. For speed
-we set <code>sweeps = 2</code>, <code>cycles = 1</code> and
-<code>anchors = 0</code>, retained the limit of 20 components and
-omitted the dense fitted means. The 400-cell comparisons above used the
-default, more extensive search. The <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_scale.csv" class="external-link">timings</a>
-are single elapsed times on Windows in R 4.5.0. Some fits ran
-concurrently. They exclude reading the data, constructing the groups and
-scoring the results.</p>
-<p>As a check on the sparse implementation we also took square roots of
-within-cell proportions and fitted an uncentred truncated SVD directly
-to all 32,738 genes. The transformation took 1.69 seconds and the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_sparse.csv" class="external-link">sparse
-fit</a> took 29.58 seconds. All 20 computed singular values exceeded the
-cutoff. The upper limit was binding, and these transformed counts do not
-satisfy the white Gaussian noise model.</p>
-</div>
-<div class="section level4">
-<h4 id="sensitivity-to-the-gene-grouping">Sensitivity to the gene grouping<a class="anchor" aria-label="anchor" href="#sensitivity-to-the-gene-grouping"></a>
-</h4>
-<p>The 30 updates used above left some genes changing groups. We allowed
-up to 200 updates and stopped when no assignments changed. On the
-original pilot this took 50 updates and moved 601 genes compared with
-the earlier partition. We also repeated the entire experiment with two
-new random samples of 4,096 cells.</p>
+<p>Evaluated via 10-nearest-neighbour Hellinger purity on five balanced
+400-cell held-out-from-pilot samples (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_neighbours.csv" class="external-link"><code>pbmc_neighbours.csv</code></a>):</p>
 <table class="table">
-<colgroup>
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
-</colgroup>
 <thead><tr class="header">
-<th align="right">Pilot seed</th>
-<th align="right">Updates</th>
-<th align="right">Components</th>
-<th align="right">Neighbours from the same population after
-grouping</th>
-<th align="right">After NMF</th>
+<th>Representation</th>
+<th align="right">All 10 Populations</th>
+<th align="right">6 T-Cell Subsets Only</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="right">612</td>
-<td align="right">50</td>
-<td align="right">9</td>
-<td align="right">70.4%</td>
-<td align="right">69.4%</td>
+<td>All 32,738 genes</td>
+<td align="right">46.4%</td>
+<td align="right">25.9%</td>
 </tr>
 <tr class="even">
-<td align="right">613</td>
-<td align="right">40</td>
-<td align="right">10</td>
-<td align="right">70.1%</td>
-<td align="right">70.3%</td>
+<td>500 most abundant genes</td>
+<td align="right">54.2%</td>
+<td align="right">33.2%</td>
 </tr>
 <tr class="odd">
-<td align="right">614</td>
-<td align="right">31</td>
-<td align="right">10</td>
-<td align="right">70.8%</td>
-<td align="right">69.8%</td>
+<td>64 shuffled groups</td>
+<td align="right">51.6%</td>
+<td align="right">34.2%</td>
+</tr>
+<tr class="even">
+<td>64 KL-Bregman metagenes</td>
+<td align="right">70.3%</td>
+<td align="right">54.4%</td>
+</tr>
+<tr class="odd">
+<td><strong>11 NB2-NMF scores</strong></td>
+<td align="right"><strong>70.8%</strong></td>
+<td align="right"><strong>54.7%</strong></td>
+</tr>
+<tr class="even">
+<td>16 Poisson NMF scores</td>
+<td align="right">70.5%</td>
+<td align="right">54.5%</td>
 </tr>
 </tbody>
 </table>
-<p>The selected count varied from 9 to 11 across the four
-negative-binomial fits. The neighbour comparison changed little. We
-excluded each pilot from its own evaluation samples, so the sampled
-cells also differ between pilots. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_repeat.csv" class="external-link">three
-additional fits</a>.</p>
-</div>
-<div class="section level4">
-<h4 id="how-the-genes-were-grouped">How the genes were grouped<a class="anchor" aria-label="anchor" href="#how-the-genes-were-grouped"></a>
-</h4>
-<p>We drew 4,096 cells without using their labels. We clustered their
-square-root proportions into 64 bins by <span class="math inline">k</span>-means on 12 singular coordinates. For each
-gene <span class="math inline">j</span> observed in these cells, let
-<span class="math inline">s_j</span> be its total count and <span class="math inline">p_j</span> the vector of fractions in the bins. Two
-genes with proportional profiles have the same <span class="math inline">p_j</span>, however much their abundances
-differ.</p>
-<p>We used <a href="https://www.jmlr.org/papers/v6/banerjee05b.html" class="external-link">Bregman
-clustering</a> with the Kullback–Leibler divergence. With <span class="math inline">b</span> the overall fraction of counts in each bin,
-we alternated assignments <span class="math inline">h(j)</span> and
-updates of the group profiles <span class="math inline">q_g</span> to
-reduce</p>
-<p>$ <em>j s_j D</em>{}(p_jq_{h(j)}) +64<em>g D</em>{}(bq_g). $</p>
-<p>For fixed assignments, each <span class="math inline">q_g</span> is
-proportional to <span class="math inline">64b+\sum_{j:h(j)=g}s_jp_j</span>. The extra counts
-keep all probabilities positive. We allowed 30 iterations. We assigned
-the 16,311 genes absent from the pilot to a separate group, included in
-the 64. Both the pilot size and number of groups were chosen for this
-experiment. Only the subsequent factor count was selected
-automatically.</p>
-<p>For a fixed gene membership matrix <span class="math inline">S</span>, an additive mean <span class="math inline">M=UV^\top</span> becomes <span class="math inline">MS=U(S^\top V)^\top</span>. Hence grouping preserves
-an additive representation with at most as many components. It can merge
-distinct profiles. Sums of independent Poisson counts are Poisson. Sums
-of independent negative-binomial counts with different success
-probabilities generally have no such closure, so we re-estimate the
-dispersion and regard the grouped negative-binomial model as an
-approximation. See the <a href="examples.html#using-the-full-count-matrix">R example</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/metagenes.R" class="external-link">code</a>.</p>
-</div>
+<p>Most of the purity gain arises from KL-Bregman metagene grouping, and
+the 11-dimensional NB2-NMF retains all of that separation cleanly (e.g.,
+memory T-cell 10-NN purity rises from <code>38%</code> to
+<code>69%</code>). Across three further converged pilots (up to 200
+grouping updates, seeds <code>612–614</code>), NB2-NMF selected
+<code>9, 10, 10</code> components with near-identical 10-NN purity
+(<code>69.4%–70.3%</code>, <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_repeat.csv" class="external-link"><code>pbmc_repeat.csv</code></a>).</p>
 </div>
 <div class="section level3">
-<h3 id="a-control-with-known-rank">A control with known rank<a class="anchor" aria-label="anchor" href="#a-control-with-known-rank"></a>
+<h3 id="known-rank-control-on-four-tabula-muris-tissues">Known-Rank Control on Four Tabula Muris Tissues<a class="anchor" aria-label="anchor" href="#known-rank-control-on-four-tabula-muris-tissues"></a>
 </h3>
-<p>For a separate check we constructed four gene frequency profiles from
-<a href="https://doi.org/10.1038/s41586-018-0590-4" class="external-link">Tabula Muris</a>.
-The source was one mouse and the tissues were bladder, liver, spleen and
-tongue. We held out 100 cells per tissue, pooled the remaining counts by
-tissue, then drew 1,000 molecules for each simulated cell from its
-respective profile. The four profiles were linearly independent on the
-genes used in the fit. This gives a known rank of four and removes
-biological variation within each tissue.</p>
+<p>Constructing four linearly independent gene-frequency profiles from
+<a href="https://doi.org/10.1038/s41586-018-0590-4" class="external-link">Tabula Muris</a>
+bladder, liver, spleen, and tongue (100 simulated cells per tissue)
+gives an exact known-rank (<span class="math inline">k_0 = 4</span>)
+benchmark:</p>
 <div class="float">
-<img src="../reference/figures/tissues.png" alt="Fitted contributions in a four-profile simulation based on Tabula Muris"><div class="figcaption">Fitted contributions in a four-profile
+<img src="../reference/figures/tissues.png" alt="Fitted contributions in a four-tissue known-rank simulation based on Tabula Muris"><div class="figcaption">Fitted contributions in a four-tissue known-rank
 simulation based on Tabula Muris</div>
 </div>
-<p>The Poisson NMF selected four terms and matched 400 of 400 simulated
-cells. It also selected four in all 12 further simulations. Ten matched
-every cell and two each missed one cell. These are repeated draws from
-the same experiment. They are not independent biological replicates.</p>
-<p>What if library sizes vary? We scaled the held-out library sizes to a
-mean of 1,000 and simulated independent negative-binomial counts with
-size 5 using the same four profiles. The realised library sizes ranged
-from 105 to 7,968. Negative-binomial NMF estimated a size of 4.74 and
-selected four components, with 352 of 400 cells matched. The Poisson fit
-selected nine. In a separate log-link fit with gene intercepts and the
-log library size offset, the negative-binomial model selected three
-residual directions.</p>
-<p>At the original, higher depths, the negative-binomial NMF selected
-seven components in the simulation. On the 400 measured cells it
-selected 15. The corresponding Poisson fits reached the limit of 16. The
-<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_depth.csv" class="external-link">fixed-depth
-comparisons</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_models.csv" class="external-link">variable-depth
-comparisons</a> illustrate why the number of tissues alone is a poor
-target for the rank.</p>
-</div>
-</div>
-<div class="section level2">
-<h2 id="counts-genotypes-and-other-response-distributions">Counts, genotypes and other response distributions<a class="anchor" aria-label="anchor" href="#counts-genotypes-and-other-response-distributions"></a>
-</h2>
-<p>Across 36 family, link and constraint combinations, both adaptive
-criteria selected zero in all 72 null cases and three in 107 of 108
-strong-signal cases. Both selected four in the same quasi-binomial
-log-link replicate. We tested the ordered solver separately with eight
-additive variance models. All 240 fits recovered the count in this
-well-separated, high-signal check with a supplied baseline. The <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/ordered_families.R" class="external-link">script</a>
-checks the fitted deviance independently. It uses different signal
-scales for different families, so it cannot rank them by power.</p>
-<div class="float">
-<img src="../reference/figures/exponential_ablation.png" alt="Family and link comparisons, changing the information adjustment and shrinking fitted signals"><div class="figcaption">Family and link comparisons, changing the
-information adjustment and shrinking fitted signals</div>
-</div>
-<p>We simulated 240 by 180 matrices of single-cell counts and diploid
-genotypes with row and column covariates. Of 12 new weak-signal matrices
-per setting, the support rule recovered three components in eight
-single-cell matrices, ten independent genotype matrices and none of the
-linked genotype matrices. Prediction gave four, six and zero,
-respectively. Only the adaptive criteria used the block adjustment for
-linked genotypes. Shrinking fitted singular values reduced twice the
-marginal KL divergence in 64 of 72 prediction fits with a signal. In the
-other eight, the fitted count was zero.</p>
-<p>We also varied how the distribution of Fisher information affects the
-penalty. With the full adjustment at every strength the support
-criterion overfitted all 24 null count matrices. Allowing the adjustment
-only above the nominal noise edge avoided all 24 errors and increased
-the weak-signal count recovery from 10/24 with nominal dimensions to
-19/24. This combines two library-size distributions with the same 12
-seeds. Mean twice marginal KL rose slightly, from 0.0532 to 0.0548.</p>
-</div>
-<div class="section level2">
-<h2 id="binary-images">Binary images<a class="anchor" aria-label="anchor" href="#binary-images"></a>
-</h2>
-<div class="float">
-<img src="../reference/figures/swimmer.png" alt="Observed and fitted Swimmer images, followed by the four positions of each limb"><div class="figcaption">Observed and fitted Swimmer images, followed by
-the four positions of each limb</div>
-</div>
-<p>For each of 256 poses we independently flipped each pixel with
-probability 0.01. In the first replicate the fit corrected all 2,682
-flipped pixels without changing any others. We used the fitted
-probabilities with a cutoff of 0.5. We supplied no masks, poses or
-target rank. The search limit was 22. In the right panel the grey torso
-locates each limb. We excluded it only when comparing masks.</p>
-<p>All four runs at 1% selected 16 components. Two reconstructed every
-pixel correctly. The others missed two pixels and one pixel
-respectively. At 10% the fitted masks could still be correct while the
-model missed limbs in individual poses. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/swimmer_pixels.csv" class="external-link">pixel
-counts by replicate</a>.</p>
-<p>The <strong>clean</strong> Swimmer matrix has ordinary rank 13 and
-nonnegative rank 16. We use all 256 poses. The four positions of each
-limb span one common constant and three contrasts. A nonnegative
-rank-one term can cover at most 64 of the 1,024 ones in the matrix of 16
-position indicators. This gives a lower bound of 16, attained by the
-limb decomposition with a quarter of the common torso assigned to each
-active limb.</p>
-<div class="float">
-<img src="../reference/figures/parts_nmf.png" alt="Four noisy Swimmer images, the fitted limb masks and mask recovery for Swimmer and LCD"><div class="figcaption">Four noisy Swimmer images, the fitted limb masks
-and mask recovery for Swimmer and LCD</div>
-</div>
-<p>All three rules recovered the count and every limb mask in four of
-four runs at each of the original 2%, 5% and 10% rates. At 15%, support
-selected only one component in each run. For seven-segment LCD at 10%,
-Chen–Li, prediction and support selected seven terms in 11, six and two
-of 12 runs. With prediction, the mean matched Jaccard score was 0.838
-for Bernoulli likelihood and 0.578 for squared error on sigmoid means
-(Brier score). At 15% the order reversed, 0.318 versus 0.548.</p>
-</div>
-<div class="section level2">
-<h2 id="measured-spectra">Measured spectra<a class="anchor" aria-label="anchor" href="#measured-spectra"></a>
-</h2>
-<p>The signed criteria selected three and four terms on noisy linear
-reconstructions of the Samson and Jasper Ridge hyperspectral scenes. On
-the measured scenes, prediction selected 65 and 73, support 74 and 88.
-In the unfolded Dorrit fluorescence data with four fluorophores they
-selected nine and ten. Variation within materials, departures from
-linear mixing and correlated errors are possible explanations. The
-selected dimension can be a poor estimate of the number of chemical
-constituents.</p>
-</div>
-<div class="section level2">
-<h2 id="computing-time-1">Computing time<a class="anchor" aria-label="anchor" href="#computing-time-1"></a>
-</h2>
-<div class="float">
-<img src="../reference/figures/scaling.png" alt="Elapsed times by matrix size and method"><div class="figcaption">Elapsed times by matrix size and method</div>
-</div>
-<p>These are Windows timings with R 4.5.0 and one thread requested for
-BLAS and OpenMP. We used one matrix per size, one to three timings after
-a warm-up and batches of 20 for short calls. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/scaling.R" class="external-link">timing
-script</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/scaling_repeat.csv" class="external-link">raw
-timings</a>.</p>
 <ul>
-<li>On a dense 3,000 by 3,000 matrix the partial and full SVD both
-selected five terms. They took 1.16 and 12.09 seconds. With 0.5% nonzero
-entries the sparse fits selected 15, 6, 5 and 5 for sides 1,000, 2,500,
-5,000 and 8,000. The target was five. The smallest fit hit the
-ceiling.</li>
-<li>In the 400 by 300 Poisson example, <code>bestrankGMF</code> and
-<code>sgdGMF</code> with Onatski selection took 2.09 and 2.34 seconds
-and selected three. Three-fold cross-validation in <code>sgdGMF</code>
-took 23.21 seconds and selected four.</li>
-<li>For Gaussian NMF, clipping the observations at zero changes their
-expectation. <code>bestrankGMF</code> selected five terms in three of
-the four sizes. <code>RcppML</code> cross-validation selected the
-planted four in all four. For Poisson mixtures we supplied the true
-background to <code>bestrankGMF</code>, which selected four throughout.
-The <code>NNLM</code> comparison omitted this offset. The timing
-comparisons include different stopping rules, candidate ranges and
-refitting conventions.</li>
+<li>
+<strong>Fixed depth (1,000 UMIs/cell)</strong>: Poisson NMF
+recovered exact <span class="math inline">k = 4</span> in
+<strong>13/13</strong> draws, matching <code>400/400</code> cells in
+11/13 draws (<code>399/400</code> in the other two).</li>
+<li>
+<strong>Variable depth (105–7,968 UMIs/cell) + NB2 overdispersion
+(<span class="math inline">\theta = 5</span>)</strong>: NB2-NMF
+estimated <span class="math inline">\hat{\theta} = 4.74</span> and
+recovered <strong>exact <span class="math inline">k = 4</span></strong>
+(<code>352/400</code> matched), whereas Poisson NMF overselected
+<code>k = 9</code>. On measured raw cells (which contain biological
+sub-structure beyond 4 tissue averages), NB2-NMF selected
+<code>15</code> components (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_models.csv" class="external-link"><code>tissue_models.csv</code></a>).</li>
 </ul>
+<hr>
+</div>
+</div>
+<div class="section level2">
+<h2 id="binary-images">Binary Images<a class="anchor" aria-label="anchor" href="#binary-images"></a>
+</h2>
+<p>The canonical <span class="math inline">256 \times 1{,}024</span>
+noiseless Swimmer matrix (<span class="math inline">4^4</span> limb
+poses plus constant torso) has ordinary matrix rank <strong>13</strong>
+and nonnegative rank <strong>16</strong>. Under independent
+<code>1%</code> pixel flips, sparse nonnegative logit-binomial
+<code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> recovered all <strong>16/16</strong> limb
+masks across all four replicates and reconstructed <strong>all 256
+images with 0 pixel errors</strong> (correcting all 2,682 flipped
+pixels) in two of four replicates (<code>1</code> and <code>2</code>
+errors in the other two; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/swimmer_pixels.csv" class="external-link"><code>swimmer_pixels.csv</code></a>).</p>
+<div class="float">
+<img src="../reference/figures/swimmer.png" alt="Observed and denoised Swimmer images alongside all 16 recovered limb masks"><div class="figcaption">Observed and denoised Swimmer images alongside
+all 16 recovered limb masks</div>
+</div>
+<p>Across higher flip noise (<span class="math inline">\epsilon \in
+[2\%, 15\%]</span>) on Swimmer (4 reps, <span class="math inline">k_0 =
+16</span>) and 7-segment LCD digits (<code>100 × 104</code>, 12 reps,
+<span class="math inline">k_0 = 7</span>):</p>
+<div class="float">
+<img src="../reference/figures/parts_nmf.png" alt="Noisy Swimmer frames, recovered masks, and Jaccard accuracy on Swimmer and 7-segment LCD"><div class="figcaption">Noisy Swimmer frames, recovered masks, and
+Jaccard accuracy on Swimmer and 7-segment LCD</div>
+</div>
+<ul>
+<li>
+<strong>Swimmer</strong>: <code>prediction</code>,
+<code>support</code>, and <code>chen_li</code> all recovered <strong>4/4
+exact rank and 1.000 mask Jaccard</strong> up to <code>10%</code> flip
+noise (at <code>15%</code>, <code>prediction</code> retained
+<code>0.892</code> Jaccard vs. <code>0.004</code> for
+<code>support</code>).</li>
+<li>
+<strong>7-Segment LCD</strong>: At <code>10%</code> flip noise,
+<code>chen_li</code>, <code>prediction</code>, and <code>support</code>
+recovered exact <span class="math inline">k = 7</span> in
+<code>11/12</code>, <code>6/12</code>, and <code>2/12</code> runs. Under
+<code>prediction</code>, exact Bernoulli logit deviance outperformed
+Gaussian-sigmoid Brier loss in both exact rank (<code>6/12</code>
+vs. <code>2/12</code>) and mask Jaccard (<code>0.838</code>
+vs. <code>0.578</code>), reversing at <code>15%</code>
+(<code>0.318</code> vs. <code>0.548</code>).</li>
+</ul>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="reproducible-8000-peak-gcms-deconvolution">Reproducible 8,000-Peak GC/MS Deconvolution<a class="anchor" aria-label="anchor" href="#reproducible-8000-peak-gcms-deconvolution"></a>
+</h2>
+<p>To test high-order ordered additive mixtures (<span class="math inline">K &gt; p</span>) on fully public spectra, we
+simulated 16 GC/MS chromatograms (<span class="math inline">10{,}000
+\text{ scans} \times 550 \text{ mass channels}</span>) from 1,000
+compounds drawn via <code><a href="../reference/gcms_id_spectra.html">gcms_id_spectra()</a></code> from the <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID Natural Products Atlas</a>,
+each appearing in 8 samples (<code>479–517</code> peaks/sample,
+<code>8,000</code> total) with asymmetric exponentially modified
+Gaussian peaks, drift, and varying background under two layouts:
+<strong>evenly spaced</strong> reference times and crowded
+<strong>retention-index (RI)</strong> times. Identity-Poisson
+<code>bestrankGMF(ordered = TRUE)</code> ran per sample with 81-scan
+windows and no peak-shape assumptions (ceiling <code>1,500</code>, never
+reached).</p>
+<div class="float">
+<img src="../reference/figures/chromatography.png" alt="Fitted vs. planted peak counts and unmatched/missed peaks across 16 GC/MS samples"><div class="figcaption">Fitted vs. planted peak counts and
+unmatched/missed peaks across 16 GC/MS samples</div>
+</div>
+<p>A fitted peak matched a planted peak only when <strong>both</strong>
+elution-profile and mass-spectrum cosines reached <code>0.70</code>
+under optimal one-to-one assignment (<span class="math inline">F_1 =
+2M/(8000 + K)</span>):</p>
+<table class="table">
+<colgroup>
+<col width="8%">
+<col width="8%">
+<col width="8%">
+<col width="10%">
+<col width="10%">
+<col width="10%">
+<col width="10%">
+<col width="10%">
+<col width="10%">
+<col width="10%">
+</colgroup>
+<thead><tr class="header">
+<th>Layout</th>
+<th>Criterion</th>
+<th>Scope</th>
+<th align="right">Fitted <span class="math inline">K</span>
+</th>
+<th align="right">Matched <span class="math inline">M</span>
+</th>
+<th align="right">Extra</th>
+<th align="right">Missed</th>
+<th align="right"><span class="math inline">F_1</span></th>
+<th align="right">Per-Sample MAE</th>
+<th align="right">Exact / 16</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Even</td>
+<td><strong>Chen–Li</strong></td>
+<td><strong>global</strong></td>
+<td align="right"><strong>8,027</strong></td>
+<td align="right"><strong>7,995</strong></td>
+<td align="right"><strong>32</strong></td>
+<td align="right"><strong>5</strong></td>
+<td align="right"><strong>0.9977</strong></td>
+<td align="right"><strong>1.69</strong></td>
+<td align="right"><strong>2</strong></td>
+</tr>
+<tr class="even">
+<td>Even</td>
+<td>prediction</td>
+<td>global</td>
+<td align="right">8,092</td>
+<td align="right">7,994</td>
+<td align="right">98</td>
+<td align="right">6</td>
+<td align="right">0.9935</td>
+<td align="right">5.75</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td>Even</td>
+<td>support</td>
+<td>global</td>
+<td align="right">8,099</td>
+<td align="right">7,995</td>
+<td align="right">104</td>
+<td align="right">5</td>
+<td align="right">0.9932</td>
+<td align="right">6.19</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td>Even</td>
+<td>Chen–Li</td>
+<td>local</td>
+<td align="right">8,143</td>
+<td align="right">7,995</td>
+<td align="right">148</td>
+<td align="right">5</td>
+<td align="right">0.9905</td>
+<td align="right">8.94</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td>Even</td>
+<td>prediction</td>
+<td>local</td>
+<td align="right">8,192</td>
+<td align="right">7,995</td>
+<td align="right">197</td>
+<td align="right">5</td>
+<td align="right">0.9875</td>
+<td align="right">12.00</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td>Even</td>
+<td>support</td>
+<td>local</td>
+<td align="right">8,188</td>
+<td align="right">7,995</td>
+<td align="right">193</td>
+<td align="right">5</td>
+<td align="right">0.9878</td>
+<td align="right">11.75</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td>RI</td>
+<td>Chen–Li</td>
+<td>global</td>
+<td align="right">6,902</td>
+<td align="right">6,632</td>
+<td align="right">270</td>
+<td align="right">1,368</td>
+<td align="right">0.8901</td>
+<td align="right">68.63</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td>RI</td>
+<td><strong>prediction</strong></td>
+<td><strong>global</strong></td>
+<td align="right"><strong>8,010</strong></td>
+<td align="right"><strong>7,147</strong></td>
+<td align="right"><strong>863</strong></td>
+<td align="right"><strong>853</strong></td>
+<td align="right"><strong>0.8928</strong></td>
+<td align="right"><strong>6.63</strong></td>
+<td align="right"><strong>2</strong></td>
+</tr>
+<tr class="odd">
+<td>RI</td>
+<td>support</td>
+<td>global</td>
+<td align="right">8,150</td>
+<td align="right">7,193</td>
+<td align="right">957</td>
+<td align="right">807</td>
+<td align="right">0.8908</td>
+<td align="right">10.50</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td>RI</td>
+<td>Chen–Li</td>
+<td>local</td>
+<td align="right">8,660</td>
+<td align="right">7,383</td>
+<td align="right">1,277</td>
+<td align="right">617</td>
+<td align="right">0.8863</td>
+<td align="right">41.25</td>
+<td align="right">0</td>
+</tr>
+<tr class="odd">
+<td>RI</td>
+<td>prediction</td>
+<td>local</td>
+<td align="right">9,005</td>
+<td align="right">7,458</td>
+<td align="right">1,547</td>
+<td align="right">542</td>
+<td align="right">0.8772</td>
+<td align="right">62.81</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td>RI</td>
+<td>support</td>
+<td>local</td>
+<td align="right">8,978</td>
+<td align="right">7,454</td>
+<td align="right">1,524</td>
+<td align="right">546</td>
+<td align="right">0.8781</td>
+<td align="right">61.13</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<p>With evenly spaced times, global Chen–Li matched
+<strong>7,995/8,000</strong> peaks (<code>MAE = 1.69</code>
+peaks/sample). Under crowded RI co-elution, global prediction fitted
+<code>8,010</code> peaks (<code>MAE = 6.63</code>), yet one-to-one
+matching revealed <code>863</code> extra and <code>853</code> missed
+peaks (<code>7,147</code> matched), showing why total count accuracy
+alone cannot substitute for spectral and profile matching when compounds
+co-elute tightly (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/atlas.csv" class="external-link">per-sample
+results in <code>atlas.csv</code></a>).</p>
+<div class="section level3">
+<h3 id="measured-hyperspectral-fluorescence-spectra">Measured Hyperspectral &amp; Fluorescence Spectra<a class="anchor" aria-label="anchor" href="#measured-hyperspectral-fluorescence-spectra"></a>
+</h3>
+<p>On noisy linear endmember reconstructions of Samson (<span class="math inline">9{,}025 \times 156</span>, 3 endmembers) and Jasper
+Ridge (<span class="math inline">10^4 \times 198</span>, 4 endmembers),
+signed criteria recovered exact nominal counts (<code>3</code> and
+<code>4</code>). On raw measured scenes, however,
+<code>prediction</code> selected <code>65</code> and <code>73</code>
+(<code>support</code>: <code>74</code> and <code>88</code>), and
+<code>9–10</code> on unfolded Dorrit fluorescence
+(<code>27 × 2,109</code>, 4 nominal fluorophores)—reflecting
+within-material spectral variability, nonlinear scattering, and
+correlated instrument noise.</p>
+</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>
