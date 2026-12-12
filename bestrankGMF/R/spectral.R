@@ -18,8 +18,8 @@ gmf_gd_penalty <- function(n,p) {
   M*(2*(1+beta)+8*beta/(1+beta+sqrt(beta^2+14*beta+1)))
 }
 
-# Partial SVD. The rank criterion has a constant marginal price and
-# singular values are sorted. Stop when the first value below price is seen.
+# Partial SVD. The rank criterion has a constant cutoff and
+# singular values are sorted. Stop when the first squared value below that cutoff is seen.
 spectral <- function(y,cap,phi,ic,materialize,center,alpha,dx,dz,off,null_draws) {
   n <- nrow(y); p <- ncol(y); a0 <- n-ncol(dx$Q)-as.integer(center)
   b0 <- p-ncol(dz$Q)
@@ -47,10 +47,12 @@ spectral <- function(y,cap,phi,ic,materialize,center,alpha,dx,dz,off,null_draws)
     take <- function(n) unique(round(seq(1,n,length.out=min(384L,n))))
     a <- as.matrix(z[take(n),take(p),drop=FALSE])
     d <- svd(a,nu=0,nv=0)$d
-    phi <- gmf_spectral_variance(d,nrow(a),ncol(a))*n*p/(a0*b0)
-    if(phi<.Machine$double.eps^.5*energy/(n*p) && sparse)
-      phi <- energy/(n*p)
-    phi <- if(energy==0)1 else max(phi,.Machine$double.eps^.5*energy/(n*p))
+    # Even sparse matrices can have more than 2^31 - 1 possible entries.
+    size <- as.double(n)*p
+    avg <- energy/size
+    phi <- gmf_spectral_variance(d,nrow(a),ncol(a))*size/(as.double(a0)*b0)
+    if(sparse && phi<.Machine$double.eps^.5*avg) phi <- avg
+    phi <- if(energy==0)1 else max(phi,.Machine$double.eps^.5*avg)
   }
   price <- switch(ic,prediction=,fgd=gmf_gd_penalty(a0,b0),
         support=(sqrt(a0)+sqrt(b0)+sqrt(-2*log(alpha)))^2,

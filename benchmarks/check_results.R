@@ -63,4 +63,37 @@ stopifnot(all(w$k[w$noise<=.10]==16),all(w$mean_J[w$noise<=.10]==1),
 tm <- read_res("scaling_repeat")
 stopifnot(nrow(tm)==50L,all(tm$seconds>0),
           all(tm$k[tm$regime=="SVD_sparse"]==c(15,6,5,5)))
+# Single-cell and pixel comparisons, including the plotted neighbourhoods.
+sp <- subset(read_res("swimmer_pixels"),flip==1)
+stopifnot(nrow(sp)==4,all(sp$k==16),sum(sp$perfect==256)==2,
+          with(subset(sp,seed==1),masks==16 && errors==0 && changed==2682))
+blood <- read_res("pbmc")
+ten <- subset(blood,populations==10 & model=="NB" & ic=="prediction")
+stopifnot(nrow(blood)==27, sum(ten$k==10)==2, sum(ten$k==9)==3,
+          ten$matched[ten$seed==612]==196)
+genes <- read_res("pbmc_genes")
+stopifnot(nrow(genes)==8,all(genes$covered[genes$set %in% c("KL64","KL256","all")]==1),
+          all(genes$k[match(c("five_hundred","thousand","expressed","all","KL64","KL256"),
+                            genes$set)]==c(10,9,3,1,7,8)))
+g <- read_res("pbmc_grouping")
+z <- read_res("pbmc_scale")
+stopifnot(nrow(g)==2,all(g$umi==163414475),all(g$nnz==60001026),
+          all(g$genes==32738),all(g$cells==94655),nrow(z)==6,
+          all(!z$at_limit),all(z$seconds>0),
+          z$k[z$cells==94655 & z$model=="NB"]==11,
+          z$k[z$cells==94655 & z$model=="P"]==16,read_res("pbmc_sparse")$at_limit)
+edges <- read_res("pbmc_pairs")
+nb <- read_res("pbmc_neighbours")
+stopifnot(nrow(nb)==40,nrow(edges)==1000,all(table(nb$panel)==5),
+          all(xtabs(neighbours~panel+seed+from,edges)==400))
+for(label in unique(edges$panel)) {
+  for(i in unique(edges$seed)) {
+    e <- subset(edges,panel==label & seed==i)
+    row <- subset(nb,panel==label & seed==i)
+    stopifnot(nrow(row)==1,abs(row$all - sum(e$neighbours[e$from==e$to])/4000)<1e-12)
+  }
+}
+control <- subset(read_res("tissue_depth"),type=="control" & ic=="prediction" &
+                    depth==1000 & seed!=612)
+stopifnot(nrow(control)==12,all(control$k==4),sum(control$matched==400)==10)
 message("All result checks passed.")

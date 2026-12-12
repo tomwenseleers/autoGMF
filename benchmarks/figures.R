@@ -63,7 +63,7 @@ theme_tsp <- function(base_size = 10.5) {
 }
 
 # ==============================================================================
-# FIGURE 1: Penalty Geometry & Information-Gated Dimensionality (framework.png)
+# FIGURE 1: Component penalties and effective dimensions (framework.png)
 # ==============================================================================
 m0 <- 120; l0 <- 120
 E0 <- (sqrt(m0) + sqrt(l0))^2
@@ -149,7 +149,7 @@ p1b <- ggplot(df_p1b, aes(x = m, y = thr, colour = rule, linetype = rule)) +
   theme(legend.position = "bottom") +
   guides(colour = guide_legend(ncol = 1))
 
-# Panel C: Strength-gated effective dimension ratio a(S)/m
+# Panel C: Effective dimension ratio a(S)/m
 s_ratio <- seq(0.4, 6.0, length.out = 250)
 df_p1c <- do.call(rbind, lapply(c(0.2, 0.4, 0.6, 0.8, 1.0), function(r) {
   w <- pmax(0, 1 - 1 / s_ratio)
@@ -165,7 +165,7 @@ p1c <- ggplot(df_p1c, aes(x = sr, y = eff, colour = r)) +
   scale_x_continuous(limits = c(0.05, 6.0), breaks = c(1, 2, 4, 6)) +
   scale_y_continuous(limits = c(0.15, 1.04), labels = percent_format(accuracy = 1)) +
   labs(
-    title = "C   Strength-gated effective dimension",
+    title = "C   Effective dimension and signal strength",
     subtitle = expression(paste("Weight on the information adjustment  ", omega(S) == (1 - E[0]/S)[" + "])),
     x = expression(paste("Relative Fisher signal strength  ", S / E[0])),
     y = expression(paste("Effective dimension fraction  ", a(S) / m))
@@ -534,9 +534,9 @@ abl <- read_res("ablation") %>%
     regime = ifelse(amp == 0, "Null (k0 = 0)", "Weak signal (k0 = 3)"),
     how_label = factor(recode(how,
       nominal = "Nominal\n(omega = 0)",
-      participation = "Un-gated\n(omega = 1)",
-      adaptive = "Strength-gated\nomega(S)"
-    ), levels = c("Nominal\n(omega = 0)", "Un-gated\n(omega = 1)", "Strength-gated\nomega(S)")),
+      participation = "Full\n(omega = 1)",
+      adaptive = "Adaptive\nomega(S)"
+    ), levels = c("Nominal\n(omega = 0)", "Full\n(omega = 1)", "Adaptive\nomega(S)")),
     ic_label = ifelse(ic == "prediction", "Prediction", "Support")
   ) %>%
   group_by(regime, ic_label, how_label) %>%
@@ -550,9 +550,9 @@ p4b <- ggplot(abl, aes(x = how_label, y = rate, fill = ic_label)) +
   scale_fill_manual(values = c("Prediction" = TEAL, "Support" = CORAL)) +
   scale_y_continuous(limits = c(0, 1.18), breaks = seq(0, 1, 0.25), labels = percent_format(accuracy = 1)) +
   labs(
-    title = "B   Information-gating ablation (scRNA counts)",
+    title = "B   Adjusting for unequal information (scRNA counts)",
     subtitle = "Each condition combines two depths and 12 seeds per depth",
-    x = "Effective dimension rule", y = "Exact rank rate"
+    x = "Adjustment", y = "Exact rank rate"
   ) +
   theme_tsp(9.8) +
   theme(legend.position = "bottom")

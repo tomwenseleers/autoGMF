@@ -1,9 +1,21 @@
 ---
-title: "Fitting and interpreting a factorisation"
+title: "From truncated SVD and sparse PCA to generalised and nonnegative matrix factorisation"
 output: rmarkdown::html_document
 ---
 
-We start with a matrix whose signal is the sum of two rank-one terms. For Gaussian errors this gives a simple way to compare the rank chosen for reconstruction with the number of detectable terms. We then change the noise model, introduce covariates and impose sparsity or nonnegativity where appropriate.
+We can go from a truncated SVD to PCA by fitting column means, to sparse PCA by selecting variables for each component, and to nonnegative matrix factorisation (NMF) by restricting both factors to be nonnegative instead. Changing the family and link lets us analyse counts, binary observations or positive continuous measurements. In each case `bestrankGMF()` estimates the number of components.
+
+Use `ic = "prediction"` to estimate the underlying mean as accurately as possible, or `ic = "support"` to recover the components and, in a sparse fit, the sets of observations or variables contributing to them. The [theory](calibration.html) explains why these choices can give different ranks.
+
+| Model | What changes? |
+|---|---|
+| [Truncated SVD and PCA](#truncated-svd-and-principal-component-analysis) | Gaussian noise, with or without column means |
+| [Sparse PCA](#high-dimensional-sparse-pca) | Each loading vector has its own subset of variables |
+| [Generalised matrix factorisation](#exponential-family-gmf-with-covariates-and-offsets) | A different family and link, with optional covariates and offsets |
+| [Nonnegative factorisation](#nonnegative-matrix-factorisation-across-bregman-divergences) | Two nonnegative factors, with a choice of loss function |
+| [Ordered additive mixtures](#ordered-additive-mixtures) | Each nonnegative profile occupies a short interval of time or space |
+
+We start with two rank-one terms and independent Gaussian errors.
 
 ```{r setup, message=FALSE}
 library(bestrankGMF)
@@ -72,7 +84,49 @@ The count and the list of selected variables answer different questions. In this
 
 ### Negative-Binomial Single-Cell Counts
 
-Each row is a cell, each column is a gene, `X` carries an intercept and batch indicator, `Z` carries a gene-level technical covariate, and `offset = O` supplies known log sequencing depth. The compiled C++17 solver uses certified 1-pass observed-Hessian Newton steps (zero backtracking) and linear-in-$k$ sweeps.
+Each row is a cell and each column is a gene. Library size accounts for differences in sequencing depth. Overdispersion describes the residual variation after fitting the mean. For an NB2 model the conditional variance is $\mu_{ij}+\mu_{ij}^2/\theta$. The package can estimate one common size $\theta$ in a preliminary fit or use a supplied value.
+
+For raw counts, compute the library size **before** selecting genes. In a log-link model its logarithm enters as an offset, with coefficient one. With `center = TRUE` we also fit one intercept per gene.
+
+```r
+# counts contains the full cell-by-gene UMI matrix
+L <- rowSums(counts)
+keep <- head(order(colSums(counts), decreasing = TRUE), 500)
+y <- counts[, keep, drop = FALSE]
+O <- matrix(log(L), nrow(y), ncol(y))
+fit <- bestrankGMF(y, gmf_nb(link = "log"), offset = O, center = TRUE)
+```
+
+An additive negative-binomial NMF has a different interpretation. With an identity link and unrestricted nonnegative scores we can write $\mu_{ij}=L_i\sum_d a_{id}v_{jd}$ by fitting $u_{id}=L_i a_{id}$. Dividing the fitted scores by $L_i$ expresses them per molecule. A log offset would be inappropriate here. The code uses a small positive background for numerical stability.
+
+```r
+nmf <- bestrankGMF(y, gmf_nb(link = "identity"), offset = 1e-10,
+                   nonnegative = TRUE, intercept = FALSE)
+scores_per_umi <- nmf$U / L
+```
+
+### Using the full count matrix
+
+The 500-gene cutoff keeps this example small. It affects the fitted rank. In the [blood cell experiment](benchmarks.html#single-cell-rna-sequencing) we also tried all genes and a third possibility, summing the counts of genes with similar expression profiles. Run this example from the root of the [repository](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/metagenes.R) with `Matrix` and `RSpectra` installed.
+
+```r
+source("benchmarks/metagenes.R")
+blocks <- read_pbmc()
+x <- do.call(cbind, unname(blocks))  # sparse, genes by cells
+z <- kl_metagenes(x, groups = 64L)
+stopifnot(all(rowSums(z$y) == Matrix::colSums(x)))
+set.seed(8)
+fit <- bestrankGMF(z$y, gmf_nb(link = "identity"),
+                   nonnegative = TRUE, intercept = FALSE, offset = 1e-10,
+                   max_rank = 20, sweeps = 2, cycles = 1, anchors = 0,
+                   materialize = FALSE)
+```
+
+The count model uses a dense matrix of cell totals per group. The original matrix stays sparse. The [timings and comparison with shuffled groups](benchmarks.html#scaling-up-to-94655-cells) show what we gain and what we lose by grouping the genes.
+
+### A simulation with covariates
+
+The following simulation also includes a batch indicator in `X` and a technical covariate in `Z`. Here we know the relative sequencing depth and the negative-binomial size.
 
 ```{r genes}
 set.seed(107)
@@ -120,7 +174,7 @@ for (h in 1:3) {
   R[(1:20) + (h - 1) * 25, h] <- runif(20, 1, 3)
 }
 
-# Sparse Poisson KL-NMF with automatic rank recovery
+# Sparse Poisson KL-NMF with automatic rank selection
 Y_kl <- matrix(rpois(n * p, 0.5 + tcrossprod(L, R)), n)
 fit_kl <- bestrankGMF(Y_kl, poisson("identity"), nonnegative = TRUE,
                       sparse = TRUE, offset = 0.5, max_rank = 7)
@@ -135,7 +189,29 @@ fit_is <- bestrankGMF(Y_is, Gamma("identity"), nonnegative = TRUE,
 fit_is
 ```
 
-## 5. Separating overlapping peaks in 16 GC/MS samples
+## 5. Ordered additive mixtures
+
+Suppose the rows are successive observations in time or space and the columns are measurement channels. Each component contributes a nonnegative profile across neighbouring rows and a vector of nonnegative loadings across channels. The profile may have several maxima. Use an identity link to add these contributions to a background in the original measurement units.
+
+The two profiles below have overlapping tails. Both fits use the same window width and a supplied background. With Gaussian errors we assume constant variance. With Gamma errors we assume a constant coefficient of variation and strictly positive observations. The choice of distribution and the choice of window width are separate decisions.
+
+```{r ordered-example}
+i <- seq_len(120)
+profile <- cbind(dnorm(i, 30, 3), dnorm(i, 45, 4))
+loadings <- rbind(c(12, 9, 0, 0, 0, 1), c(0, 0, 0, 9, 12, 2))
+mu <- 0.25 + profile %*% loadings
+set.seed(612)
+y1 <- mu + matrix(rnorm(length(mu), sd = 0.03), nrow(mu))
+y2 <- matrix(rgamma(length(mu), shape = 100, scale = mu / 100), nrow(mu))
+fit_ordered <- function(y, family, phi) {
+  bestrankGMF(y, family, nonnegative = TRUE, ordered = TRUE,
+              offset = 0.25, dispersion = phi, radius = 15L, max_rank = 8L)
+}
+c(Gaussian = fit_ordered(y1, gaussian(), 0.03^2)$k,
+  Gamma = fit_ordered(y2, Gamma("identity"), 0.01)$k)
+```
+
+### Separating overlapping peaks in 16 GC/MS samples
 
 The experiment contains 1,000 compounds. Each occurs in eight of the samples, giving 8,000 peaks in total. We fit each chromatogram separately. The spectra and retention indices enter the simulation only. The fit receives an intensity matrix with 10,000 rows (scans) and 550 columns (mass channels).
 

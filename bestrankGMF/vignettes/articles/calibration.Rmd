@@ -1,14 +1,14 @@
 ---
-title: "How many components should one retain?"
+title: "Automatic rank selection for prediction and support recovery"
 output: rmarkdown::html_document
 ---
 
-Suppose a third component is just distinguishable from the noise. Its estimated direction may still be so inaccurate that including it increases prediction error. This is why we distinguish two questions.
+A truncated SVD, sparse PCA and nonnegative matrix factorisation all describe the data in terms of a small number of components. In a generalised linear model we can make the same assumption about the linear predictor. This gives a common way of measuring the contribution of a component, namely the decrease in scaled deviance when we include it. The question is how large this decrease should be to justify the extra term.
 
-* **Will the component improve the reconstruction?** The `prediction` criterion starts from the Gaussian hard threshold of [Gavish & Donoho](https://arxiv.org/abs/1305.5870).
-* **Could we have fitted a component this large to noise alone?** The `support` criterion starts from an upper bound on the largest singular value of a Gaussian noise matrix. In a sparse fit it also takes account of the number of possible supports.
+* **Prediction.** Will including the component improve the estimate of the mean? We start from the [Gavish–Donoho hard threshold](https://arxiv.org/abs/1305.5870) for a noisy matrix.
+* **Support recovery.** Could a component this large have been fitted to noise alone? We start from a bound on the largest singular value of a Gaussian noise matrix. If only some scores or loadings are nonzero, we also need to account for the search over possible sets of rows or columns.
 
-The Gaussian SVD gives precise answers to both questions under the conditions below. In generalised and nonnegative models we use the same calculations to set the scale of the penalties. Their accuracy then has to be assessed empirically. [The simulations](benchmarks.html) include cases in which they fail.
+The two questions already have different answers for a truncated SVD. With a sparse or nonnegative factorisation there is a further distinction between detecting a term and estimating its individual scores and loadings. We first derive the common criterion, then examine [which error probabilities we can bound](#which-errors-can-we-bound). The [examples](examples.html) show how to fit each model and the [benchmarks](benchmarks.html) compare rank, support and reconstruction error.
 
 ---
 
@@ -25,7 +25,7 @@ With a smooth strictly monotone link $g$ and inverse link $h = g^{-1}$, the stru
 
 $$
 \mu = h(\eta), \qquad
-\eta = O + c_0 \mathbf{1}_n \mathbf{1}_p^\top + X A^\top + B Z^\top + \sum_{d=1}^k u_d v_d^\top,
+\eta = O + c_0 \mathbf{1}_n \mathbf{1}_p^\top + X A^\top + B Z^\top + \sum_{d=1}^k u_d v_d^\top.
 $$
 
 The design matrices $X,Z$ have $q,r$ linearly independent columns. A design intercept replaces the separate intercept $c_0$. The sum $F=UV^\top$ has ordinary rank **at most** $k$. With restrictions on $U,V$, $k$ counts the nonzero pairs. For example, 16 nonnegative terms can be necessary to represent a matrix of rank 13. The offset $O$ is fixed during the rank search.
@@ -64,9 +64,9 @@ $$
 
 If $W_{ij}=a_i b_j>0$, rescaling the rows and columns turns this into a least-squares problem for $G/\sqrt W$. A truncated SVD solves the unconstrained quadratic approximation. In general multiplying entrywise by $\sqrt W$ changes rank. Applying the transformation to the all-ones matrix already shows why separability is necessary.
 
-For the general solver the reference information $W_0$ used in the penalty is held at the nuisance-only fit. This makes the price of an unchanged term independent of the other components. For the ordered solver see the last section.
+For the general solver the reference information $W_0$ used in the penalty is held at the nuisance-only fit. This makes the penalty for an unchanged term independent of the other components. For the ordered solver see the last section.
 
-For a candidate pair $(u,v)$ with active supports $I \subseteq \{1,\dots,n\}$ ($s = |I|$) and $J \subseteq \{1,\dots,p\}$ ($t = |J|$), define the conditional directional Fisher exposures and scale-invariant squared Fisher strength:
+For a candidate pair $(u,v)$ with active supports $I \subseteq \{1,\dots,n\}$ ($s = |I|$) and $J \subseteq \{1,\dots,p\}$ ($t = |J|$), the conditional information for each score and loading and the squared length of the term in the Fisher metric are given by
 
 $$
 A_i^* = \sum_{j \in J} W_{0,ij} v_j^2, \qquad
@@ -122,7 +122,7 @@ $$
   C_{\mathrm{S}}(S, a, b, L) = \left\{\sqrt{a} + \sqrt{b} + \sqrt{2\bigl(L + \log(1/\alpha)\bigr)}\right\}^2.
   $$
 
-![Unified penalty geometry, asymptotic crossover, and strength-gated effective dimension](../reference/figures/framework.png)
+![Component penalties, singular value thresholds and the effect of signal strength on the effective dimension](../reference/figures/framework.png)
 
 ### Which Gaussian components are retained?
 
@@ -132,7 +132,7 @@ $$
 \lambda_{\mathrm{GD}} = M\!\left[2(1+\beta) + \frac{8\beta}{1+\beta+\sqrt{1+14\beta+\beta^2}}\right].
 $$
 
-For $S\le E_0$ the prediction charge is $2E_0$, so no component is retained. Above $E_0$, $S = x + m + l + ml/x$, so $S - C_{\mathrm{P}}(S) = \{x^2 - (m+l)x - 3ml\}/x > 0 \iff x > x_* = \frac{1}{2}(m+l+\sqrt{(m+l)^2+12ml})$. Substituting $x_*$ into $S$ yields $\lambda_{\mathrm{GD}}$ identically (at $\beta = 1$, $\sqrt{\lambda_{\mathrm{GD}}/m} = 4/\sqrt{3}$).
+For $S\le E_0$ the prediction penalty is $2E_0$, so no component is retained. Above $E_0$, $S = x + m + l + ml/x$, so $S - C_{\mathrm{P}}(S) = \{x^2 - (m+l)x - 3ml\}/x > 0 \iff x > x_* = \frac{1}{2}(m+l+\sqrt{(m+l)^2+12ml})$. Substituting $x_*$ into $S$ yields $\lambda_{\mathrm{GD}}$ identically (at $\beta = 1$, $\sqrt{\lambda_{\mathrm{GD}}/m} = 4/\sqrt{3}$).
 
 ### Separating a spike and retaining it are different decisions
 
@@ -145,7 +145,7 @@ $
 
 At $z=1$ the outlier meets the noise edge. Below it the right-hand expression is **not** an outlier prediction. The dense Gavish–Donoho hard threshold is higher. Put $h=(\lambda_{\rm GD}/p-1-\beta)/\sqrt\beta$. Solving the quadratic on the upper branch gives $c_{\rm GD}=\sqrt{n/m}(h+\sqrt{h^2-4})/2$. For $n=96,p=960$ the nominal uncentred reference values are 1 and 4.194. Using the centred dimensions they become 1.005 and 4.229. These are asymptotic benchmarks, not finite-sample power calculations.
 
-**What changes if only 12 loadings are nonzero?** For a single centred rank-one least-squares fit with uniform information and a given support of size $t$, the fitted energy $S$ equals the drop in scaled deviance. The code length charged for searching over supports is $L=\log p+\log\binom pt$. Equating $S$ and $C_{\rm P}(S,m,t,L)$ gives
+**What changes if only 12 loadings are nonzero?** For a single centred rank-one least-squares fit with uniform information and a given support of size $t$, the fitted energy $S$ equals the drop in scaled deviance. The code length for searching over supports is $L=\log p+\log\binom pt$. Equating $S$ and $C_{\rm P}(S,m,t,L)$ gives
 
 $
  x_*=\frac{d+\sqrt{d^2+12mt}}2,\quad d=m+t+2L,\qquad
@@ -163,22 +163,22 @@ L <- log(p) + lchoose(p, t)
 d <- m + t + 2 * L
 x <- (d + sqrt(d^2 + 12 * m * t)) / 2
 S <- x + m + t + m * t / x
-charge <- function(criterion) component_price(m, t, S, criterion, code = L)$component
-stopifnot(abs(S - charge("prediction")) < 1e-8)
-round(c(code = L, prediction = S, support = charge("support")), 3)
+penalty <- function(criterion) component_price(m, t, S, criterion, code = L)$component
+stopifnot(abs(S - penalty("prediction")) < 1e-8)
+round(c(code = L, prediction = S, support = penalty("support")), 3)
 ```
 
-An informative comparison is to hold a true unit loading $v$ fixed. The least-squares score is then $Y_{\rm centred}v$ and its squared length has distribution $(1+\theta)\chi^2_m$. For $p=960$ the mean of this distribution reaches $S_*$ at $c=0.916$. We have retained the same search charge even though we supplied the loading in this calculation. Estimating the loading and finding its support is a harder problem.
+An informative comparison is to hold a true unit loading $v$ fixed. The least-squares score is then $Y_{\rm centred}v$ and its squared length has distribution $(1+\theta)\chi^2_m$. For $p=960$ the mean of this distribution reaches $S_*$ at $c=0.916$. We have retained the same search penalty even though we supplied the loading in this calculation. Estimating the loading and finding its support is a harder problem.
 
 ### Relation to column sparsity in NMF
 
-In [He & Gu, equation 1](https://arxiv.org/html/2607.24193v2), set the ridge term to zero. With known Gaussian variance, nonnegative factors, zero offset, no nuisance terms and a constant charge $C$ per active pair, we obtain the same objective up to scaling,
+In [He & Gu, equation 1](https://arxiv.org/html/2607.24193v2), set the ridge term to zero. With known Gaussian variance, nonnegative factors, zero offset, no nuisance terms and a constant penalty $C$ per active pair, we obtain the same objective up to scaling,
 
 $$
 \min_{U,V \ge 0}\; \frac{1}{2}\|Y - UV^\top\|_F^2 + \lambda\bigl(\|U\|_{2,0} + \|V\|_{2,0}\bigr),
 $$
 
-with $\lambda=\sigma^2 C/4$. Each useful pair contributes two nonzero columns. Multiplying $Q$ by $\sigma^2/2$ gives a cost $\sigma^2 C/2=2\lambda$ per pair. This applies to `fgd`, `chen_li` and analytic `support` without entrywise selection. The prediction price varies with strength. He & Gu choose an order along a regularisation path. Here we compare changes in deviance with changes in the penalty directly.
+with $\lambda=\sigma^2 C/4$. Each useful pair contributes two nonzero columns. Multiplying $Q$ by $\sigma^2/2$ gives a cost $\sigma^2 C/2=2\lambda$ per pair. This applies to `fgd`, `chen_li` and analytic `support` without entrywise selection. The prediction penalty varies with strength. He & Gu choose an order along a regularisation path. Here we compare changes in deviance with changes in the penalty directly.
 
 ```{r column-penalty-check}
 library(bestrankGMF)
@@ -218,7 +218,7 @@ To see why, express the residual in orthonormal coordinates perpendicular to the
 
 With `null_draws = B` we use the $j$th ordered largest *squared* noise singular value, $j=\lceil(1-\alpha)(B+1)\rceil\le B$. The observed pure-noise statistic and the simulated statistics are exchangeable. The probability of exceeding that simulated threshold is $(B+1-j)/(B+1)$. This averages over both sources of randomness. [Bidiagonal Wishart simulation](https://arxiv.org/abs/math-ph/0206043) avoids forming full noise matrices. Estimating the variance removes the exact guarantee.
 
-**Searching for a single sparse component.** On a fixed rectangle $R$ of $s$ rows and $t$ columns, the best possible rank-one least-squares gain in standard white Gaussian noise $E$ is $\|E_R\|_{\rm op}^2$. The upper bound with tail area $\alpha e^{-L_R}$ is exactly the `support` price with nominal dimensions. Summing those tail areas gives at most $\alpha$. This simultaneous bound concerns noise in a single scan. It does not establish exact mask recovery after refitting.
+**Searching for a single sparse component.** On a fixed rectangle $R$ of $s$ rows and $t$ columns, the best possible rank-one least-squares gain in standard white Gaussian noise $E$ is $\|E_R\|_{\rm op}^2$. The upper bound with tail area $\alpha e^{-L_R}$ is exactly the `support` penalty with nominal dimensions. Summing those tail areas gives at most $\alpha$. This simultaneous bound concerns noise in a single scan. It does not establish exact mask recovery after refitting.
 
 **Non-Gaussian data.** Suppose a fixed true null has positive information $W_0$, and every admissible rank-one increment on $R$ has scaled deviance gain bounded by $2\langle G,H\rangle-\kappa\|H\|_{W_0}^2$ with $\kappa>0$. If $\rho T\le W_0\le T/\rho$ elementwise for a positive separable $T$ and $0<\rho\le1$, then
 
@@ -233,7 +233,7 @@ Here $\mathcal H_R$ is the set of admissible increments just described. Indeed $
 
 ## 5. Updating a score or loading
 
-Write the predictor as $o+xb$, with all other terms in $o$. Let $f$ be half the scaled conditional deviance, $g=-f'(b)$ and $H=f''(b)>0$. For Gaussian identity without predictor bounds, $v=b+g/H$, truncated at zero if nonnegative, gives $2(f(0)-f(v))=Hv^2$. The C++ kernel works on the unscaled deviance and multiplies the screening price by $\phi$. Screening proposes sparsity. The general solver checks the complete criterion after a sweep.
+Write the predictor as $o+xb$, with all other terms in $o$. Let $f$ be half the scaled conditional deviance, $g=-f'(b)$ and $H=f''(b)>0$. For Gaussian identity without predictor bounds, $v=b+g/H$, truncated at zero if nonnegative, gives $2(f(0)-f(v))=Hv^2$. The C++ kernel works on the unscaled deviance and multiplies the screening penalty by $\phi$. Screening proposes sparsity. The general solver checks the complete criterion after a sweep.
 
 For log-Poisson, logit-binomial, log-NB2 and log-Gamma, the derivative of the log observed curvature with respect to the predictor is respectively $1$, $1-2\mu$, $(\theta-\mu)/(\theta+\mu)$ and $-1$. Each is bounded in absolute value by one. For a feasible projected Newton step $\Delta$, put $r=\|x\|_\infty|\Delta|$. Projection gives $g\Delta\ge H\Delta^2$. Taylor's integral remainder gives
 
@@ -243,11 +243,11 @@ $$
 
 At zero the fraction has limit $1/2$. It increases to 0.9811 at $r=1.75$. Only an unpenalised step satisfying this size and the predictor bounds uses the shortcut. Other proposals use explicit deviance checks. For log-Gamma and log-NB2 the R code uses expected curvature, so individual updates can differ.
 
-## 6. Ordered mixtures and computation
+## 6. Ordered additive mixtures
 
-With `ordered = TRUE` and identity link, $\mu=O+\sum_d u_dv_d^\top$. Each nonnegative profile has a window with at most $w=\min(n,2R+1)$ rows. The spectrum sums to one. The conditional score and Fisher curvature are $\sum_i w_i x_i(y_i-\mu_i)/(\phi V(\mu_i))$ and $\sum_i w_i x_i^2/(\phi V(\mu_i))$. Poisson has a decreasing score. Gamma with identity link need not have positive observed curvature, so we check changes in actual deviance.
+With `ordered = TRUE` and identity link, $\mu=O+\sum_d u_dv_d^\top$. Each nonnegative profile has a window with at most $w=\min(n,2R+1)$ rows. The nonnegative loadings for each component sum to one. The conditional score and Fisher curvature are $\sum_i w_i x_i(y_i-\mu_i)/(\phi V(\mu_i))$ and $\sum_i w_i x_i^2/(\phi V(\mu_i))$. Poisson has a decreasing score. Gamma with identity link need not have positive observed curvature, so we check changes in actual deviance.
 
-The ordered penalty uses each component in isolation with its background, $W_{ij}=w_{ij}/\{\phi V(O_{ij}+u_i v_j)\}$. Fractions are evaluated on its active rectangle. Both scopes use the same local fits. Local pricing sets $(m,l,L)=(w,p,\log n)$ and global pricing uses $(n,p,0)$. Chen–Li uses $\max(m,p)\log(\min(m,p))+2L$. All ordered criteria add $s\log n\log\log(np)+t\log p\log\log(np)$ for active entries. No constraint on the shape of the time profile is imposed.
+The ordered penalty uses each component in isolation with its background, $W_{ij}=w_{ij}/\{\phi V(O_{ij}+u_i v_j)\}$. Fractions are evaluated on its active rectangle. Both scopes use the same local fits. The local penalty uses $(m,l,L)=(w,p,\log n)$ and the global penalty uses $(n,p,0)$. Chen–Li uses $\max(m,p)\log(\min(m,p))+2L$. All ordered criteria add $s\log n\log\log(np)+t\log p\log\log(np)$ for active entries. No constraint on the shape of the profile is imposed.
 
 | Operation | Work under fixed iteration budgets |
 |---|---|
@@ -258,9 +258,9 @@ The ordered penalty uses each component in isolation with its background, $W_{ij
 
 The number of matrix products and the cost of orthogonalisation depend on the spectrum and the solver. A full SVD may be used. The order reached by the algorithm can differ from the true rank. [Measured times](benchmarks.html) describe particular data and implementations.
 
-Inspect how component prices respond to signal strength and heterogeneous Fisher exposure using `component_price()`:
+In this example the information is unevenly distributed over the rows. The two penalties depend on the signal strength as follows.
 
-```{r prices}
+```{r penalties}
 S <- c(200, 500, 1200, 4000)
 component_price(120, 80, S, ic = "prediction", fraction_rows = 0.5)
 component_price(120, 80, S, ic = "support",    fraction_rows = 0.5)

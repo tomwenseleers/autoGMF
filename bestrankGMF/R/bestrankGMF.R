@@ -117,11 +117,18 @@ gmf_nb <- function(theta=NULL,link="log") {
   P$pilot_rank <- z$k
   P
 }
-#' Generalised matrix factorisation with automatic component selection
+#' Generalised matrix factorisation with automatic rank selection
 #'
-#' Fit a low-rank linear predictor and select the number of terms by
-#' penalised deviance. The fitted count depends on the noise model,
-#' admissible factors and criterion. Common choices include
+#' Fit a truncated singular value decomposition, principal component
+#' analysis (PCA), sparse PCA, a nonnegative factorisation or an ordered
+#' additive mixture as special cases of a generalised linear model with
+#' a low-rank term. Select the number of components for prediction
+#' (\code{ic = "prediction"}) or support recovery (\code{ic = "support"}).
+#' The latter targets detectable components and accounts for the search
+#' over active rows or columns in a sparse fit. Exact recovery of the
+#' nonzero entries requires further assumptions.
+#'
+#' The following choices specify some familiar models.
 #' \itemize{
 #'   \item \strong{Truncated SVD & PCA}: \code{family = gaussian("identity")},
 #'     \code{nonnegative = FALSE}, \code{sparse = FALSE}, with
@@ -139,9 +146,11 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}), logistic
 #'     binary (\code{binomial("logit")}), or negative-binomial losses, with
 #'     optional entrywise sparsity.
-#'   \item \strong{Windowed Multichannel NMF}: \code{ordered = TRUE} for
-#'     localised overlapping spectral-temporal peaks (e.g., GC--MS
-#'     deconvolution where the number of components exceeds the matrix rank).
+#'   \item \strong{Ordered additive mixtures}. Set \code{ordered = TRUE} and
+#'     \code{nonnegative = TRUE} with an identity link when each contribution
+#'     is confined to a short interval of time or space. Profiles may overlap
+#'     and need not be unimodal. The number of components can exceed the
+#'     ordinary matrix rank.
 #' }
 #'
 #' With inverse link \eqn{h}, the fitted mean matrix is \eqn{\mu = h(\eta)},
@@ -201,9 +210,10 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   of the null Pearson residuals to estimate a spectral inflation factor.
 #'   The result is a sensitivity analysis under fitted nuisance effects.
 #' @param permutations Number of sign randomizations for block calibration.
-#' @param ordered Fit nonnegative components in moving windows with an
-#'   identity link. The ordered solver always uses sparse profiles and
-#'   spectra. Gaussian, Poisson, binomial, Gamma, inverse Gaussian, NB2
+#' @param ordered Fit an ordered additive mixture with nonnegative factors and an
+#'   identity link. Each sparse profile lies within a window of consecutive
+#'   rows. The channel loadings are also sparse.
+#'   Gaussian, Poisson, binomial, Gamma, inverse Gaussian, NB2
 #'   with fixed size, quasi-Poisson and quasi-binomial have native code.
 #'   Other scalar families require a variance, unit deviance, dispersion
 #'   and finite admissible \code{bounds}. R callbacks are slower.
@@ -211,8 +221,10 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   in ordered fits. Lower values propose more windows. This proposal
 #'   threshold does not replace the information criterion.
 #'   Requires nonnegativity and always applies entrywise selection.
-#' @param scope Window or full-matrix pricing for ordered data.
-#' @param radius Window half-width in scans.
+#' @param scope Use the window width and number of possible locations
+#'   (\code{"local"}) or both matrix dimensions (\code{"global"}) for
+#'   the component penalty. Either choice uses the same local windows.
+#' @param radius Window half-width in rows.
 #' @param sweeps Maximum number of refit passes per stage.
 #' @param cycles Repetitions per side in a general Fisher sweep.
 #' @param anchors Number of additional positive starting directions.
@@ -248,8 +260,8 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' With fixed designs, independent Gaussian errors and known variance, the
 #' chance of retaining too many components is at most \code{alpha}.
 #' A simulated threshold is available via \code{null_draws}. With sparse
-#' factors the support is the set of nonzero entries. The criterion charges
-#' for searching over these sets. Correct recovery of the individual entries
+#' factors the support is the set of nonzero entries. The penalty accounts
+#' for the search over these sets. Correct recovery of the individual entries
 #' requires additional assumptions.}
 #' \item{\code{chen_li}}{For a complete matrix of dimensions \eqn{n,p}, the
 #' Chen--Li penalty per factor is \eqn{\max(n,p)\log(\min(n,p))}.
@@ -292,7 +304,7 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   \code{k}, factors \code{U,V}, score \code{gic}, \code{loss},
 #'   \code{penalty}, \code{trace}, \code{cap_reached} and dispersion.
 #'   Design coefficients \code{A,B} use the supplied bases. Adaptive fits
-#'   report component prices in \code{calibration} when terms survive.
+#'   report component penalties in \code{calibration} when terms survive.
 #' @seealso \code{\link{component_price}}, \code{\link{validate_terms}}
 #' @export
 #' @example examples/bestrankGMF.R

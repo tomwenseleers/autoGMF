@@ -26,7 +26,7 @@ cutoffs <- function(n=96L, p=960L, centred=TRUE, t=12L, alpha=.05) {
 }
 # The first step with the true unit loading v fixed has S=||Y_cent v||^2.
 # Its marginal law is (1+c*sqrt(p/n))*chi^2_m under this Gaussian simulator.
-# Evaluate at the search price, not the price of an oracle that knows v.
+# Include the penalty for the support search even when v is supplied.
 oracle_tail <- function(c, x=cutoffs()) {
   pchisq(x$pred_crossing/(1+c*sqrt(x$p/x$n)),x$m,lower.tail=FALSE)
 }

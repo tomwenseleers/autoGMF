@@ -9,11 +9,11 @@ repo:
     user: https://github.com/
 destination: ../docs
 home:
-  title: "bestrankGMF — Generalised matrix factorisation with automatic component selection"
-  description: >
-    Estimate how many components to retain in a truncated SVD, sparse PCA,
-    a generalised matrix factorisation or a nonnegative mixture.
-    Compare reconstruction and detection criteria on simulated and measured data.
+  title: "bestrankGMF — Matrix factorisation with automatic rank selection"
+  description: >-
+    Fit a truncated SVD, PCA, sparse PCA, generalised or nonnegative matrix
+    factorisation or an ordered additive mixture. Choose the rank for
+    prediction or support recovery.
 template:
   bootstrap: 5
   math-rendering: katex
@@ -40,22 +40,22 @@ navbar:
       text: Examples
       href: articles/examples.html
     calibration:
-      text: Theory & Complexity
+      text: Theory
       href: articles/calibration.html
     benchmarks:
       text: Benchmarks
       href: articles/benchmarks.html
 reference:
-- title: Unified Factorisation & Prediction
-  desc: Fit truncated SVD, PCA, Sparse PCA, Exponential-Family GMF, NMF, and windowed spectral models with automatic rank selection.
+- title: Matrix factorisations with automatic rank selection
+  desc: Fit a truncated SVD, PCA, sparse PCA, generalised or nonnegative factors and ordered additive mixtures for prediction or support recovery.
   contents:
   - bestrankGMF
   - gmf_nb
   - gcms_id_spectra
   - predict.bestrankGMF
   - print.bestrankGMF
-- title: Fisher Calibration & Split-Sample Validation
-  desc: Compute adaptive component charges and test fitted components on independent replicates.
+- title: Component penalties and independent validation
+  desc: Compute adaptive component penalties and test fitted components on independent replicates.
   contents:
   - component_price
   - validate_terms

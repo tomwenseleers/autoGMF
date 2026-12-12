@@ -307,7 +307,7 @@
   .state(P,U,V,z$a,parent=z)
 }
 # With the reference information fixed, deleting a term changes its own
-# price and only the likelihood on its support rectangle. Rebuild the full
+# penalty and only the likelihood on its support rectangle. Rebuild the full
 # state once for the winning deletion to guard against cancellation.
 .deletion_costs <- function(P,z){
   vapply(seq_len(z$k),function(q){

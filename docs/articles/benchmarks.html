@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>How well do we recover the components? • bestrankGMF</title>
+<title>Rank selection, support recovery and prediction error • bestrankGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="How well do we recover the components?">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Rank selection, support recovery and prediction error">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,7 +31,7 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
-<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory</a></li>
 <li class="active nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -54,7 +54,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>How well do we recover the components?</h1>
+      <h1>Rank selection, support recovery and prediction error</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/vignettes/articles/benchmarks.Rmd" class="external-link"><code>vignettes/articles/benchmarks.Rmd</code></a></small>
@@ -63,9 +63,17 @@
 
     
     
-<p>We report the fitted count, the error in the reconstructed signal
-and, where possible, the agreement between fitted and planted
-components. Each answers a different question. The <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks" class="external-link">R
+<p>How accurately can we estimate the rank, recover the components and
+predict the mean? We compare the same two criteria across several matrix
+factorisations. In <a href="#truncated-svd">truncated SVD</a> we can
+isolate the effect of the criterion because the singular vectors are
+common to both fits. In <a href="#sparse-pca">sparse PCA</a> and <a href="#binary-images">nonnegative factorisation of binary images</a> we
+can also check which variables or pixels were selected. We then consider
+<a href="#single-cell-rna-sequencing">single-cell RNA sequencing</a>, <a href="#counts-genotypes-and-other-response-distributions">counts and
+genotypes</a>, <a href="#measured-spectra">measured spectra</a> and <a href="#computing-time">computing time</a>.</p>
+<p>We start with an ordered additive mixture in which the number of
+components is large enough that looking at the fitted count alone can be
+misleading. The <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks" class="external-link">R
 scripts</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks/results" class="external-link">individual
 results</a> give the designs, seeds and software versions.</p>
 <div class="section level2">
@@ -89,9 +97,10 @@ indices (RI), allowing appreciably more co-elution.</p>
 <p>We fitted an identity-link Poisson model. The algorithm received
 neither the spectra nor the times. The profile of each component could
 occupy up to 81 scans with no constraint on its shape. Both
-<code>scope</code> settings use the same local windows. They differ in
-what they charge for a component. No fit reached the ceiling of
-1,500.</p>
+<code>scope</code> settings use the same local windows. The local
+penalty uses the window width and the number of possible locations. The
+global penalty uses the full matrix dimensions. No fit reached the
+ceiling of 1,500.</p>
 <div class="float">
 <img src="../reference/figures/chromatography.png" alt="Fitted and planted peak counts in the 16 samples and the numbers of missed and extra peaks"><div class="figcaption">Fitted and planted peak counts in the 16 samples
 and the numbers of missed and extra peaks</div>
@@ -722,6 +731,358 @@ interval.</p>
 </div>
 </div>
 <div class="section level2">
+<h2 id="single-cell-rna-sequencing">Single-cell RNA sequencing<a class="anchor" aria-label="anchor" href="#single-cell-rna-sequencing"></a>
+</h2>
+<div class="section level3">
+<h3 id="ten-purified-blood-populations">Ten purified blood populations<a class="anchor" aria-label="anchor" href="#ten-purified-blood-populations"></a>
+</h3>
+<p><a href="https://doi.org/10.1038/ncomms14049" class="external-link">Zheng et al.</a>
+measured purified populations of human blood cells separately. This lets
+us label cells by the sample they came from before looking at their
+expression. We included all ten populations, including six partially
+overlapping T-cell populations, and drew 40 cells per population. We
+shuffled the 400 cells and selected the 500 genes with the highest total
+counts across all of them. Neither the labels nor the number of
+populations were supplied to the model. The search limit was 20.</p>
+<div class="float">
+<img src="../reference/figures/pbmc.png" alt="Dominant fitted component in a sample of 400 blood cells"><div class="figcaption">Dominant fitted component in a sample of 400
+blood cells</div>
+</div>
+<p>We fitted a negative-binomial NMF to the counts. The prediction
+criterion selected ten components. On four further samples from the same
+ten experiments, it selected 9, 9, 10 and 9. On the first sample, the
+support criterion selected eight and Chen–Li selected six. A Poisson NMF
+selected twelve for prediction.</p>
+<p>Ten components sounds promising. Do they correspond to the ten
+populations? For each cell we identified the component contributing the
+most fitted counts, <span class="math inline">u_{id}\sum_j
+v_{jd}</span>. We then matched components to populations one to one,
+maximising the number of matches. This gave 196 matches out of 400. Of
+240 T cells, 222 shared one dominant component. A component can
+contribute to many cells without ever dominating one.</p>
+<p>The reference is the population isolated in each experiment. There
+are several reasons why ten populations need not give rank ten. Related
+T-cell subsets share many transcripts, individual populations can be
+heterogeneous and the samples were processed separately. Differences
+between runs can therefore also contribute to the fitted rank.</p>
+</div>
+<div class="section level3">
+<h3 id="why-use-500-genes">Why use 500 genes?<a class="anchor" aria-label="anchor" href="#why-use-500-genes"></a>
+</h3>
+<p>The 500 most abundant genes accounted for 74.7% of the 701,849
+molecules in this sample. We chose this cutoff to keep the example
+small. To see how much it matters we refitted the same cells with the
+same search settings, estimating the negative-binomial size anew in each
+case.</p>
+<table class="table">
+<colgroup>
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Input to the count model</th>
+<th align="right">Molecules retained</th>
+<th align="right">Components</th>
+<th align="right">Matched out of 400</th>
+<th align="right">Adjusted Rand index</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">500 most abundant genes</td>
+<td align="right">74.7%</td>
+<td align="right">10</td>
+<td align="right">196</td>
+<td align="right">0.259</td>
+</tr>
+<tr class="even">
+<td align="left">1,000 most abundant genes</td>
+<td align="right">81.6%</td>
+<td align="right">9</td>
+<td align="right">194</td>
+<td align="right">0.256</td>
+</tr>
+<tr class="odd">
+<td align="left">All 12,280 detected genes</td>
+<td align="right">100%</td>
+<td align="right">3</td>
+<td align="right">112</td>
+<td align="right">0.090</td>
+</tr>
+<tr class="even">
+<td align="left">All 32,738 genes</td>
+<td align="right">100%</td>
+<td align="right">1</td>
+<td align="right">40</td>
+<td align="right">0.000</td>
+</tr>
+<tr class="odd">
+<td align="left">64 metagenes</td>
+<td align="right">100%</td>
+<td align="right">7</td>
+<td align="right">194</td>
+<td align="right">0.267</td>
+</tr>
+<tr class="even">
+<td align="left">64 groups after shuffling</td>
+<td align="right">100%</td>
+<td align="right">6</td>
+<td align="right">116</td>
+<td align="right">0.092</td>
+</tr>
+<tr class="odd">
+<td align="left">256 metagenes</td>
+<td align="right">100%</td>
+<td align="right">8</td>
+<td align="right">197</td>
+<td align="right">0.274</td>
+</tr>
+<tr class="even">
+<td align="left">256 groups after shuffling</td>
+<td align="right">100%</td>
+<td align="right">8</td>
+<td align="right">201</td>
+<td align="right">0.256</td>
+</tr>
+</tbody>
+</table>
+<p>Of the detected genes, 2,151 occurred in just one cell. Adding the
+20,458 entirely empty columns left the observed molecules unchanged but
+altered the fitted dispersion and the dimension used in the penalty. The
+result is a warning against interpreting the selected rank independently
+of the variables supplied. For the grouped rows, the gene partition also
+uses information from other cells in the experiment. We shuffled
+assignments among genes observed in the pilot once, preserving group
+sizes. With 256 groups the shuffled control even matched four more
+cells. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_genes.csv" class="external-link">complete
+comparison</a>.</p>
+</div>
+<div class="section level3">
+<h3 id="how-library-size-and-overdispersion-enter-the-model">How library size and overdispersion enter the model<a class="anchor" aria-label="anchor" href="#how-library-size-and-overdispersion-enter-the-model"></a>
+</h3>
+<p>Let <span class="math inline">L_i</span> denote the number of unique
+molecular identifiers (UMIs) across <strong>all</strong> genes in cell
+<span class="math inline">i</span>, before gene selection. In the
+log-link fit we use</p>
+<p>$ <em>{ij}=L_i+<em>j+</em>{d=1}^k u</em>{id}v_{jd}. $</p>
+<p>In additive NMF, <span class="math inline">\mu_{ij}=L_i\sum_d
+a_{id}v_{jd}</span>. We fit the nonnegative scores <span class="math inline">u_{id}=L_i a_{id}</span> in count units, apart from
+a numerical background of <span class="math inline">10^{-10}</span>.
+Dividing them by <span class="math inline">L_i</span> afterwards is an
+exact reparametrisation for unrestricted nonnegative scores. It does not
+impose a unit-sum constraint on a cell’s fitted expression. The two fits
+count terms on different scales. Gene intercepts in the log-link fit can
+absorb one common direction.</p>
+<p>The Poisson variance is <span class="math inline">\mu_{ij}</span>.
+The negative-binomial variance is <span class="math inline">\mu_{ij}+\mu_{ij}^2/\theta</span>. Here we estimate
+a single <span class="math inline">\theta</span> in a preliminary fit.
+This is a simplification because <a href="https://pubmed.ncbi.nlm.nih.gov/35042561/" class="external-link">overdispersion can vary
+among genes</a>. See the <a href="examples.html#negative-binomial-single-cell-counts">R examples</a>
+and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc.csv" class="external-link">full
+results</a>.</p>
+</div>
+<div class="section level3">
+<h3 id="scaling-up-to-94655-cells">Scaling up to 94,655 cells<a class="anchor" aria-label="anchor" href="#scaling-up-to-94655-cells"></a>
+</h3>
+<p>Can we keep every molecule without fitting one loading for every
+gene? We used all ten libraries. The sparse matrix contains 60,001,026
+nonzero entries and 163,414,475 molecules. A dense copy in double
+precision would take 24.8 GB. We kept the original sparse and summed
+genes with similar expression profiles into 64 groups, or
+<em>metagenes</em>. Every cell retained its original library size.</p>
+<div class="float">
+<img src="../reference/figures/metagenes.png" alt="Origin of the nearest neighbours before and after grouping genes and fitting negative-binomial NMF"><div class="figcaption">Origin of the nearest neighbours before and
+after grouping genes and fitting negative-binomial NMF</div>
+</div>
+<p>The negative-binomial NMF selected eleven components. One component
+dominated in 62,889 of the 64,341 T cells. Yet the smaller contributions
+from other components help distinguish some of these cells. For example,
+69% of the neighbours of memory T cells came from the same population,
+compared with 38% using the original gene counts.</p>
+<p>We examined five balanced samples of 40 cells per population,
+excluding the 4,096 cells used to group the genes. Within each sample we
+found each cell’s ten nearest neighbours by Hellinger distance,
+i.e. Euclidean distance between square roots of relative abundances, up
+to a constant. For the fitted scores we used each component’s share of
+the fitted counts. The diagonal gives the percentage of neighbours from
+the same population. We also repeated the calculation among the six
+T-cell populations alone.</p>
+<table class="table">
+<thead><tr class="header">
+<th align="left">Representation</th>
+<th align="right">All populations</th>
+<th align="right">T cells only</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">All 32,738 genes</td>
+<td align="right">46.4%</td>
+<td align="right">25.9%</td>
+</tr>
+<tr class="even">
+<td align="left">500 most abundant genes</td>
+<td align="right">54.2%</td>
+<td align="right">33.2%</td>
+</tr>
+<tr class="odd">
+<td align="left">64 shuffled groups</td>
+<td align="right">51.6%</td>
+<td align="right">34.2%</td>
+</tr>
+<tr class="even">
+<td align="left">64 metagenes</td>
+<td align="right">70.3%</td>
+<td align="right">54.4%</td>
+</tr>
+<tr class="odd">
+<td align="left">11 negative-binomial NMF scores</td>
+<td align="right">70.8%</td>
+<td align="right">54.7%</td>
+</tr>
+<tr class="even">
+<td align="left">16 Poisson NMF scores</td>
+<td align="right">70.5%</td>
+<td align="right">54.5%</td>
+</tr>
+</tbody>
+</table>
+<p>Most of the improvement came from grouping the genes. The
+factorisation retained much of this separation in fewer dimensions.
+These are <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_neighbours.csv" class="external-link">within-experiment
+comparisons</a>. The cells used for scoring contributed to fitting the
+NMF. The percentages do not estimate prediction accuracy in a new
+donor.</p>
+<div class="section level4">
+<h4 id="computing-time">Computing time<a class="anchor" aria-label="anchor" href="#computing-time"></a>
+</h4>
+<p>Starting with the sparse matrix in memory, learning the groups and
+summing the counts took 3.57 seconds. The sparse input occupied 723 MB
+and the dense matrix of 64 metagenes occupied 48.5 MB. These are sizes
+of the two objects. The computation also needs working memory.</p>
+<table class="table">
+<colgroup>
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+</colgroup>
+<thead><tr class="header">
+<th align="right">Cells</th>
+<th align="right">Negative-binomial NMF</th>
+<th align="right">Components</th>
+<th align="right">Poisson NMF</th>
+<th align="right">Components</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">1,000</td>
+<td align="right">3.23 s</td>
+<td align="right">8</td>
+<td align="right">3.06 s</td>
+<td align="right">14</td>
+</tr>
+<tr class="even">
+<td align="right">10,000</td>
+<td align="right">31.50 s</td>
+<td align="right">8</td>
+<td align="right">32.75 s</td>
+<td align="right">15</td>
+</tr>
+<tr class="odd">
+<td align="right">94,655</td>
+<td align="right">392.82 s</td>
+<td align="right">11</td>
+<td align="right">337.81 s</td>
+<td align="right">16</td>
+</tr>
+</tbody>
+</table>
+<p>We used the same 64 groups for all three fits per family. For speed
+we set <code>sweeps = 2</code>, <code>cycles = 1</code> and
+<code>anchors = 0</code>, retained the limit of 20 components and
+omitted the dense fitted means. The 400-cell comparisons above used the
+default, more extensive search. The <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_scale.csv" class="external-link">timings</a>
+are single elapsed times on Windows in R 4.5.0. Some fits ran
+concurrently. They exclude reading the data, constructing the groups and
+scoring the results.</p>
+<p>As a check on the sparse implementation we also took square roots of
+within-cell proportions and fitted an uncentred truncated SVD directly
+to all 32,738 genes. The transformation took 1.69 seconds and the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_sparse.csv" class="external-link">sparse
+fit</a> took 29.58 seconds. All 20 computed singular values exceeded the
+cutoff. The upper limit was binding, and these transformed counts do not
+satisfy the white Gaussian noise model.</p>
+</div>
+<div class="section level4">
+<h4 id="how-the-genes-were-grouped">How the genes were grouped<a class="anchor" aria-label="anchor" href="#how-the-genes-were-grouped"></a>
+</h4>
+<p>We drew 4,096 cells without using their labels. We clustered their
+square-root proportions into 64 bins by <span class="math inline">k</span>-means on 12 singular coordinates. For each
+gene <span class="math inline">j</span> observed in these cells, let
+<span class="math inline">s_j</span> be its total count and <span class="math inline">p_j</span> the vector of fractions in the bins. Two
+genes with proportional profiles have the same <span class="math inline">p_j</span>, however much their abundances
+differ.</p>
+<p>We used <a href="https://www.jmlr.org/papers/v6/banerjee05b.html" class="external-link">Bregman
+clustering</a> with the Kullback–Leibler divergence. With <span class="math inline">b</span> the overall fraction of counts in each bin,
+we alternated assignments <span class="math inline">h(j)</span> and
+updates of the group profiles <span class="math inline">q_g</span> to
+reduce</p>
+<p>$ <em>j s_j D</em>{}(p_jq_{h(j)}) +64<em>g D</em>{}(bq_g). $</p>
+<p>For fixed assignments, each <span class="math inline">q_g</span> is
+proportional to <span class="math inline">64b+\sum_{j:h(j)=g}s_jp_j</span>. The extra counts
+keep all probabilities positive. We allowed 30 iterations. We assigned
+the 16,311 genes absent from the pilot to a separate group, included in
+the 64. Both the pilot size and number of groups were chosen for this
+experiment. Only the subsequent factor count was selected
+automatically.</p>
+<p>For a fixed gene membership matrix <span class="math inline">S</span>, an additive mean <span class="math inline">M=UV^\top</span> becomes <span class="math inline">MS=U(S^\top V)^\top</span>. Hence grouping preserves
+an additive representation with at most as many components. It can merge
+distinct profiles. Sums of independent Poisson counts are Poisson. Sums
+of independent negative-binomial counts with different success
+probabilities generally have no such closure, so we re-estimate the
+dispersion and regard the grouped negative-binomial model as an
+approximation. See the <a href="examples.html#using-the-full-count-matrix">R example</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/metagenes.R" class="external-link">code</a>.</p>
+</div>
+</div>
+<div class="section level3">
+<h3 id="a-control-with-known-rank">A control with known rank<a class="anchor" aria-label="anchor" href="#a-control-with-known-rank"></a>
+</h3>
+<p>For a separate check we constructed four gene frequency profiles from
+<a href="https://doi.org/10.1038/s41586-018-0590-4" class="external-link">Tabula Muris</a>.
+The source was one mouse and the tissues were bladder, liver, spleen and
+tongue. We held out 100 cells per tissue, pooled the remaining counts by
+tissue, then drew 1,000 molecules for each simulated cell from its
+respective profile. The four profiles were linearly independent on the
+genes used in the fit. This gives a known rank of four and removes
+biological variation within each tissue.</p>
+<div class="float">
+<img src="../reference/figures/tissues.png" alt="Fitted contributions in a four-profile simulation based on Tabula Muris"><div class="figcaption">Fitted contributions in a four-profile
+simulation based on Tabula Muris</div>
+</div>
+<p>The Poisson NMF selected four terms and matched 400 of 400 simulated
+cells. It also selected four in all 12 further simulations. Ten matched
+every cell and two each missed one cell. These are repeated draws from
+the same experiment. They are not independent biological replicates.</p>
+<p>What if library sizes vary? We scaled the held-out library sizes to a
+mean of 1,000 and simulated independent negative-binomial counts with
+size 5 using the same four profiles. The realised library sizes ranged
+from 105 to 7,968. Negative-binomial NMF estimated a size of 4.74 and
+selected four components, with 352 of 400 cells matched. The Poisson fit
+selected nine. In a separate log-link fit with gene intercepts and the
+log library size offset, the negative-binomial model selected three
+residual directions.</p>
+<p>At the original, higher depths, the negative-binomial NMF selected
+seven components in the simulation. On the 400 measured cells it
+selected 15. The corresponding Poisson fits reached the limit of 16. The
+<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_depth.csv" class="external-link">fixed-depth
+comparisons</a> and <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_models.csv" class="external-link">variable-depth
+comparisons</a> illustrate why the number of tissues alone is a poor
+target for the rank.</p>
+</div>
+</div>
+<div class="section level2">
 <h2 id="counts-genotypes-and-other-response-distributions">Counts, genotypes and other response distributions<a class="anchor" aria-label="anchor" href="#counts-genotypes-and-other-response-distributions"></a>
 </h2>
 <p>Across 36 family, link and constraint combinations, both adaptive
@@ -756,6 +1117,21 @@ seeds. Mean twice marginal KL rose slightly, from 0.0532 to 0.0548.</p>
 <div class="section level2">
 <h2 id="binary-images">Binary images<a class="anchor" aria-label="anchor" href="#binary-images"></a>
 </h2>
+<div class="float">
+<img src="../reference/figures/swimmer.png" alt="Observed and fitted Swimmer images, followed by the four positions of each limb"><div class="figcaption">Observed and fitted Swimmer images, followed by
+the four positions of each limb</div>
+</div>
+<p>For each of 256 poses we independently flipped each pixel with
+probability 0.01. In the first replicate the fit corrected all 2,682
+flipped pixels without changing any others. We used the fitted
+probabilities with a cutoff of 0.5. We supplied no masks, poses or
+target rank. The search limit was 22. In the right panel the grey torso
+locates each limb. We excluded it only when comparing masks.</p>
+<p>All four runs at 1% selected 16 components. Two reconstructed every
+pixel correctly. The others missed two pixels and one pixel
+respectively. At 10% the fitted masks could still be correct while the
+model missed limbs in individual poses. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/swimmer_pixels.csv" class="external-link">pixel
+counts by replicate</a>.</p>
 <p>The <strong>clean</strong> Swimmer matrix has ordinary rank 13 and
 nonnegative rank 16. We use all 256 poses. The four positions of each
 limb span one common constant and three contrasts. A nonnegative
@@ -767,13 +1143,13 @@ active limb.</p>
 <img src="../reference/figures/parts_nmf.png" alt="Four noisy Swimmer images, the fitted limb masks and mask recovery for Swimmer and LCD"><div class="figcaption">Four noisy Swimmer images, the fitted limb masks
 and mask recovery for Swimmer and LCD</div>
 </div>
-<p>Through 10% independent pixel flips, all three rules recovered the
-count and every limb mask in four of four runs at each rate. At 15%,
-support selected only one component in each run. For seven-segment LCD
-at 10%, Chen–Li, prediction and support selected seven terms in 11, six
-and two of 12 runs. With prediction, the mean matched Jaccard score was
-0.838 for Bernoulli likelihood and 0.578 for squared error on sigmoid
-means (Brier score). At 15% the order reversed, 0.318 versus 0.548.</p>
+<p>All three rules recovered the count and every limb mask in four of
+four runs at each of the original 2%, 5% and 10% rates. At 15%, support
+selected only one component in each run. For seven-segment LCD at 10%,
+Chen–Li, prediction and support selected seven terms in 11, six and two
+of 12 runs. With prediction, the mean matched Jaccard score was 0.838
+for Bernoulli likelihood and 0.578 for squared error on sigmoid means
+(Brier score). At 15% the order reversed, 0.318 versus 0.548.</p>
 </div>
 <div class="section level2">
 <h2 id="measured-spectra">Measured spectra<a class="anchor" aria-label="anchor" href="#measured-spectra"></a>
@@ -788,7 +1164,7 @@ selected dimension can be a poor estimate of the number of chemical
 constituents.</p>
 </div>
 <div class="section level2">
-<h2 id="computing-time">Computing time<a class="anchor" aria-label="anchor" href="#computing-time"></a>
+<h2 id="computing-time-1">Computing time<a class="anchor" aria-label="anchor" href="#computing-time-1"></a>
 </h2>
 <div class="float">
 <img src="../reference/figures/scaling.png" alt="Elapsed times by matrix size and method"><div class="figcaption">Elapsed times by matrix size and method</div>

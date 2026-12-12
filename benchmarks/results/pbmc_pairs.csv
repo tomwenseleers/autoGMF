@@ -1,0 +1,1001 @@
+"seed","panel","from","to","neighbours"
+612,"all","B cells","B cells",330
+612,"all","Monocytes","B cells",4
+612,"all","NK cells","B cells",0
+612,"all","CD4 T cells","B cells",0
+612,"all","CD34+","B cells",8
+612,"all","CD8 T cells","B cells",0
+612,"all","Memory T","B cells",0
+612,"all","Naive CD8","B cells",0
+612,"all","Naive CD4","B cells",0
+612,"all","Regulatory T","B cells",1
+612,"all","B cells","Monocytes",0
+612,"all","Monocytes","Monocytes",219
+612,"all","NK cells","Monocytes",0
+612,"all","CD4 T cells","Monocytes",0
+612,"all","CD34+","Monocytes",4
+612,"all","CD8 T cells","Monocytes",0
+612,"all","Memory T","Monocytes",0
+612,"all","Naive CD8","Monocytes",0
+612,"all","Naive CD4","Monocytes",0
+612,"all","Regulatory T","Monocytes",0
+612,"all","B cells","NK cells",0
+612,"all","Monocytes","NK cells",0
+612,"all","NK cells","NK cells",291
+612,"all","CD4 T cells","NK cells",0
+612,"all","CD34+","NK cells",0
+612,"all","CD8 T cells","NK cells",4
+612,"all","Memory T","NK cells",0
+612,"all","Naive CD8","NK cells",0
+612,"all","Naive CD4","NK cells",0
+612,"all","Regulatory T","NK cells",0
+612,"all","B cells","CD4 T cells",0
+612,"all","Monocytes","CD4 T cells",0
+612,"all","NK cells","CD4 T cells",0
+612,"all","CD4 T cells","CD4 T cells",13
+612,"all","CD34+","CD4 T cells",0
+612,"all","CD8 T cells","CD4 T cells",0
+612,"all","Memory T","CD4 T cells",0
+612,"all","Naive CD8","CD4 T cells",0
+612,"all","Naive CD4","CD4 T cells",12
+612,"all","Regulatory T","CD4 T cells",30
+612,"all","B cells","CD34+",14
+612,"all","Monocytes","CD34+",167
+612,"all","NK cells","CD34+",10
+612,"all","CD4 T cells","CD34+",0
+612,"all","CD34+","CD34+",374
+612,"all","CD8 T cells","CD34+",8
+612,"all","Memory T","CD34+",0
+612,"all","Naive CD8","CD34+",0
+612,"all","Naive CD4","CD34+",0
+612,"all","Regulatory T","CD34+",0
+612,"all","B cells","CD8 T cells",21
+612,"all","Monocytes","CD8 T cells",2
+612,"all","NK cells","CD8 T cells",57
+612,"all","CD4 T cells","CD8 T cells",91
+612,"all","CD34+","CD8 T cells",5
+612,"all","CD8 T cells","CD8 T cells",162
+612,"all","Memory T","CD8 T cells",122
+612,"all","Naive CD8","CD8 T cells",97
+612,"all","Naive CD4","CD8 T cells",87
+612,"all","Regulatory T","CD8 T cells",101
+612,"all","B cells","Memory T",11
+612,"all","Monocytes","Memory T",6
+612,"all","NK cells","Memory T",29
+612,"all","CD4 T cells","Memory T",97
+612,"all","CD34+","Memory T",4
+612,"all","CD8 T cells","Memory T",87
+612,"all","Memory T","Memory T",144
+612,"all","Naive CD8","Memory T",50
+612,"all","Naive CD4","Memory T",48
+612,"all","Regulatory T","Memory T",135
+612,"all","B cells","Naive CD8",24
+612,"all","Monocytes","Naive CD8",2
+612,"all","NK cells","Naive CD8",13
+612,"all","CD4 T cells","Naive CD8",187
+612,"all","CD34+","Naive CD8",5
+612,"all","CD8 T cells","Naive CD8",139
+612,"all","Memory T","Naive CD8",134
+612,"all","Naive CD8","Naive CD8",253
+612,"all","Naive CD4","Naive CD8",240
+612,"all","Regulatory T","Naive CD8",115
+612,"all","B cells","Naive CD4",0
+612,"all","Monocytes","Naive CD4",0
+612,"all","NK cells","Naive CD4",0
+612,"all","CD4 T cells","Naive CD4",12
+612,"all","CD34+","Naive CD4",0
+612,"all","CD8 T cells","Naive CD4",0
+612,"all","Memory T","Naive CD4",0
+612,"all","Naive CD8","Naive CD4",0
+612,"all","Naive CD4","Naive CD4",13
+612,"all","Regulatory T","Naive CD4",14
+612,"all","B cells","Regulatory T",0
+612,"all","Monocytes","Regulatory T",0
+612,"all","NK cells","Regulatory T",0
+612,"all","CD4 T cells","Regulatory T",0
+612,"all","CD34+","Regulatory T",0
+612,"all","CD8 T cells","Regulatory T",0
+612,"all","Memory T","Regulatory T",0
+612,"all","Naive CD8","Regulatory T",0
+612,"all","Naive CD4","Regulatory T",0
+612,"all","Regulatory T","Regulatory T",4
+612,"KL64_NB","B cells","B cells",394
+612,"KL64_NB","Monocytes","B cells",0
+612,"KL64_NB","NK cells","B cells",0
+612,"KL64_NB","CD4 T cells","B cells",0
+612,"KL64_NB","CD34+","B cells",18
+612,"KL64_NB","CD8 T cells","B cells",0
+612,"KL64_NB","Memory T","B cells",0
+612,"KL64_NB","Naive CD8","B cells",0
+612,"KL64_NB","Naive CD4","B cells",0
+612,"KL64_NB","Regulatory T","B cells",0
+612,"KL64_NB","B cells","Monocytes",0
+612,"KL64_NB","Monocytes","Monocytes",387
+612,"KL64_NB","NK cells","Monocytes",0
+612,"KL64_NB","CD4 T cells","Monocytes",0
+612,"KL64_NB","CD34+","Monocytes",24
+612,"KL64_NB","CD8 T cells","Monocytes",0
+612,"KL64_NB","Memory T","Monocytes",0
+612,"KL64_NB","Naive CD8","Monocytes",0
+612,"KL64_NB","Naive CD4","Monocytes",0
+612,"KL64_NB","Regulatory T","Monocytes",0
+612,"KL64_NB","B cells","NK cells",0
+612,"KL64_NB","Monocytes","NK cells",0
+612,"KL64_NB","NK cells","NK cells",396
+612,"KL64_NB","CD4 T cells","NK cells",0
+612,"KL64_NB","CD34+","NK cells",0
+612,"KL64_NB","CD8 T cells","NK cells",13
+612,"KL64_NB","Memory T","NK cells",0
+612,"KL64_NB","Naive CD8","NK cells",0
+612,"KL64_NB","Naive CD4","NK cells",0
+612,"KL64_NB","Regulatory T","NK cells",0
+612,"KL64_NB","B cells","CD4 T cells",0
+612,"KL64_NB","Monocytes","CD4 T cells",0
+612,"KL64_NB","NK cells","CD4 T cells",0
+612,"KL64_NB","CD4 T cells","CD4 T cells",133
+612,"KL64_NB","CD34+","CD4 T cells",0
+612,"KL64_NB","CD8 T cells","CD4 T cells",2
+612,"KL64_NB","Memory T","CD4 T cells",15
+612,"KL64_NB","Naive CD8","CD4 T cells",3
+612,"KL64_NB","Naive CD4","CD4 T cells",120
+612,"KL64_NB","Regulatory T","CD4 T cells",114
+612,"KL64_NB","B cells","CD34+",6
+612,"KL64_NB","Monocytes","CD34+",13
+612,"KL64_NB","NK cells","CD34+",0
+612,"KL64_NB","CD4 T cells","CD34+",0
+612,"KL64_NB","CD34+","CD34+",358
+612,"KL64_NB","CD8 T cells","CD34+",1
+612,"KL64_NB","Memory T","CD34+",0
+612,"KL64_NB","Naive CD8","CD34+",0
+612,"KL64_NB","Naive CD4","CD34+",0
+612,"KL64_NB","Regulatory T","CD34+",0
+612,"KL64_NB","B cells","CD8 T cells",0
+612,"KL64_NB","Monocytes","CD8 T cells",0
+612,"KL64_NB","NK cells","CD8 T cells",4
+612,"KL64_NB","CD4 T cells","CD8 T cells",8
+612,"KL64_NB","CD34+","CD8 T cells",0
+612,"KL64_NB","CD8 T cells","CD8 T cells",182
+612,"KL64_NB","Memory T","CD8 T cells",69
+612,"KL64_NB","Naive CD8","CD8 T cells",84
+612,"KL64_NB","Naive CD4","CD8 T cells",9
+612,"KL64_NB","Regulatory T","CD8 T cells",2
+612,"KL64_NB","B cells","Memory T",0
+612,"KL64_NB","Monocytes","Memory T",0
+612,"KL64_NB","NK cells","Memory T",0
+612,"KL64_NB","CD4 T cells","Memory T",19
+612,"KL64_NB","CD34+","Memory T",0
+612,"KL64_NB","CD8 T cells","Memory T",91
+612,"KL64_NB","Memory T","Memory T",282
+612,"KL64_NB","Naive CD8","Memory T",1
+612,"KL64_NB","Naive CD4","Memory T",5
+612,"KL64_NB","Regulatory T","Memory T",32
+612,"KL64_NB","B cells","Naive CD8",0
+612,"KL64_NB","Monocytes","Naive CD8",0
+612,"KL64_NB","NK cells","Naive CD8",0
+612,"KL64_NB","CD4 T cells","Naive CD8",12
+612,"KL64_NB","CD34+","Naive CD8",0
+612,"KL64_NB","CD8 T cells","Naive CD8",101
+612,"KL64_NB","Memory T","Naive CD8",5
+612,"KL64_NB","Naive CD8","Naive CD8",310
+612,"KL64_NB","Naive CD4","Naive CD8",17
+612,"KL64_NB","Regulatory T","Naive CD8",0
+612,"KL64_NB","B cells","Naive CD4",0
+612,"KL64_NB","Monocytes","Naive CD4",0
+612,"KL64_NB","NK cells","Naive CD4",0
+612,"KL64_NB","CD4 T cells","Naive CD4",116
+612,"KL64_NB","CD34+","Naive CD4",0
+612,"KL64_NB","CD8 T cells","Naive CD4",4
+612,"KL64_NB","Memory T","Naive CD4",4
+612,"KL64_NB","Naive CD8","Naive CD4",2
+612,"KL64_NB","Naive CD4","Naive CD4",210
+612,"KL64_NB","Regulatory T","Naive CD4",59
+612,"KL64_NB","B cells","Regulatory T",0
+612,"KL64_NB","Monocytes","Regulatory T",0
+612,"KL64_NB","NK cells","Regulatory T",0
+612,"KL64_NB","CD4 T cells","Regulatory T",112
+612,"KL64_NB","CD34+","Regulatory T",0
+612,"KL64_NB","CD8 T cells","Regulatory T",6
+612,"KL64_NB","Memory T","Regulatory T",25
+612,"KL64_NB","Naive CD8","Regulatory T",0
+612,"KL64_NB","Naive CD4","Regulatory T",39
+612,"KL64_NB","Regulatory T","Regulatory T",193
+101,"all","B cells","B cells",363
+101,"all","Monocytes","B cells",7
+101,"all","NK cells","B cells",0
+101,"all","CD4 T cells","B cells",0
+101,"all","CD34+","B cells",11
+101,"all","CD8 T cells","B cells",0
+101,"all","Memory T","B cells",0
+101,"all","Naive CD8","B cells",0
+101,"all","Naive CD4","B cells",0
+101,"all","Regulatory T","B cells",0
+101,"all","B cells","Monocytes",0
+101,"all","Monocytes","Monocytes",201
+101,"all","NK cells","Monocytes",0
+101,"all","CD4 T cells","Monocytes",0
+101,"all","CD34+","Monocytes",5
+101,"all","CD8 T cells","Monocytes",0
+101,"all","Memory T","Monocytes",0
+101,"all","Naive CD8","Monocytes",0
+101,"all","Naive CD4","Monocytes",0
+101,"all","Regulatory T","Monocytes",0
+101,"all","B cells","NK cells",0
+101,"all","Monocytes","NK cells",0
+101,"all","NK cells","NK cells",256
+101,"all","CD4 T cells","NK cells",0
+101,"all","CD34+","NK cells",0
+101,"all","CD8 T cells","NK cells",3
+101,"all","Memory T","NK cells",0
+101,"all","Naive CD8","NK cells",0
+101,"all","Naive CD4","NK cells",0
+101,"all","Regulatory T","NK cells",0
+101,"all","B cells","CD4 T cells",0
+101,"all","Monocytes","CD4 T cells",1
+101,"all","NK cells","CD4 T cells",0
+101,"all","CD4 T cells","CD4 T cells",19
+101,"all","CD34+","CD4 T cells",0
+101,"all","CD8 T cells","CD4 T cells",0
+101,"all","Memory T","CD4 T cells",0
+101,"all","Naive CD8","CD4 T cells",0
+101,"all","Naive CD4","CD4 T cells",9
+101,"all","Regulatory T","CD4 T cells",17
+101,"all","B cells","CD34+",6
+101,"all","Monocytes","CD34+",161
+101,"all","NK cells","CD34+",5
+101,"all","CD4 T cells","CD34+",8
+101,"all","CD34+","CD34+",379
+101,"all","CD8 T cells","CD34+",0
+101,"all","Memory T","CD34+",0
+101,"all","Naive CD8","CD34+",0
+101,"all","Naive CD4","CD34+",0
+101,"all","Regulatory T","CD34+",0
+101,"all","B cells","CD8 T cells",19
+101,"all","Monocytes","CD8 T cells",4
+101,"all","NK cells","CD8 T cells",88
+101,"all","CD4 T cells","CD8 T cells",78
+101,"all","CD34+","CD8 T cells",2
+101,"all","CD8 T cells","CD8 T cells",190
+101,"all","Memory T","CD8 T cells",87
+101,"all","Naive CD8","CD8 T cells",146
+101,"all","Naive CD4","CD8 T cells",130
+101,"all","Regulatory T","CD8 T cells",92
+101,"all","B cells","Memory T",10
+101,"all","Monocytes","Memory T",21
+101,"all","NK cells","Memory T",44
+101,"all","CD4 T cells","Memory T",168
+101,"all","CD34+","Memory T",3
+101,"all","CD8 T cells","Memory T",112
+101,"all","Memory T","Memory T",246
+101,"all","Naive CD8","Memory T",85
+101,"all","Naive CD4","Memory T",88
+101,"all","Regulatory T","Memory T",184
+101,"all","B cells","Naive CD8",2
+101,"all","Monocytes","Naive CD8",3
+101,"all","NK cells","Naive CD8",7
+101,"all","CD4 T cells","Naive CD8",86
+101,"all","CD34+","Naive CD8",0
+101,"all","CD8 T cells","Naive CD8",93
+101,"all","Memory T","Naive CD8",65
+101,"all","Naive CD8","Naive CD8",168
+101,"all","Naive CD4","Naive CD8",134
+101,"all","Regulatory T","Naive CD8",61
+101,"all","B cells","Naive CD4",0
+101,"all","Monocytes","Naive CD4",0
+101,"all","NK cells","Naive CD4",0
+101,"all","CD4 T cells","Naive CD4",36
+101,"all","CD34+","Naive CD4",0
+101,"all","CD8 T cells","Naive CD4",1
+101,"all","Memory T","Naive CD4",0
+101,"all","Naive CD8","Naive CD4",1
+101,"all","Naive CD4","Naive CD4",36
+101,"all","Regulatory T","Naive CD4",28
+101,"all","B cells","Regulatory T",0
+101,"all","Monocytes","Regulatory T",2
+101,"all","NK cells","Regulatory T",0
+101,"all","CD4 T cells","Regulatory T",5
+101,"all","CD34+","Regulatory T",0
+101,"all","CD8 T cells","Regulatory T",1
+101,"all","Memory T","Regulatory T",2
+101,"all","Naive CD8","Regulatory T",0
+101,"all","Naive CD4","Regulatory T",3
+101,"all","Regulatory T","Regulatory T",18
+101,"KL64_NB","B cells","B cells",398
+101,"KL64_NB","Monocytes","B cells",0
+101,"KL64_NB","NK cells","B cells",0
+101,"KL64_NB","CD4 T cells","B cells",0
+101,"KL64_NB","CD34+","B cells",10
+101,"KL64_NB","CD8 T cells","B cells",0
+101,"KL64_NB","Memory T","B cells",0
+101,"KL64_NB","Naive CD8","B cells",0
+101,"KL64_NB","Naive CD4","B cells",0
+101,"KL64_NB","Regulatory T","B cells",0
+101,"KL64_NB","B cells","Monocytes",0
+101,"KL64_NB","Monocytes","Monocytes",381
+101,"KL64_NB","NK cells","Monocytes",0
+101,"KL64_NB","CD4 T cells","Monocytes",0
+101,"KL64_NB","CD34+","Monocytes",35
+101,"KL64_NB","CD8 T cells","Monocytes",0
+101,"KL64_NB","Memory T","Monocytes",0
+101,"KL64_NB","Naive CD8","Monocytes",0
+101,"KL64_NB","Naive CD4","Monocytes",0
+101,"KL64_NB","Regulatory T","Monocytes",2
+101,"KL64_NB","B cells","NK cells",0
+101,"KL64_NB","Monocytes","NK cells",0
+101,"KL64_NB","NK cells","NK cells",388
+101,"KL64_NB","CD4 T cells","NK cells",0
+101,"KL64_NB","CD34+","NK cells",0
+101,"KL64_NB","CD8 T cells","NK cells",19
+101,"KL64_NB","Memory T","NK cells",0
+101,"KL64_NB","Naive CD8","NK cells",0
+101,"KL64_NB","Naive CD4","NK cells",0
+101,"KL64_NB","Regulatory T","NK cells",0
+101,"KL64_NB","B cells","CD4 T cells",0
+101,"KL64_NB","Monocytes","CD4 T cells",2
+101,"KL64_NB","NK cells","CD4 T cells",0
+101,"KL64_NB","CD4 T cells","CD4 T cells",154
+101,"KL64_NB","CD34+","CD4 T cells",1
+101,"KL64_NB","CD8 T cells","CD4 T cells",3
+101,"KL64_NB","Memory T","CD4 T cells",28
+101,"KL64_NB","Naive CD8","CD4 T cells",1
+101,"KL64_NB","Naive CD4","CD4 T cells",130
+101,"KL64_NB","Regulatory T","CD4 T cells",128
+101,"KL64_NB","B cells","CD34+",2
+101,"KL64_NB","Monocytes","CD34+",9
+101,"KL64_NB","NK cells","CD34+",0
+101,"KL64_NB","CD4 T cells","CD34+",10
+101,"KL64_NB","CD34+","CD34+",354
+101,"KL64_NB","CD8 T cells","CD34+",0
+101,"KL64_NB","Memory T","CD34+",0
+101,"KL64_NB","Naive CD8","CD34+",0
+101,"KL64_NB","Naive CD4","CD34+",0
+101,"KL64_NB","Regulatory T","CD34+",0
+101,"KL64_NB","B cells","CD8 T cells",0
+101,"KL64_NB","Monocytes","CD8 T cells",0
+101,"KL64_NB","NK cells","CD8 T cells",12
+101,"KL64_NB","CD4 T cells","CD8 T cells",3
+101,"KL64_NB","CD34+","CD8 T cells",0
+101,"KL64_NB","CD8 T cells","CD8 T cells",222
+101,"KL64_NB","Memory T","CD8 T cells",20
+101,"KL64_NB","Naive CD8","CD8 T cells",45
+101,"KL64_NB","Naive CD4","CD8 T cells",7
+101,"KL64_NB","Regulatory T","CD8 T cells",0
+101,"KL64_NB","B cells","Memory T",0
+101,"KL64_NB","Monocytes","Memory T",0
+101,"KL64_NB","NK cells","Memory T",0
+101,"KL64_NB","CD4 T cells","Memory T",17
+101,"KL64_NB","CD34+","Memory T",0
+101,"KL64_NB","CD8 T cells","Memory T",49
+101,"KL64_NB","Memory T","Memory T",249
+101,"KL64_NB","Naive CD8","Memory T",38
+101,"KL64_NB","Naive CD4","Memory T",6
+101,"KL64_NB","Regulatory T","Memory T",43
+101,"KL64_NB","B cells","Naive CD8",0
+101,"KL64_NB","Monocytes","Naive CD8",0
+101,"KL64_NB","NK cells","Naive CD8",0
+101,"KL64_NB","CD4 T cells","Naive CD8",4
+101,"KL64_NB","CD34+","Naive CD8",0
+101,"KL64_NB","CD8 T cells","Naive CD8",97
+101,"KL64_NB","Memory T","Naive CD8",46
+101,"KL64_NB","Naive CD8","Naive CD8",295
+101,"KL64_NB","Naive CD4","Naive CD8",34
+101,"KL64_NB","Regulatory T","Naive CD8",0
+101,"KL64_NB","B cells","Naive CD4",0
+101,"KL64_NB","Monocytes","Naive CD4",0
+101,"KL64_NB","NK cells","Naive CD4",0
+101,"KL64_NB","CD4 T cells","Naive CD4",101
+101,"KL64_NB","CD34+","Naive CD4",0
+101,"KL64_NB","CD8 T cells","Naive CD4",7
+101,"KL64_NB","Memory T","Naive CD4",10
+101,"KL64_NB","Naive CD8","Naive CD4",20
+101,"KL64_NB","Naive CD4","Naive CD4",180
+101,"KL64_NB","Regulatory T","Naive CD4",58
+101,"KL64_NB","B cells","Regulatory T",0
+101,"KL64_NB","Monocytes","Regulatory T",8
+101,"KL64_NB","NK cells","Regulatory T",0
+101,"KL64_NB","CD4 T cells","Regulatory T",111
+101,"KL64_NB","CD34+","Regulatory T",0
+101,"KL64_NB","CD8 T cells","Regulatory T",3
+101,"KL64_NB","Memory T","Regulatory T",47
+101,"KL64_NB","Naive CD8","Regulatory T",1
+101,"KL64_NB","Naive CD4","Regulatory T",43
+101,"KL64_NB","Regulatory T","Regulatory T",169
+102,"all","B cells","B cells",329
+102,"all","Monocytes","B cells",9
+102,"all","NK cells","B cells",0
+102,"all","CD4 T cells","B cells",0
+102,"all","CD34+","B cells",23
+102,"all","CD8 T cells","B cells",0
+102,"all","Memory T","B cells",0
+102,"all","Naive CD8","B cells",0
+102,"all","Naive CD4","B cells",0
+102,"all","Regulatory T","B cells",0
+102,"all","B cells","Monocytes",0
+102,"all","Monocytes","Monocytes",226
+102,"all","NK cells","Monocytes",0
+102,"all","CD4 T cells","Monocytes",0
+102,"all","CD34+","Monocytes",8
+102,"all","CD8 T cells","Monocytes",0
+102,"all","Memory T","Monocytes",0
+102,"all","Naive CD8","Monocytes",0
+102,"all","Naive CD4","Monocytes",0
+102,"all","Regulatory T","Monocytes",0
+102,"all","B cells","NK cells",0
+102,"all","Monocytes","NK cells",0
+102,"all","NK cells","NK cells",309
+102,"all","CD4 T cells","NK cells",0
+102,"all","CD34+","NK cells",0
+102,"all","CD8 T cells","NK cells",0
+102,"all","Memory T","NK cells",0
+102,"all","Naive CD8","NK cells",0
+102,"all","Naive CD4","NK cells",0
+102,"all","Regulatory T","NK cells",0
+102,"all","B cells","CD4 T cells",0
+102,"all","Monocytes","CD4 T cells",0
+102,"all","NK cells","CD4 T cells",0
+102,"all","CD4 T cells","CD4 T cells",5
+102,"all","CD34+","CD4 T cells",0
+102,"all","CD8 T cells","CD4 T cells",0
+102,"all","Memory T","CD4 T cells",0
+102,"all","Naive CD8","CD4 T cells",0
+102,"all","Naive CD4","CD4 T cells",1
+102,"all","Regulatory T","CD4 T cells",13
+102,"all","B cells","CD34+",42
+102,"all","Monocytes","CD34+",158
+102,"all","NK cells","CD34+",0
+102,"all","CD4 T cells","CD34+",0
+102,"all","CD34+","CD34+",365
+102,"all","CD8 T cells","CD34+",0
+102,"all","Memory T","CD34+",0
+102,"all","Naive CD8","CD34+",0
+102,"all","Naive CD4","CD34+",0
+102,"all","Regulatory T","CD34+",0
+102,"all","B cells","CD8 T cells",16
+102,"all","Monocytes","CD8 T cells",4
+102,"all","NK cells","CD8 T cells",82
+102,"all","CD4 T cells","CD8 T cells",129
+102,"all","CD34+","CD8 T cells",4
+102,"all","CD8 T cells","CD8 T cells",201
+102,"all","Memory T","CD8 T cells",162
+102,"all","Naive CD8","CD8 T cells",146
+102,"all","Naive CD4","CD8 T cells",139
+102,"all","Regulatory T","CD8 T cells",141
+102,"all","B cells","Memory T",0
+102,"all","Monocytes","Memory T",1
+102,"all","NK cells","Memory T",0
+102,"all","CD4 T cells","Memory T",17
+102,"all","CD34+","Memory T",0
+102,"all","CD8 T cells","Memory T",14
+102,"all","Memory T","Memory T",28
+102,"all","Naive CD8","Memory T",2
+102,"all","Naive CD4","Memory T",1
+102,"all","Regulatory T","Memory T",37
+102,"all","B cells","Naive CD8",13
+102,"all","Monocytes","Naive CD8",2
+102,"all","NK cells","Naive CD8",9
+102,"all","CD4 T cells","Naive CD8",236
+102,"all","CD34+","Naive CD8",0
+102,"all","CD8 T cells","Naive CD8",185
+102,"all","Memory T","Naive CD8",210
+102,"all","Naive CD8","Naive CD8",252
+102,"all","Naive CD4","Naive CD8",242
+102,"all","Regulatory T","Naive CD8",196
+102,"all","B cells","Naive CD4",0
+102,"all","Monocytes","Naive CD4",0
+102,"all","NK cells","Naive CD4",0
+102,"all","CD4 T cells","Naive CD4",4
+102,"all","CD34+","Naive CD4",0
+102,"all","CD8 T cells","Naive CD4",0
+102,"all","Memory T","Naive CD4",0
+102,"all","Naive CD8","Naive CD4",0
+102,"all","Naive CD4","Naive CD4",10
+102,"all","Regulatory T","Naive CD4",4
+102,"all","B cells","Regulatory T",0
+102,"all","Monocytes","Regulatory T",0
+102,"all","NK cells","Regulatory T",0
+102,"all","CD4 T cells","Regulatory T",9
+102,"all","CD34+","Regulatory T",0
+102,"all","CD8 T cells","Regulatory T",0
+102,"all","Memory T","Regulatory T",0
+102,"all","Naive CD8","Regulatory T",0
+102,"all","Naive CD4","Regulatory T",7
+102,"all","Regulatory T","Regulatory T",9
+102,"KL64_NB","B cells","B cells",380
+102,"KL64_NB","Monocytes","B cells",1
+102,"KL64_NB","NK cells","B cells",0
+102,"KL64_NB","CD4 T cells","B cells",0
+102,"KL64_NB","CD34+","B cells",24
+102,"KL64_NB","CD8 T cells","B cells",0
+102,"KL64_NB","Memory T","B cells",0
+102,"KL64_NB","Naive CD8","B cells",0
+102,"KL64_NB","Naive CD4","B cells",0
+102,"KL64_NB","Regulatory T","B cells",0
+102,"KL64_NB","B cells","Monocytes",0
+102,"KL64_NB","Monocytes","Monocytes",377
+102,"KL64_NB","NK cells","Monocytes",0
+102,"KL64_NB","CD4 T cells","Monocytes",0
+102,"KL64_NB","CD34+","Monocytes",26
+102,"KL64_NB","CD8 T cells","Monocytes",0
+102,"KL64_NB","Memory T","Monocytes",0
+102,"KL64_NB","Naive CD8","Monocytes",0
+102,"KL64_NB","Naive CD4","Monocytes",0
+102,"KL64_NB","Regulatory T","Monocytes",0
+102,"KL64_NB","B cells","NK cells",0
+102,"KL64_NB","Monocytes","NK cells",0
+102,"KL64_NB","NK cells","NK cells",400
+102,"KL64_NB","CD4 T cells","NK cells",0
+102,"KL64_NB","CD34+","NK cells",0
+102,"KL64_NB","CD8 T cells","NK cells",3
+102,"KL64_NB","Memory T","NK cells",0
+102,"KL64_NB","Naive CD8","NK cells",0
+102,"KL64_NB","Naive CD4","NK cells",0
+102,"KL64_NB","Regulatory T","NK cells",0
+102,"KL64_NB","B cells","CD4 T cells",0
+102,"KL64_NB","Monocytes","CD4 T cells",0
+102,"KL64_NB","NK cells","CD4 T cells",0
+102,"KL64_NB","CD4 T cells","CD4 T cells",123
+102,"KL64_NB","CD34+","CD4 T cells",0
+102,"KL64_NB","CD8 T cells","CD4 T cells",0
+102,"KL64_NB","Memory T","CD4 T cells",17
+102,"KL64_NB","Naive CD8","CD4 T cells",4
+102,"KL64_NB","Naive CD4","CD4 T cells",109
+102,"KL64_NB","Regulatory T","CD4 T cells",148
+102,"KL64_NB","B cells","CD34+",20
+102,"KL64_NB","Monocytes","CD34+",22
+102,"KL64_NB","NK cells","CD34+",0
+102,"KL64_NB","CD4 T cells","CD34+",0
+102,"KL64_NB","CD34+","CD34+",350
+102,"KL64_NB","CD8 T cells","CD34+",0
+102,"KL64_NB","Memory T","CD34+",0
+102,"KL64_NB","Naive CD8","CD34+",0
+102,"KL64_NB","Naive CD4","CD34+",0
+102,"KL64_NB","Regulatory T","CD34+",0
+102,"KL64_NB","B cells","CD8 T cells",0
+102,"KL64_NB","Monocytes","CD8 T cells",0
+102,"KL64_NB","NK cells","CD8 T cells",0
+102,"KL64_NB","CD4 T cells","CD8 T cells",1
+102,"KL64_NB","CD34+","CD8 T cells",0
+102,"KL64_NB","CD8 T cells","CD8 T cells",216
+102,"KL64_NB","Memory T","CD8 T cells",31
+102,"KL64_NB","Naive CD8","CD8 T cells",103
+102,"KL64_NB","Naive CD4","CD8 T cells",0
+102,"KL64_NB","Regulatory T","CD8 T cells",1
+102,"KL64_NB","B cells","Memory T",0
+102,"KL64_NB","Monocytes","Memory T",0
+102,"KL64_NB","NK cells","Memory T",0
+102,"KL64_NB","CD4 T cells","Memory T",20
+102,"KL64_NB","CD34+","Memory T",0
+102,"KL64_NB","CD8 T cells","Memory T",57
+102,"KL64_NB","Memory T","Memory T",302
+102,"KL64_NB","Naive CD8","Memory T",15
+102,"KL64_NB","Naive CD4","Memory T",4
+102,"KL64_NB","Regulatory T","Memory T",15
+102,"KL64_NB","B cells","Naive CD8",0
+102,"KL64_NB","Monocytes","Naive CD8",0
+102,"KL64_NB","NK cells","Naive CD8",0
+102,"KL64_NB","CD4 T cells","Naive CD8",4
+102,"KL64_NB","CD34+","Naive CD8",0
+102,"KL64_NB","CD8 T cells","Naive CD8",123
+102,"KL64_NB","Memory T","Naive CD8",30
+102,"KL64_NB","Naive CD8","Naive CD8",273
+102,"KL64_NB","Naive CD4","Naive CD8",8
+102,"KL64_NB","Regulatory T","Naive CD8",0
+102,"KL64_NB","B cells","Naive CD4",0
+102,"KL64_NB","Monocytes","Naive CD4",0
+102,"KL64_NB","NK cells","Naive CD4",0
+102,"KL64_NB","CD4 T cells","Naive CD4",110
+102,"KL64_NB","CD34+","Naive CD4",0
+102,"KL64_NB","CD8 T cells","Naive CD4",0
+102,"KL64_NB","Memory T","Naive CD4",5
+102,"KL64_NB","Naive CD8","Naive CD4",5
+102,"KL64_NB","Naive CD4","Naive CD4",230
+102,"KL64_NB","Regulatory T","Naive CD4",45
+102,"KL64_NB","B cells","Regulatory T",0
+102,"KL64_NB","Monocytes","Regulatory T",0
+102,"KL64_NB","NK cells","Regulatory T",0
+102,"KL64_NB","CD4 T cells","Regulatory T",142
+102,"KL64_NB","CD34+","Regulatory T",0
+102,"KL64_NB","CD8 T cells","Regulatory T",1
+102,"KL64_NB","Memory T","Regulatory T",15
+102,"KL64_NB","Naive CD8","Regulatory T",0
+102,"KL64_NB","Naive CD4","Regulatory T",49
+102,"KL64_NB","Regulatory T","Regulatory T",191
+103,"all","B cells","B cells",315
+103,"all","Monocytes","B cells",7
+103,"all","NK cells","B cells",0
+103,"all","CD4 T cells","B cells",0
+103,"all","CD34+","B cells",13
+103,"all","CD8 T cells","B cells",0
+103,"all","Memory T","B cells",0
+103,"all","Naive CD8","B cells",0
+103,"all","Naive CD4","B cells",0
+103,"all","Regulatory T","B cells",0
+103,"all","B cells","Monocytes",0
+103,"all","Monocytes","Monocytes",289
+103,"all","NK cells","Monocytes",0
+103,"all","CD4 T cells","Monocytes",0
+103,"all","CD34+","Monocytes",3
+103,"all","CD8 T cells","Monocytes",0
+103,"all","Memory T","Monocytes",0
+103,"all","Naive CD8","Monocytes",0
+103,"all","Naive CD4","Monocytes",0
+103,"all","Regulatory T","Monocytes",0
+103,"all","B cells","NK cells",0
+103,"all","Monocytes","NK cells",0
+103,"all","NK cells","NK cells",317
+103,"all","CD4 T cells","NK cells",0
+103,"all","CD34+","NK cells",0
+103,"all","CD8 T cells","NK cells",0
+103,"all","Memory T","NK cells",0
+103,"all","Naive CD8","NK cells",0
+103,"all","Naive CD4","NK cells",0
+103,"all","Regulatory T","NK cells",0
+103,"all","B cells","CD4 T cells",0
+103,"all","Monocytes","CD4 T cells",0
+103,"all","NK cells","CD4 T cells",0
+103,"all","CD4 T cells","CD4 T cells",30
+103,"all","CD34+","CD4 T cells",0
+103,"all","CD8 T cells","CD4 T cells",0
+103,"all","Memory T","CD4 T cells",1
+103,"all","Naive CD8","CD4 T cells",0
+103,"all","Naive CD4","CD4 T cells",14
+103,"all","Regulatory T","CD4 T cells",31
+103,"all","B cells","CD34+",46
+103,"all","Monocytes","CD34+",97
+103,"all","NK cells","CD34+",3
+103,"all","CD4 T cells","CD34+",7
+103,"all","CD34+","CD34+",380
+103,"all","CD8 T cells","CD34+",0
+103,"all","Memory T","CD34+",2
+103,"all","Naive CD8","CD34+",0
+103,"all","Naive CD4","CD34+",0
+103,"all","Regulatory T","CD34+",0
+103,"all","B cells","CD8 T cells",14
+103,"all","Monocytes","CD8 T cells",0
+103,"all","NK cells","CD8 T cells",44
+103,"all","CD4 T cells","CD8 T cells",111
+103,"all","CD34+","CD8 T cells",2
+103,"all","CD8 T cells","CD8 T cells",195
+103,"all","Memory T","CD8 T cells",92
+103,"all","Naive CD8","CD8 T cells",161
+103,"all","Naive CD4","CD8 T cells",135
+103,"all","Regulatory T","CD8 T cells",91
+103,"all","B cells","Memory T",4
+103,"all","Monocytes","Memory T",4
+103,"all","NK cells","Memory T",25
+103,"all","CD4 T cells","Memory T",107
+103,"all","CD34+","Memory T",1
+103,"all","CD8 T cells","Memory T",76
+103,"all","Memory T","Memory T",196
+103,"all","Naive CD8","Memory T",50
+103,"all","Naive CD4","Memory T",67
+103,"all","Regulatory T","Memory T",138
+103,"all","B cells","Naive CD8",21
+103,"all","Monocytes","Naive CD8",3
+103,"all","NK cells","Naive CD8",11
+103,"all","CD4 T cells","Naive CD8",95
+103,"all","CD34+","Naive CD8",1
+103,"all","CD8 T cells","Naive CD8",129
+103,"all","Memory T","Naive CD8",100
+103,"all","Naive CD8","Naive CD8",187
+103,"all","Naive CD4","Naive CD8",140
+103,"all","Regulatory T","Naive CD8",79
+103,"all","B cells","Naive CD4",0
+103,"all","Monocytes","Naive CD4",0
+103,"all","NK cells","Naive CD4",0
+103,"all","CD4 T cells","Naive CD4",30
+103,"all","CD34+","Naive CD4",0
+103,"all","CD8 T cells","Naive CD4",0
+103,"all","Memory T","Naive CD4",1
+103,"all","Naive CD8","Naive CD4",2
+103,"all","Naive CD4","Naive CD4",41
+103,"all","Regulatory T","Naive CD4",19
+103,"all","B cells","Regulatory T",0
+103,"all","Monocytes","Regulatory T",0
+103,"all","NK cells","Regulatory T",0
+103,"all","CD4 T cells","Regulatory T",20
+103,"all","CD34+","Regulatory T",0
+103,"all","CD8 T cells","Regulatory T",0
+103,"all","Memory T","Regulatory T",8
+103,"all","Naive CD8","Regulatory T",0
+103,"all","Naive CD4","Regulatory T",3
+103,"all","Regulatory T","Regulatory T",42
+103,"KL64_NB","B cells","B cells",397
+103,"KL64_NB","Monocytes","B cells",0
+103,"KL64_NB","NK cells","B cells",0
+103,"KL64_NB","CD4 T cells","B cells",0
+103,"KL64_NB","CD34+","B cells",18
+103,"KL64_NB","CD8 T cells","B cells",0
+103,"KL64_NB","Memory T","B cells",0
+103,"KL64_NB","Naive CD8","B cells",0
+103,"KL64_NB","Naive CD4","B cells",0
+103,"KL64_NB","Regulatory T","B cells",0
+103,"KL64_NB","B cells","Monocytes",0
+103,"KL64_NB","Monocytes","Monocytes",392
+103,"KL64_NB","NK cells","Monocytes",0
+103,"KL64_NB","CD4 T cells","Monocytes",0
+103,"KL64_NB","CD34+","Monocytes",22
+103,"KL64_NB","CD8 T cells","Monocytes",0
+103,"KL64_NB","Memory T","Monocytes",0
+103,"KL64_NB","Naive CD8","Monocytes",0
+103,"KL64_NB","Naive CD4","Monocytes",0
+103,"KL64_NB","Regulatory T","Monocytes",0
+103,"KL64_NB","B cells","NK cells",0
+103,"KL64_NB","Monocytes","NK cells",0
+103,"KL64_NB","NK cells","NK cells",394
+103,"KL64_NB","CD4 T cells","NK cells",0
+103,"KL64_NB","CD34+","NK cells",0
+103,"KL64_NB","CD8 T cells","NK cells",17
+103,"KL64_NB","Memory T","NK cells",0
+103,"KL64_NB","Naive CD8","NK cells",0
+103,"KL64_NB","Naive CD4","NK cells",0
+103,"KL64_NB","Regulatory T","NK cells",0
+103,"KL64_NB","B cells","CD4 T cells",0
+103,"KL64_NB","Monocytes","CD4 T cells",0
+103,"KL64_NB","NK cells","CD4 T cells",0
+103,"KL64_NB","CD4 T cells","CD4 T cells",129
+103,"KL64_NB","CD34+","CD4 T cells",0
+103,"KL64_NB","CD8 T cells","CD4 T cells",11
+103,"KL64_NB","Memory T","CD4 T cells",23
+103,"KL64_NB","Naive CD8","CD4 T cells",7
+103,"KL64_NB","Naive CD4","CD4 T cells",118
+103,"KL64_NB","Regulatory T","CD4 T cells",144
+103,"KL64_NB","B cells","CD34+",3
+103,"KL64_NB","Monocytes","CD34+",8
+103,"KL64_NB","NK cells","CD34+",0
+103,"KL64_NB","CD4 T cells","CD34+",10
+103,"KL64_NB","CD34+","CD34+",360
+103,"KL64_NB","CD8 T cells","CD34+",0
+103,"KL64_NB","Memory T","CD34+",0
+103,"KL64_NB","Naive CD8","CD34+",0
+103,"KL64_NB","Naive CD4","CD34+",0
+103,"KL64_NB","Regulatory T","CD34+",0
+103,"KL64_NB","B cells","CD8 T cells",0
+103,"KL64_NB","Monocytes","CD8 T cells",0
+103,"KL64_NB","NK cells","CD8 T cells",6
+103,"KL64_NB","CD4 T cells","CD8 T cells",8
+103,"KL64_NB","CD34+","CD8 T cells",0
+103,"KL64_NB","CD8 T cells","CD8 T cells",209
+103,"KL64_NB","Memory T","CD8 T cells",30
+103,"KL64_NB","Naive CD8","CD8 T cells",93
+103,"KL64_NB","Naive CD4","CD8 T cells",2
+103,"KL64_NB","Regulatory T","CD8 T cells",6
+103,"KL64_NB","B cells","Memory T",0
+103,"KL64_NB","Monocytes","Memory T",0
+103,"KL64_NB","NK cells","Memory T",0
+103,"KL64_NB","CD4 T cells","Memory T",17
+103,"KL64_NB","CD34+","Memory T",0
+103,"KL64_NB","CD8 T cells","Memory T",42
+103,"KL64_NB","Memory T","Memory T",259
+103,"KL64_NB","Naive CD8","Memory T",22
+103,"KL64_NB","Naive CD4","Memory T",5
+103,"KL64_NB","Regulatory T","Memory T",49
+103,"KL64_NB","B cells","Naive CD8",0
+103,"KL64_NB","Monocytes","Naive CD8",0
+103,"KL64_NB","NK cells","Naive CD8",0
+103,"KL64_NB","CD4 T cells","Naive CD8",8
+103,"KL64_NB","CD34+","Naive CD8",0
+103,"KL64_NB","CD8 T cells","Naive CD8",110
+103,"KL64_NB","Memory T","Naive CD8",27
+103,"KL64_NB","Naive CD8","Naive CD8",271
+103,"KL64_NB","Naive CD4","Naive CD8",11
+103,"KL64_NB","Regulatory T","Naive CD8",0
+103,"KL64_NB","B cells","Naive CD4",0
+103,"KL64_NB","Monocytes","Naive CD4",0
+103,"KL64_NB","NK cells","Naive CD4",0
+103,"KL64_NB","CD4 T cells","Naive CD4",118
+103,"KL64_NB","CD34+","Naive CD4",0
+103,"KL64_NB","CD8 T cells","Naive CD4",3
+103,"KL64_NB","Memory T","Naive CD4",8
+103,"KL64_NB","Naive CD8","Naive CD4",7
+103,"KL64_NB","Naive CD4","Naive CD4",228
+103,"KL64_NB","Regulatory T","Naive CD4",57
+103,"KL64_NB","B cells","Regulatory T",0
+103,"KL64_NB","Monocytes","Regulatory T",0
+103,"KL64_NB","NK cells","Regulatory T",0
+103,"KL64_NB","CD4 T cells","Regulatory T",110
+103,"KL64_NB","CD34+","Regulatory T",0
+103,"KL64_NB","CD8 T cells","Regulatory T",8
+103,"KL64_NB","Memory T","Regulatory T",53
+103,"KL64_NB","Naive CD8","Regulatory T",0
+103,"KL64_NB","Naive CD4","Regulatory T",36
+103,"KL64_NB","Regulatory T","Regulatory T",144
+104,"all","B cells","B cells",306
+104,"all","Monocytes","B cells",5
+104,"all","NK cells","B cells",0
+104,"all","CD4 T cells","B cells",0
+104,"all","CD34+","B cells",8
+104,"all","CD8 T cells","B cells",0
+104,"all","Memory T","B cells",0
+104,"all","Naive CD8","B cells",0
+104,"all","Naive CD4","B cells",0
+104,"all","Regulatory T","B cells",0
+104,"all","B cells","Monocytes",0
+104,"all","Monocytes","Monocytes",266
+104,"all","NK cells","Monocytes",0
+104,"all","CD4 T cells","Monocytes",0
+104,"all","CD34+","Monocytes",7
+104,"all","CD8 T cells","Monocytes",0
+104,"all","Memory T","Monocytes",0
+104,"all","Naive CD8","Monocytes",0
+104,"all","Naive CD4","Monocytes",0
+104,"all","Regulatory T","Monocytes",0
+104,"all","B cells","NK cells",0
+104,"all","Monocytes","NK cells",0
+104,"all","NK cells","NK cells",286
+104,"all","CD4 T cells","NK cells",0
+104,"all","CD34+","NK cells",0
+104,"all","CD8 T cells","NK cells",4
+104,"all","Memory T","NK cells",0
+104,"all","Naive CD8","NK cells",0
+104,"all","Naive CD4","NK cells",0
+104,"all","Regulatory T","NK cells",0
+104,"all","B cells","CD4 T cells",0
+104,"all","Monocytes","CD4 T cells",0
+104,"all","NK cells","CD4 T cells",0
+104,"all","CD4 T cells","CD4 T cells",12
+104,"all","CD34+","CD4 T cells",0
+104,"all","CD8 T cells","CD4 T cells",0
+104,"all","Memory T","CD4 T cells",0
+104,"all","Naive CD8","CD4 T cells",0
+104,"all","Naive CD4","CD4 T cells",6
+104,"all","Regulatory T","CD4 T cells",18
+104,"all","B cells","CD34+",37
+104,"all","Monocytes","CD34+",123
+104,"all","NK cells","CD34+",1
+104,"all","CD4 T cells","CD34+",0
+104,"all","CD34+","CD34+",378
+104,"all","CD8 T cells","CD34+",3
+104,"all","Memory T","CD34+",0
+104,"all","Naive CD8","CD34+",0
+104,"all","Naive CD4","CD34+",0
+104,"all","Regulatory T","CD34+",0
+104,"all","B cells","CD8 T cells",21
+104,"all","Monocytes","CD8 T cells",3
+104,"all","NK cells","CD8 T cells",78
+104,"all","CD4 T cells","CD8 T cells",78
+104,"all","CD34+","CD8 T cells",1
+104,"all","CD8 T cells","CD8 T cells",156
+104,"all","Memory T","CD8 T cells",108
+104,"all","Naive CD8","CD8 T cells",112
+104,"all","Naive CD4","CD8 T cells",107
+104,"all","Regulatory T","CD8 T cells",75
+104,"all","B cells","Memory T",1
+104,"all","Monocytes","Memory T",3
+104,"all","NK cells","Memory T",9
+104,"all","CD4 T cells","Memory T",101
+104,"all","CD34+","Memory T",1
+104,"all","CD8 T cells","Memory T",38
+104,"all","Memory T","Memory T",144
+104,"all","Naive CD8","Memory T",14
+104,"all","Naive CD4","Memory T",40
+104,"all","Regulatory T","Memory T",121
+104,"all","B cells","Naive CD8",35
+104,"all","Monocytes","Naive CD8",0
+104,"all","NK cells","Naive CD8",26
+104,"all","CD4 T cells","Naive CD8",176
+104,"all","CD34+","Naive CD8",5
+104,"all","CD8 T cells","Naive CD8",198
+104,"all","Memory T","Naive CD8",148
+104,"all","Naive CD8","Naive CD8",274
+104,"all","Naive CD4","Naive CD8",225
+104,"all","Regulatory T","Naive CD8",142
+104,"all","B cells","Naive CD4",0
+104,"all","Monocytes","Naive CD4",0
+104,"all","NK cells","Naive CD4",0
+104,"all","CD4 T cells","Naive CD4",12
+104,"all","CD34+","Naive CD4",0
+104,"all","CD8 T cells","Naive CD4",1
+104,"all","Memory T","Naive CD4",0
+104,"all","Naive CD8","Naive CD4",0
+104,"all","Naive CD4","Naive CD4",17
+104,"all","Regulatory T","Naive CD4",14
+104,"all","B cells","Regulatory T",0
+104,"all","Monocytes","Regulatory T",0
+104,"all","NK cells","Regulatory T",0
+104,"all","CD4 T cells","Regulatory T",21
+104,"all","CD34+","Regulatory T",0
+104,"all","CD8 T cells","Regulatory T",0
+104,"all","Memory T","Regulatory T",0
+104,"all","Naive CD8","Regulatory T",0
+104,"all","Naive CD4","Regulatory T",5
+104,"all","Regulatory T","Regulatory T",30
+104,"KL64_NB","B cells","B cells",395
+104,"KL64_NB","Monocytes","B cells",0
+104,"KL64_NB","NK cells","B cells",0
+104,"KL64_NB","CD4 T cells","B cells",0
+104,"KL64_NB","CD34+","B cells",10
+104,"KL64_NB","CD8 T cells","B cells",0
+104,"KL64_NB","Memory T","B cells",0
+104,"KL64_NB","Naive CD8","B cells",0
+104,"KL64_NB","Naive CD4","B cells",0
+104,"KL64_NB","Regulatory T","B cells",0
+104,"KL64_NB","B cells","Monocytes",0
+104,"KL64_NB","Monocytes","Monocytes",391
+104,"KL64_NB","NK cells","Monocytes",0
+104,"KL64_NB","CD4 T cells","Monocytes",0
+104,"KL64_NB","CD34+","Monocytes",35
+104,"KL64_NB","CD8 T cells","Monocytes",0
+104,"KL64_NB","Memory T","Monocytes",0
+104,"KL64_NB","Naive CD8","Monocytes",0
+104,"KL64_NB","Naive CD4","Monocytes",0
+104,"KL64_NB","Regulatory T","Monocytes",0
+104,"KL64_NB","B cells","NK cells",0
+104,"KL64_NB","Monocytes","NK cells",0
+104,"KL64_NB","NK cells","NK cells",400
+104,"KL64_NB","CD4 T cells","NK cells",0
+104,"KL64_NB","CD34+","NK cells",0
+104,"KL64_NB","CD8 T cells","NK cells",10
+104,"KL64_NB","Memory T","NK cells",0
+104,"KL64_NB","Naive CD8","NK cells",0
+104,"KL64_NB","Naive CD4","NK cells",0
+104,"KL64_NB","Regulatory T","NK cells",0
+104,"KL64_NB","B cells","CD4 T cells",0
+104,"KL64_NB","Monocytes","CD4 T cells",0
+104,"KL64_NB","NK cells","CD4 T cells",0
+104,"KL64_NB","CD4 T cells","CD4 T cells",129
+104,"KL64_NB","CD34+","CD4 T cells",0
+104,"KL64_NB","CD8 T cells","CD4 T cells",3
+104,"KL64_NB","Memory T","CD4 T cells",38
+104,"KL64_NB","Naive CD8","CD4 T cells",5
+104,"KL64_NB","Naive CD4","CD4 T cells",114
+104,"KL64_NB","Regulatory T","CD4 T cells",140
+104,"KL64_NB","B cells","CD34+",5
+104,"KL64_NB","Monocytes","CD34+",9
+104,"KL64_NB","NK cells","CD34+",0
+104,"KL64_NB","CD4 T cells","CD34+",0
+104,"KL64_NB","CD34+","CD34+",355
+104,"KL64_NB","CD8 T cells","CD34+",0
+104,"KL64_NB","Memory T","CD34+",0
+104,"KL64_NB","Naive CD8","CD34+",0
+104,"KL64_NB","Naive CD4","CD34+",0
+104,"KL64_NB","Regulatory T","CD34+",0
+104,"KL64_NB","B cells","CD8 T cells",0
+104,"KL64_NB","Monocytes","CD8 T cells",0
+104,"KL64_NB","NK cells","CD8 T cells",0
+104,"KL64_NB","CD4 T cells","CD8 T cells",5
+104,"KL64_NB","CD34+","CD8 T cells",0
+104,"KL64_NB","CD8 T cells","CD8 T cells",271
+104,"KL64_NB","Memory T","CD8 T cells",15
+104,"KL64_NB","Naive CD8","CD8 T cells",118
+104,"KL64_NB","Naive CD4","CD8 T cells",7
+104,"KL64_NB","Regulatory T","CD8 T cells",1
+104,"KL64_NB","B cells","Memory T",0
+104,"KL64_NB","Monocytes","Memory T",0
+104,"KL64_NB","NK cells","Memory T",0
+104,"KL64_NB","CD4 T cells","Memory T",32
+104,"KL64_NB","CD34+","Memory T",0
+104,"KL64_NB","CD8 T cells","Memory T",16
+104,"KL64_NB","Memory T","Memory T",296
+104,"KL64_NB","Naive CD8","Memory T",1
+104,"KL64_NB","Naive CD4","Memory T",0
+104,"KL64_NB","Regulatory T","Memory T",44
+104,"KL64_NB","B cells","Naive CD8",0
+104,"KL64_NB","Monocytes","Naive CD8",0
+104,"KL64_NB","NK cells","Naive CD8",0
+104,"KL64_NB","CD4 T cells","Naive CD8",2
+104,"KL64_NB","CD34+","Naive CD8",0
+104,"KL64_NB","CD8 T cells","Naive CD8",99
+104,"KL64_NB","Memory T","Naive CD8",2
+104,"KL64_NB","Naive CD8","Naive CD8",271
+104,"KL64_NB","Naive CD4","Naive CD8",8
+104,"KL64_NB","Regulatory T","Naive CD8",0
+104,"KL64_NB","B cells","Naive CD4",0
+104,"KL64_NB","Monocytes","Naive CD4",0
+104,"KL64_NB","NK cells","Naive CD4",0
+104,"KL64_NB","CD4 T cells","Naive CD4",119
+104,"KL64_NB","CD34+","Naive CD4",0
+104,"KL64_NB","CD8 T cells","Naive CD4",0
+104,"KL64_NB","Memory T","Naive CD4",2
+104,"KL64_NB","Naive CD8","Naive CD4",4
+104,"KL64_NB","Naive CD4","Naive CD4",224
+104,"KL64_NB","Regulatory T","Naive CD4",56
+104,"KL64_NB","B cells","Regulatory T",0
+104,"KL64_NB","Monocytes","Regulatory T",0
+104,"KL64_NB","NK cells","Regulatory T",0
+104,"KL64_NB","CD4 T cells","Regulatory T",113
+104,"KL64_NB","CD34+","Regulatory T",0
+104,"KL64_NB","CD8 T cells","Regulatory T",1
+104,"KL64_NB","Memory T","Regulatory T",47
+104,"KL64_NB","Naive CD8","Regulatory T",1
+104,"KL64_NB","Naive CD4","Regulatory T",47
+104,"KL64_NB","Regulatory T","Regulatory T",159

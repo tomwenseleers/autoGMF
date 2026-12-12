@@ -21,7 +21,7 @@
 #'   in (0,1]. One represents uniform exposure.
 #' @param code Nonnegative natural-log search code length.
 #' @param alpha Upper tail probability used by the support criterion.
-#' @return Data frame of strengths, effective dimensions and component charges.
+#' @return Data frame of strengths, effective dimensions and component penalties.
 #' @export
 #' @example examples/component_price.R
 component_price <- function(rows,columns,strength,ic=c("prediction","support"),
@@ -48,7 +48,7 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
 
 .adaptive <- function(P,U,V,eta) {
   # Freeze Fisher information at the fitted nuisance-only mean. Otherwise
-  # approaching a probability boundary can drive the price towards zero.
+  # approaching a probability boundary can drive the penalty towards zero.
   W <- P$information
   n <- nrow(U);p <- nrow(V)
   a <- if(P$sparse_u) U!=0 else matrix(TRUE,nrow(U),ncol(U))

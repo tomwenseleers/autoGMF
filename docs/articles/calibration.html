@@ -5,13 +5,13 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>How many components should one retain? • bestrankGMF</title>
+<title>Automatic rank selection for prediction and support recovery • bestrankGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
 <link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
 <script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
-<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="How many components should one retain?">
+<script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><meta property="og:title" content="Automatic rank selection for prediction and support recovery">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -21,7 +21,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.1</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -31,7 +31,7 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
-<li class="active nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
+<li class="active nav-item"><a class="nav-link" href="../articles/calibration.html">Theory</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
@@ -54,7 +54,7 @@
 <div class="row">
   <main id="main" class="col-md-9"><div class="page-header">
 
-      <h1>How many components should one retain?</h1>
+      <h1>Automatic rank selection for prediction and support recovery</h1>
             
       
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/vignettes/articles/calibration.Rmd" class="external-link"><code>vignettes/articles/calibration.Rmd</code></a></small>
@@ -63,28 +63,33 @@
 
     
     
-<p>Suppose a third component is just distinguishable from the noise. Its
-estimated direction may still be so inaccurate that including it
-increases prediction error. This is why we distinguish two
-questions.</p>
+<p>A truncated SVD, sparse PCA and nonnegative matrix factorisation all
+describe the data in terms of a small number of components. In a
+generalised linear model we can make the same assumption about the
+linear predictor. This gives a common way of measuring the contribution
+of a component, namely the decrease in scaled deviance when we include
+it. The question is how large this decrease should be to justify the
+extra term.</p>
 <ul>
 <li>
-<strong>Will the component improve the reconstruction?</strong> The
-<code>prediction</code> criterion starts from the Gaussian hard
-threshold of <a href="https://arxiv.org/abs/1305.5870" class="external-link">Gavish &amp;
-Donoho</a>.</li>
+<strong>Prediction.</strong> Will including the component improve
+the estimate of the mean? We start from the <a href="https://arxiv.org/abs/1305.5870" class="external-link">Gavish–Donoho hard threshold</a>
+for a noisy matrix.</li>
 <li>
-<strong>Could we have fitted a component this large to noise
-alone?</strong> The <code>support</code> criterion starts from an upper
-bound on the largest singular value of a Gaussian noise matrix. In a
-sparse fit it also takes account of the number of possible
-supports.</li>
+<strong>Support recovery.</strong> Could a component this large have
+been fitted to noise alone? We start from a bound on the largest
+singular value of a Gaussian noise matrix. If only some scores or
+loadings are nonzero, we also need to account for the search over
+possible sets of rows or columns.</li>
 </ul>
-<p>The Gaussian SVD gives precise answers to both questions under the
-conditions below. In generalised and nonnegative models we use the same
-calculations to set the scale of the penalties. Their accuracy then has
-to be assessed empirically. <a href="benchmarks.html">The
-simulations</a> include cases in which they fail.</p>
+<p>The two questions already have different answers for a truncated SVD.
+With a sparse or nonnegative factorisation there is a further
+distinction between detecting a term and estimating its individual
+scores and loadings. We first derive the common criterion, then examine
+<a href="#which-errors-can-we-bound">which error probabilities we can
+bound</a>. The <a href="examples.html">examples</a> show how to fit each
+model and the <a href="benchmarks.html">benchmarks</a> compare rank,
+support and reconstruction error.</p>
 <hr>
 <div class="section level2">
 <h2 id="specifying-the-model">1. Specifying the model<a class="anchor" aria-label="anchor" href="#specifying-the-model"></a>
@@ -103,7 +108,7 @@ c(Y, w, \phi), \qquad
 <p><span class="math display">
 \mu = h(\eta), \qquad
 \eta = O + c_0 \mathbf{1}_n \mathbf{1}_p^\top + X A^\top + B Z^\top +
-\sum_{d=1}^k u_d v_d^\top,
+\sum_{d=1}^k u_d v_d^\top.
 </span></p>
 <p>The design matrices <span class="math inline">X,Z</span> have <span class="math inline">q,r</span> linearly independent columns. A design
 intercept replaces the separate intercept <span class="math inline">c_0</span>. The sum <span class="math inline">F=UV^\top</span> has ordinary rank <strong>at
@@ -168,14 +173,15 @@ by <span class="math inline">\sqrt W</span> changes rank. Applying the
 transformation to the all-ones matrix already shows why separability is
 necessary.</p>
 <p>For the general solver the reference information <span class="math inline">W_0</span> used in the penalty is held at the
-nuisance-only fit. This makes the price of an unchanged term independent
-of the other components. For the ordered solver see the last
+nuisance-only fit. This makes the penalty for an unchanged term
+independent of the other components. For the ordered solver see the last
 section.</p>
 <p>For a candidate pair <span class="math inline">(u,v)</span> with
 active supports <span class="math inline">I \subseteq
 \{1,\dots,n\}</span> (<span class="math inline">s = |I|</span>) and
-<span class="math inline">J \subseteq \{1,\dots,p\}</span> (<span class="math inline">t = |J|</span>), define the conditional directional
-Fisher exposures and scale-invariant squared Fisher strength:</p>
+<span class="math inline">J \subseteq \{1,\dots,p\}</span> (<span class="math inline">t = |J|</span>), the conditional information for
+each score and loading and the squared length of the term in the Fisher
+metric are given by</p>
 <p><span class="math display">
 A_i^* = \sum_{j \in J} W_{0,ij} v_j^2, \qquad
 B_j^* = \sum_{i \in I} W_{0,ij} u_i^2, \qquad
@@ -259,8 +265,8 @@ C_{\mathrm{S}}(S, a, b, L) = \left\{\sqrt{a} + \sqrt{b} + \sqrt{2\bigl(L
 </li>
 </ul>
 <div class="float">
-<img src="../reference/figures/framework.png" alt="Unified penalty geometry, asymptotic crossover, and strength-gated effective dimension"><div class="figcaption">Unified penalty geometry, asymptotic crossover,
-and strength-gated effective dimension</div>
+<img src="../reference/figures/framework.png" alt="Component penalties, singular value thresholds and the effect of signal strength on the effective dimension"><div class="figcaption">Component penalties, singular value thresholds
+and the effect of signal strength on the effective dimension</div>
 </div>
 <div class="section level3">
 <h3 id="which-gaussian-components-are-retained">Which Gaussian components are retained?<a class="anchor" aria-label="anchor" href="#which-gaussian-components-are-retained"></a>
@@ -275,7 +281,7 @@ where</em></p>
 \lambda_{\mathrm{GD}} = M\!\left[2(1+\beta) +
 \frac{8\beta}{1+\beta+\sqrt{1+14\beta+\beta^2}}\right].
 </span></p>
-<p>For <span class="math inline">S\le E_0</span> the prediction charge
+<p>For <span class="math inline">S\le E_0</span> the prediction penalty
 is <span class="math inline">2E_0</span>, so no component is retained.
 Above <span class="math inline">E_0</span>, <span class="math inline">S
 = x + m + l + ml/x</span>, so <span class="math inline">S -
@@ -310,7 +316,7 @@ calculations.</p>
 single centred rank-one least-squares fit with uniform information and a
 given support of size <span class="math inline">t</span>, the fitted
 energy <span class="math inline">S</span> equals the drop in scaled
-deviance. The code length charged for searching over supports is <span class="math inline">L=\log p+\log\binom pt</span>. Equating <span class="math inline">S</span> and <span class="math inline">C_{\rm
+deviance. The code length for searching over supports is <span class="math inline">L=\log p+\log\binom pt</span>. Equating <span class="math inline">S</span> and <span class="math inline">C_{\rm
 P}(S,m,t,L)</span> gives</p>
 <p>$ x_<em>=2,d=m+t+2L, S_</em>=x_*+m+t+. $</p>
 <p>This is a crossing on the <strong>observed energy</strong> scale. It
@@ -325,9 +331,9 @@ refitted. We can check the formula directly.</p>
 <span><span class="va">d</span> <span class="op">&lt;-</span> <span class="va">m</span> <span class="op">+</span> <span class="va">t</span> <span class="op">+</span> <span class="fl">2</span> <span class="op">*</span> <span class="va">L</span></span>
 <span><span class="va">x</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="va">d</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">d</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="fl">12</span> <span class="op">*</span> <span class="va">m</span> <span class="op">*</span> <span class="va">t</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fl">2</span></span>
 <span><span class="va">S</span> <span class="op">&lt;-</span> <span class="va">x</span> <span class="op">+</span> <span class="va">m</span> <span class="op">+</span> <span class="va">t</span> <span class="op">+</span> <span class="va">m</span> <span class="op">*</span> <span class="va">t</span> <span class="op">/</span> <span class="va">x</span></span>
-<span><span class="va">charge</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">criterion</span><span class="op">)</span> <span class="fu"><a href="../reference/component_price.html">component_price</a></span><span class="op">(</span><span class="va">m</span>, <span class="va">t</span>, <span class="va">S</span>, <span class="va">criterion</span>, code <span class="op">=</span> <span class="va">L</span><span class="op">)</span><span class="op">$</span><span class="va">component</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">S</span> <span class="op">-</span> <span class="fu">charge</span><span class="op">(</span><span class="st">"prediction"</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-8</span><span class="op">)</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>code <span class="op">=</span> <span class="va">L</span>, prediction <span class="op">=</span> <span class="va">S</span>, support <span class="op">=</span> <span class="fu">charge</span><span class="op">(</span><span class="st">"support"</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">penalty</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">criterion</span><span class="op">)</span> <span class="fu"><a href="../reference/component_price.html">component_price</a></span><span class="op">(</span><span class="va">m</span>, <span class="va">t</span>, <span class="va">S</span>, <span class="va">criterion</span>, code <span class="op">=</span> <span class="va">L</span><span class="op">)</span><span class="op">$</span><span class="va">component</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/stopifnot.html" class="external-link">stopifnot</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">abs</a></span><span class="op">(</span><span class="va">S</span> <span class="op">-</span> <span class="fu">penalty</span><span class="op">(</span><span class="st">"prediction"</span><span class="op">)</span><span class="op">)</span> <span class="op">&lt;</span> <span class="fl">1e-8</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>code <span class="op">=</span> <span class="va">L</span>, prediction <span class="op">=</span> <span class="va">S</span>, support <span class="op">=</span> <span class="fu">penalty</span><span class="op">(</span><span class="st">"support"</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span></code></pre></div>
 <pre><code><span><span class="co">##       code prediction    support </span></span>
 <span><span class="co">##     69.214    370.058    636.470</span></span></code></pre>
 <p>An informative comparison is to hold a true unit loading <span class="math inline">v</span> fixed. The least-squares score is then
@@ -335,7 +341,7 @@ refitted. We can check the formula directly.</p>
 has distribution <span class="math inline">(1+\theta)\chi^2_m</span>.
 For <span class="math inline">p=960</span> the mean of this distribution
 reaches <span class="math inline">S_*</span> at <span class="math inline">c=0.916</span>. We have retained the same search
-charge even though we supplied the loading in this calculation.
+penalty even though we supplied the loading in this calculation.
 Estimating the loading and finding its support is a harder problem.</p>
 </div>
 <div class="section level3">
@@ -344,7 +350,7 @@ Estimating the loading and finding its support is a harder problem.</p>
 <p>In <a href="https://arxiv.org/html/2607.24193v2" class="external-link">He &amp; Gu,
 equation 1</a>, set the ridge term to zero. With known Gaussian
 variance, nonnegative factors, zero offset, no nuisance terms and a
-constant charge <span class="math inline">C</span> per active pair, we
+constant penalty <span class="math inline">C</span> per active pair, we
 obtain the same objective up to scaling,</p>
 <p><span class="math display">
 \min_{U,V \ge 0}\; \frac{1}{2}\|Y - UV^\top\|_F^2 +
@@ -353,7 +359,7 @@ obtain the same objective up to scaling,</p>
 <p>with <span class="math inline">\lambda=\sigma^2 C/4</span>. Each
 useful pair contributes two nonzero columns. Multiplying <span class="math inline">Q</span> by <span class="math inline">\sigma^2/2</span> gives a cost <span class="math inline">\sigma^2 C/2=2\lambda</span> per pair. This applies
 to <code>fgd</code>, <code>chen_li</code> and analytic
-<code>support</code> without entrywise selection. The prediction price
+<code>support</code> without entrywise selection. The prediction penalty
 varies with strength. He &amp; Gu choose an order along a regularisation
 path. Here we compare changes in deviance with changes in the penalty
 directly.</p>
@@ -432,7 +438,7 @@ rectangle <span class="math inline">R</span> of <span class="math inline">s</spa
 columns, the best possible rank-one least-squares gain in standard white
 Gaussian noise <span class="math inline">E</span> is <span class="math inline">\|E_R\|_{\rm op}^2</span>. The upper bound with tail
 area <span class="math inline">\alpha e^{-L_R}</span> is exactly the
-<code>support</code> price with nominal dimensions. Summing those tail
+<code>support</code> penalty with nominal dimensions. Summing those tail
 areas gives at most <span class="math inline">\alpha</span>. This
 simultaneous bound concerns noise in a single scan. It does not
 establish exact mask recovery after refitting.</p>
@@ -472,7 +478,7 @@ all other terms in <span class="math inline">o</span>. Let <span class="math inl
 <span class="math inline">g=-f'(b)</span> and <span class="math inline">H=f''(b)&gt;0</span>. For Gaussian identity
 without predictor bounds, <span class="math inline">v=b+g/H</span>,
 truncated at zero if nonnegative, gives <span class="math inline">2(f(0)-f(v))=Hv^2</span>. The C++ kernel works on
-the unscaled deviance and multiplies the screening price by <span class="math inline">\phi</span>. Screening proposes sparsity. The
+the unscaled deviance and multiplies the screening penalty by <span class="math inline">\phi</span>. Screening proposes sparsity. The
 general solver checks the complete criterion after a sweep.</p>
 <p>For log-Poisson, logit-binomial, log-NB2 and log-Gamma, the
 derivative of the log observed curvature with respect to the predictor
@@ -491,22 +497,24 @@ log-Gamma and log-NB2 the R code uses expected curvature, so individual
 updates can differ.</p>
 </div>
 <div class="section level2">
-<h2 id="ordered-mixtures-and-computation">6. Ordered mixtures and computation<a class="anchor" aria-label="anchor" href="#ordered-mixtures-and-computation"></a>
+<h2 id="ordered-additive-mixtures">6. Ordered additive mixtures<a class="anchor" aria-label="anchor" href="#ordered-additive-mixtures"></a>
 </h2>
 <p>With <code>ordered = TRUE</code> and identity link, <span class="math inline">\mu=O+\sum_d u_dv_d^\top</span>. Each nonnegative
-profile has a window with at most <span class="math inline">w=\min(n,2R+1)</span> rows. The spectrum sums to
-one. The conditional score and Fisher curvature are <span class="math inline">\sum_i w_i x_i(y_i-\mu_i)/(\phi V(\mu_i))</span> and
-<span class="math inline">\sum_i w_i x_i^2/(\phi V(\mu_i))</span>.
-Poisson has a decreasing score. Gamma with identity link need not have
-positive observed curvature, so we check changes in actual deviance.</p>
+profile has a window with at most <span class="math inline">w=\min(n,2R+1)</span> rows. The nonnegative loadings
+for each component sum to one. The conditional score and Fisher
+curvature are <span class="math inline">\sum_i w_i x_i(y_i-\mu_i)/(\phi
+V(\mu_i))</span> and <span class="math inline">\sum_i w_i x_i^2/(\phi
+V(\mu_i))</span>. Poisson has a decreasing score. Gamma with identity
+link need not have positive observed curvature, so we check changes in
+actual deviance.</p>
 <p>The ordered penalty uses each component in isolation with its
 background, <span class="math inline">W_{ij}=w_{ij}/\{\phi V(O_{ij}+u_i
 v_j)\}</span>. Fractions are evaluated on its active rectangle. Both
-scopes use the same local fits. Local pricing sets <span class="math inline">(m,l,L)=(w,p,\log n)</span> and global pricing uses
-<span class="math inline">(n,p,0)</span>. Chen–Li uses <span class="math inline">\max(m,p)\log(\min(m,p))+2L</span>. All ordered
+scopes use the same local fits. The local penalty uses <span class="math inline">(m,l,L)=(w,p,\log n)</span> and the global penalty
+uses <span class="math inline">(n,p,0)</span>. Chen–Li uses <span class="math inline">\max(m,p)\log(\min(m,p))+2L</span>. All ordered
 criteria add <span class="math inline">s\log n\log\log(np)+t\log
 p\log\log(np)</span> for active entries. No constraint on the shape of
-the time profile is imposed.</p>
+the profile is imposed.</p>
 <table class="table">
 <colgroup>
 <col width="50%">
@@ -545,8 +553,8 @@ stored entries for a sparse input</td>
 depend on the spectrum and the solver. A full SVD may be used. The order
 reached by the algorithm can differ from the true rank. <a href="benchmarks.html">Measured times</a> describe particular data and
 implementations.</p>
-<p>Inspect how component prices respond to signal strength and
-heterogeneous Fisher exposure using <code><a href="../reference/component_price.html">component_price()</a></code>:</p>
+<p>In this example the information is unevenly distributed over the
+rows. The two penalties depend on the signal strength as follows.</p>
 <div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">S</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">200</span>, <span class="fl">500</span>, <span class="fl">1200</span>, <span class="fl">4000</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/component_price.html">component_price</a></span><span class="op">(</span><span class="fl">120</span>, <span class="fl">80</span>, <span class="va">S</span>, ic <span class="op">=</span> <span class="st">"prediction"</span>, fraction_rows <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span></span></code></pre></div>

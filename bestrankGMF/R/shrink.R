@@ -1,7 +1,8 @@
 # Frobenius-risk shrinker on the retained empirical singular directions.
 .weights_sv <- function(s,a,b){
   h <- s-a-b
-  ifelse(h>2*sqrt(a*b),sqrt(pmax(0,h^2-4*a*b))/pmax(s,1.e-20),0)
+  ab <- as.double(a)*b
+  ifelse(h>2*sqrt(ab),sqrt(pmax(0,h^2-4*ab))/pmax(s,1.e-20),0)
 }
 
 .shrunken <- function(P,z) {

@@ -116,7 +116,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     if(pass==0)Rcpp::checkUserInterrupt();
     double maxchange=0.;
     const double price=M.phi*prices[score?0:1];
-    // Prefer zero at a floating-point tie with the Gaussian L0 price.
+    // Prefer zero at a floating-point tie with the Gaussian L0 penalty.
     const double threshold=price*(1.+8.*std::numeric_limits<double>::epsilon());
     const int ncoef = score ? n : p;
     const int nlen  = score ? p : n;

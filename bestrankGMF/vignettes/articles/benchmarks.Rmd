@@ -1,9 +1,11 @@
 ---
-title: "How well do we recover the components?"
+title: "Rank selection, support recovery and prediction error"
 output: rmarkdown::html_document
 ---
 
-We report the fitted count, the error in the reconstructed signal and, where possible, the agreement between fitted and planted components. Each answers a different question. The [R scripts](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) and [individual results](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks/results) give the designs, seeds and software versions.
+How accurately can we estimate the rank, recover the components and predict the mean? We compare the same two criteria across several matrix factorisations. In [truncated SVD](#truncated-svd) we can isolate the effect of the criterion because the singular vectors are common to both fits. In [sparse PCA](#sparse-pca) and [nonnegative factorisation of binary images](#binary-images) we can also check which variables or pixels were selected. We then consider [single-cell RNA sequencing](#single-cell-rna-sequencing), [counts and genotypes](#counts-genotypes-and-other-response-distributions), [measured spectra](#measured-spectra) and [computing time](#computing-time).
+
+We start with an ordered additive mixture in which the number of components is large enough that looking at the fitted count alone can be misleading. The [R scripts](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) and [individual results](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks/results) give the designs, seeds and software versions.
 
 ## The 8,000 peaks in 16 GC/MS samples
 
@@ -11,7 +13,7 @@ We drew 1,000 compounds without replacement from 1,854 eligible [GCMS-ID](https:
 
 The simulated instrument recorded 10,000 scans in 550 nominal mass channels (30–579). We used predicted electron ionisation spectra and retention indices, a median integrated intensity of 1.94 million expected counts under the generating distribution, asymmetric peaks, unequal scan intervals, drift and a varying background. These are high-signal simulations. We used the same compounds and abundances twice. First, we spaced reference times evenly in order of retention index. Then we made the times proportional to the predicted retention indices (RI), allowing appreciably more co-elution.
 
-We fitted an identity-link Poisson model. The algorithm received neither the spectra nor the times. The profile of each component could occupy up to 81 scans with no constraint on its shape. Both `scope` settings use the same local windows. They differ in what they charge for a component. No fit reached the ceiling of 1,500.
+We fitted an identity-link Poisson model. The algorithm received neither the spectra nor the times. The profile of each component could occupy up to 81 scans with no constraint on its shape. Both `scope` settings use the same local windows. The local penalty uses the window width and the number of possible locations. The global penalty uses the full matrix dimensions. No fit reached the ceiling of 1,500.
 
 ![Fitted and planted peak counts in the 16 samples and the numbers of missed and extra peaks](../reference/figures/chromatography.png)
 
@@ -115,6 +117,111 @@ We repeated the comparison at $p=7680$ with new seeds and the same 12 active var
 
 At 0.8 we could also recover the individual directions. We matched the loadings one to one by maximising total absolute cosine and gave unmatched truth zero credit. For sparse prediction, the mean cosine was 0.982, the mean Jaccard similarity was 0.978 and 50 of 60 individual variable sets were exact. By comparison, at $p=960,c=4$, the union F1 of 0.999 coexisted with only 36 exact sets out of 60. See the [matched results](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/loadings_7680.csv). These are small simulation studies. Even zero false detections in 20 independent null runs is compatible with a false detection probability as high as 16.8% by a two-sided exact 95% binomial interval.
 
+## Single-cell RNA sequencing
+
+### Ten purified blood populations
+
+[Zheng et al.](https://doi.org/10.1038/ncomms14049) measured purified populations of human blood cells separately. This lets us label cells by the sample they came from before looking at their expression. We included all ten populations, including six partially overlapping T-cell populations, and drew 40 cells per population. We shuffled the 400 cells and selected the 500 genes with the highest total counts across all of them. Neither the labels nor the number of populations were supplied to the model. The search limit was 20.
+
+![Dominant fitted component in a sample of 400 blood cells](../reference/figures/pbmc.png)
+
+We fitted a negative-binomial NMF to the counts. The prediction criterion selected ten components. On four further samples from the same ten experiments, it selected 9, 9, 10 and 9. On the first sample, the support criterion selected eight and Chen–Li selected six. A Poisson NMF selected twelve for prediction.
+
+Ten components sounds promising. Do they correspond to the ten populations? For each cell we identified the component contributing the most fitted counts, $u_{id}\sum_j v_{jd}$. We then matched components to populations one to one, maximising the number of matches. This gave 196 matches out of 400. Of 240 T cells, 222 shared one dominant component. A component can contribute to many cells without ever dominating one.
+
+The reference is the population isolated in each experiment. There are several reasons why ten populations need not give rank ten. Related T-cell subsets share many transcripts, individual populations can be heterogeneous and the samples were processed separately. Differences between runs can therefore also contribute to the fitted rank.
+
+### Why use 500 genes?
+
+The 500 most abundant genes accounted for 74.7% of the 701,849 molecules in this sample. We chose this cutoff to keep the example small. To see how much it matters we refitted the same cells with the same search settings, estimating the negative-binomial size anew in each case.
+
+| Input to the count model | Molecules retained | Components | Matched out of 400 | Adjusted Rand index |
+|:--|--:|--:|--:|--:|
+| 500 most abundant genes | 74.7% | 10 | 196 | 0.259 |
+| 1,000 most abundant genes | 81.6% | 9 | 194 | 0.256 |
+| All 12,280 detected genes | 100% | 3 | 112 | 0.090 |
+| All 32,738 genes | 100% | 1 | 40 | 0.000 |
+| 64 metagenes | 100% | 7 | 194 | 0.267 |
+| 64 groups after shuffling | 100% | 6 | 116 | 0.092 |
+| 256 metagenes | 100% | 8 | 197 | 0.274 |
+| 256 groups after shuffling | 100% | 8 | 201 | 0.256 |
+
+Of the detected genes, 2,151 occurred in just one cell. Adding the 20,458 entirely empty columns left the observed molecules unchanged but altered the fitted dispersion and the dimension used in the penalty. The result is a warning against interpreting the selected rank independently of the variables supplied. For the grouped rows, the gene partition also uses information from other cells in the experiment. We shuffled assignments among genes observed in the pilot once, preserving group sizes. With 256 groups the shuffled control even matched four more cells. See the [complete comparison](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_genes.csv).
+
+### How library size and overdispersion enter the model
+
+Let $L_i$ denote the number of unique molecular identifiers (UMIs) across **all** genes in cell $i$, before gene selection. In the log-link fit we use
+
+$
+\log \mu_{ij}=\log L_i+\alpha_j+\sum_{d=1}^k u_{id}v_{jd}.
+$
+
+In additive NMF, $\mu_{ij}=L_i\sum_d a_{id}v_{jd}$. We fit the nonnegative scores $u_{id}=L_i a_{id}$ in count units, apart from a numerical background of $10^{-10}$. Dividing them by $L_i$ afterwards is an exact reparametrisation for unrestricted nonnegative scores. It does not impose a unit-sum constraint on a cell's fitted expression. The two fits count terms on different scales. Gene intercepts in the log-link fit can absorb one common direction.
+
+The Poisson variance is $\mu_{ij}$. The negative-binomial variance is $\mu_{ij}+\mu_{ij}^2/\theta$. Here we estimate a single $\theta$ in a preliminary fit. This is a simplification because [overdispersion can vary among genes](https://pubmed.ncbi.nlm.nih.gov/35042561/). See the [R examples](examples.html#negative-binomial-single-cell-counts) and [full results](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc.csv).
+
+### Scaling up to 94,655 cells
+
+Can we keep every molecule without fitting one loading for every gene? We used all ten libraries. The sparse matrix contains 60,001,026 nonzero entries and 163,414,475 molecules. A dense copy in double precision would take 24.8 GB. We kept the original sparse and summed genes with similar expression profiles into 64 groups, or *metagenes*. Every cell retained its original library size.
+
+![Origin of the nearest neighbours before and after grouping genes and fitting negative-binomial NMF](../reference/figures/metagenes.png)
+
+The negative-binomial NMF selected eleven components. One component dominated in 62,889 of the 64,341 T cells. Yet the smaller contributions from other components help distinguish some of these cells. For example, 69% of the neighbours of memory T cells came from the same population, compared with 38% using the original gene counts.
+
+We examined five balanced samples of 40 cells per population, excluding the 4,096 cells used to group the genes. Within each sample we found each cell's ten nearest neighbours by Hellinger distance, i.e. Euclidean distance between square roots of relative abundances, up to a constant. For the fitted scores we used each component's share of the fitted counts. The diagonal gives the percentage of neighbours from the same population. We also repeated the calculation among the six T-cell populations alone.
+
+| Representation | All populations | T cells only |
+|:--|--:|--:|
+| All 32,738 genes | 46.4% | 25.9% |
+| 500 most abundant genes | 54.2% | 33.2% |
+| 64 shuffled groups | 51.6% | 34.2% |
+| 64 metagenes | 70.3% | 54.4% |
+| 11 negative-binomial NMF scores | 70.8% | 54.7% |
+| 16 Poisson NMF scores | 70.5% | 54.5% |
+
+Most of the improvement came from grouping the genes. The factorisation retained much of this separation in fewer dimensions. These are [within-experiment comparisons](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_neighbours.csv). The cells used for scoring contributed to fitting the NMF. The percentages do not estimate prediction accuracy in a new donor.
+
+#### Computing time
+
+Starting with the sparse matrix in memory, learning the groups and summing the counts took 3.57 seconds. The sparse input occupied 723 MB and the dense matrix of 64 metagenes occupied 48.5 MB. These are sizes of the two objects. The computation also needs working memory.
+
+| Cells | Negative-binomial NMF | Components | Poisson NMF | Components |
+|--:|--:|--:|--:|--:|
+| 1,000 | 3.23 s | 8 | 3.06 s | 14 |
+| 10,000 | 31.50 s | 8 | 32.75 s | 15 |
+| 94,655 | 392.82 s | 11 | 337.81 s | 16 |
+
+We used the same 64 groups for all three fits per family. For speed we set `sweeps = 2`, `cycles = 1` and `anchors = 0`, retained the limit of 20 components and omitted the dense fitted means. The 400-cell comparisons above used the default, more extensive search. The [timings](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_scale.csv) are single elapsed times on Windows in R 4.5.0. Some fits ran concurrently. They exclude reading the data, constructing the groups and scoring the results.
+
+As a check on the sparse implementation we also took square roots of within-cell proportions and fitted an uncentred truncated SVD directly to all 32,738 genes. The transformation took 1.69 seconds and the [sparse fit](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_sparse.csv) took 29.58 seconds. All 20 computed singular values exceeded the cutoff. The upper limit was binding, and these transformed counts do not satisfy the white Gaussian noise model.
+
+#### How the genes were grouped
+
+We drew 4,096 cells without using their labels. We clustered their square-root proportions into 64 bins by $k$-means on 12 singular coordinates. For each gene $j$ observed in these cells, let $s_j$ be its total count and $p_j$ the vector of fractions in the bins. Two genes with proportional profiles have the same $p_j$, however much their abundances differ.
+
+We used [Bregman clustering](https://www.jmlr.org/papers/v6/banerjee05b.html) with the Kullback–Leibler divergence. With $b$ the overall fraction of counts in each bin, we alternated assignments $h(j)$ and updates of the group profiles $q_g$ to reduce
+
+$
+\sum_j s_j D_{\rm KL}(p_j\Vert q_{h(j)})
++64\sum_g D_{\rm KL}(b\Vert q_g).
+$
+
+For fixed assignments, each $q_g$ is proportional to $64b+\sum_{j:h(j)=g}s_jp_j$. The extra counts keep all probabilities positive. We allowed 30 iterations. We assigned the 16,311 genes absent from the pilot to a separate group, included in the 64. Both the pilot size and number of groups were chosen for this experiment. Only the subsequent factor count was selected automatically.
+
+For a fixed gene membership matrix $S$, an additive mean $M=UV^\top$ becomes $MS=U(S^\top V)^\top$. Hence grouping preserves an additive representation with at most as many components. It can merge distinct profiles. Sums of independent Poisson counts are Poisson. Sums of independent negative-binomial counts with different success probabilities generally have no such closure, so we re-estimate the dispersion and regard the grouped negative-binomial model as an approximation. See the [R example](examples.html#using-the-full-count-matrix) and [code](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/metagenes.R).
+
+### A control with known rank
+
+For a separate check we constructed four gene frequency profiles from [Tabula Muris](https://doi.org/10.1038/s41586-018-0590-4). The source was one mouse and the tissues were bladder, liver, spleen and tongue. We held out 100 cells per tissue, pooled the remaining counts by tissue, then drew 1,000 molecules for each simulated cell from its respective profile. The four profiles were linearly independent on the genes used in the fit. This gives a known rank of four and removes biological variation within each tissue.
+
+![Fitted contributions in a four-profile simulation based on Tabula Muris](../reference/figures/tissues.png)
+
+The Poisson NMF selected four terms and matched 400 of 400 simulated cells. It also selected four in all 12 further simulations. Ten matched every cell and two each missed one cell. These are repeated draws from the same experiment. They are not independent biological replicates.
+
+What if library sizes vary? We scaled the held-out library sizes to a mean of 1,000 and simulated independent negative-binomial counts with size 5 using the same four profiles. The realised library sizes ranged from 105 to 7,968. Negative-binomial NMF estimated a size of 4.74 and selected four components, with 352 of 400 cells matched. The Poisson fit selected nine. In a separate log-link fit with gene intercepts and the log library size offset, the negative-binomial model selected three residual directions.
+
+At the original, higher depths, the negative-binomial NMF selected seven components in the simulation. On the 400 measured cells it selected 15. The corresponding Poisson fits reached the limit of 16. The [fixed-depth comparisons](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_depth.csv) and [variable-depth comparisons](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_models.csv) illustrate why the number of tissues alone is a poor target for the rank.
+
 ## Counts, genotypes and other response distributions
 
 Across 36 family, link and constraint combinations, both adaptive criteria selected zero in all 72 null cases and three in 107 of 108 strong-signal cases. Both selected four in the same quasi-binomial log-link replicate. We tested the ordered solver separately with eight additive variance models. All 240 fits recovered the count in this well-separated, high-signal check with a supplied baseline. The [script](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/ordered_families.R) checks the fitted deviance independently. It uses different signal scales for different families, so it cannot rank them by power.
@@ -127,11 +234,17 @@ We also varied how the distribution of Fisher information affects the penalty. W
 
 ## Binary images
 
+![Observed and fitted Swimmer images, followed by the four positions of each limb](../reference/figures/swimmer.png)
+
+For each of 256 poses we independently flipped each pixel with probability 0.01. In the first replicate the fit corrected all 2,682 flipped pixels without changing any others. We used the fitted probabilities with a cutoff of 0.5. We supplied no masks, poses or target rank. The search limit was 22. In the right panel the grey torso locates each limb. We excluded it only when comparing masks.
+
+All four runs at 1% selected 16 components. Two reconstructed every pixel correctly. The others missed two pixels and one pixel respectively. At 10% the fitted masks could still be correct while the model missed limbs in individual poses. See the [pixel counts by replicate](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/swimmer_pixels.csv).
+
 The **clean** Swimmer matrix has ordinary rank 13 and nonnegative rank 16. We use all 256 poses. The four positions of each limb span one common constant and three contrasts. A nonnegative rank-one term can cover at most 64 of the 1,024 ones in the matrix of 16 position indicators. This gives a lower bound of 16, attained by the limb decomposition with a quarter of the common torso assigned to each active limb.
 
 ![Four noisy Swimmer images, the fitted limb masks and mask recovery for Swimmer and LCD](../reference/figures/parts_nmf.png)
 
-Through 10% independent pixel flips, all three rules recovered the count and every limb mask in four of four runs at each rate. At 15%, support selected only one component in each run. For seven-segment LCD at 10%, Chen–Li, prediction and support selected seven terms in 11, six and two of 12 runs. With prediction, the mean matched Jaccard score was 0.838 for Bernoulli likelihood and 0.578 for squared error on sigmoid means (Brier score). At 15% the order reversed, 0.318 versus 0.548.
+All three rules recovered the count and every limb mask in four of four runs at each of the original 2%, 5% and 10% rates. At 15%, support selected only one component in each run. For seven-segment LCD at 10%, Chen–Li, prediction and support selected seven terms in 11, six and two of 12 runs. With prediction, the mean matched Jaccard score was 0.838 for Bernoulli likelihood and 0.578 for squared error on sigmoid means (Brier score). At 15% the order reversed, 0.318 versus 0.548.
 
 ## Measured spectra
 

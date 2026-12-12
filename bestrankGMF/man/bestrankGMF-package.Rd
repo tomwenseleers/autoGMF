@@ -3,9 +3,9 @@
 \docType{package}
 \name{bestrankGMF-package}
 \alias{bestrankGMF-package}
-\title{bestrankGMF: Generalised Matrix Factorisation with Automatic Component Selection}
+\title{bestrankGMF: Generalised Matrix Factorisation with Automatic Rank Selection}
 \description{
-Select the number of components in a generalised matrix factorisation by penalised deviance. Fit a truncated singular value decomposition, sparse principal components, a nonnegative mixture or a windowed multichannel model. Include row and column covariates, offsets and binomial trial totals. Compare criteria for reconstruction and detection, shrink fitted singular values or assess component deletions on independent observations.
+Fit truncated singular value decompositions, principal component analysis, sparse principal components, nonnegative matrix factorisations and ordered additive mixtures as special cases of generalised matrix factorisation. Select the rank automatically by penalised deviance, with criteria for prediction or support recovery. Include row and column covariates, offsets and binomial trial totals, shrink fitted singular values or assess component deletions on independent observations.
 }
 \seealso{
 Useful links:

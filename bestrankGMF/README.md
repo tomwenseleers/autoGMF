@@ -1,65 +1,116 @@
 # bestrankGMF
 
-How many components should one retain in a matrix factorisation? If the aim is to reconstruct a signal, a weak component can do more harm than good. If the aim is to detect that component, we may still want to keep it.
+**Matrix factorisation with automatic rank selection**
 
-`bestrankGMF()` fits the mean of a data matrix using a generalised linear model with a low-rank term in the linear predictor. It selects the number of terms by penalised deviance. Scores and loadings can be signed or nonnegative, dense or sparse. Row and column covariates, offsets and binomial trial totals are optional.
+`bestrankGMF()` fits a truncated SVD, PCA, sparse PCA and several forms of nonnegative matrix factorisation (NMF) as special cases of one generalised linear model. It selects the number of components for **prediction** (`ic = "prediction"`) or **support recovery** (`ic = "support"`).
 
-[Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Derivations and assumptions](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
+![Noisy binary Swimmer images, their reconstructions and the 16 fitted limb masks](man/figures/swimmer.png)
+
+**Swimmer.** With a 1% chance of flipping each pixel, logistic NMF found all 16 limb positions and reconstructed all 256 images exactly in [this run](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#binary-images). The clean matrix has ordinary rank 13 and nonnegative rank 16.
+
+![Nearest neighbours from the same blood population using all genes and using 11 negative-binomial NMF scores](man/figures/metagenes.png)
+
+**Single-cell RNA sequencing.** We grouped all 32,738 genes into 64 metagenes and fitted negative-binomial NMF to [94,655 cells](https://doi.org/10.1038/ncomms14049) in 6½ minutes. Without the population labels, the model selected 11 components. In five balanced samples of 400 cells, the proportion of neighbours from the same population rose from 46% with the original counts to 70% after grouping and 71% with the fitted scores. [Which populations remained difficult to distinguish?](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-up-to-94655-cells)
+
+[Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Theory](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
+
+## One model, many familiar factorisations
+
+For observations $Y_{ij}$ with mean $\mu_{ij}$, the simplest form of the model is
+
+$$
+g(\mu_{ij}) = O_{ij} + \sum_{d=1}^{k} u_{id}v_{jd}.
+$$
+
+Here $g$ is the link function, $O$ is an optional offset and $u_d$ and $v_d$ are the scores and loadings of component $d$. We can also include row and column covariates. The family determines how we measure lack of fit, and the link determines whether the terms add on the original scale, the log scale or, for example, the log-odds scale.
+
+| Factorisation | Arguments to `bestrankGMF(Y, ...)` | What is fitted |
+|---|---|---|
+| Truncated SVD | `family = gaussian()` (default) | Least-squares approximation of the matrix |
+| PCA | `center = TRUE` | Low-rank approximation after column centring |
+| Sparse PCA | `center = TRUE, sparse = "loadings"` | A subset of variables for each component |
+| Sparse SVD / biclustering | `sparse = "both"` | A subset of rows and columns for each component |
+| Euclidean NMF | `nonnegative = TRUE` | Nonnegative factors with squared-error loss |
+| Kullback–Leibler NMF | `family = poisson("identity"), nonnegative = TRUE, offset = b` | Additive intensities over a background $b$ |
+| Itakura–Saito NMF | `family = Gamma("identity"), nonnegative = TRUE, offset = b` | Positive means with constant coefficient of variation |
+| Logistic PCA | `family = binomial("logit"), center = TRUE` | Low-rank log odds with column intercepts |
+| Logistic NMF | `family = binomial("logit"), nonnegative = TRUE, sparse = "both"` | Nonnegative contributions to the background log odds |
+| Generalised matrix factorisation | `family = gmf_nb(), X = X, Z = Z, offset = O` | Here, log mean counts adjusted for row and column effects and an offset |
+| Ordered additive mixtures | `family = poisson("identity"), ordered = TRUE, nonnegative = TRUE` | Localised profiles and channel loadings, here with Poisson errors |
+
+For Poisson and Gamma NMF, $b$ denotes a supplied positive background. The same ordered model can be fitted with several [other noise distributions](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html#ordered-additive-mixtures). The examples also cover binomial trial totals, quasi-likelihoods and nuisance effects.
+
+For an unrestricted factorisation, $k$ is the rank of the fitted signal on the link scale after adjustment for nuisance effects. With nonnegativity or sparsity constraints we count the fitted terms. For instance, the noise-free [Swimmer images](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#binary-images) have ordinary rank 13 but require 16 nonnegative components.
 
 ## Installation
 
-The package is in the `bestrankGMF` subdirectory of this repository. Installation from source requires an R toolchain with a C++17 compiler.
+The R package is in the `bestrankGMF` subdirectory. Installation from source requires an R toolchain with a C++17 compiler.
 
 ```r
 install.packages(c("remotes", "RSpectra"))
 remotes::install_github("tomwenseleers/bestrankGMF", subdir = "bestrankGMF")
 ```
 
-## An example
+## Prediction or support recovery?
 
-The first 12 variables in this example measure one latent variable. The remaining 188 contain only noise. We know the error variance here because we simulated the data.
+A weak component can be detectable even when including it increases prediction error. Here we simulate two components and compare the selected ranks and mean squared errors.
 
 ```r
 library(bestrankGMF)
 set.seed(12)
-z <- rnorm(100)
-Y <- outer(z, c(rep(2, 12), rep(0, 188))) + matrix(rnorm(20000), 100)
+n <- 100
+U <- qr.Q(qr(matrix(rnorm(2*n), n)))
+V <- qr.Q(qr(matrix(rnorm(2*n), n)))
+M <- U %*% diag(c(35, 14)) %*% t(V)
+Y <- M + matrix(rnorm(n*n), n)
 
-pca <- bestrankGMF(Y, center = TRUE, dispersion = 1)
-spca <- bestrankGMF(Y, center = TRUE, sparse = "loadings", dispersion = 1)
-c(PCA = pca$k, sparse_PCA = spca$k)
-which(rowSums(spca$V != 0) > 0)
+pred <- bestrankGMF(Y, dispersion = 1, ic = "prediction")
+supp <- bestrankGMF(Y, dispersion = 1, ic = "support", null_draws = 499)
+
+rbind(prediction = c(k = pred$k, MSE = mean((predict(pred) - M)^2)),
+      support    = c(k = supp$k, MSE = mean((predict(supp) - M)^2)))
 ```
 
-In this run each fit selected one component. The sparse fit selected all 12 signal variables together with two noise variables. Recovering the count and recovering the variable set are different objectives.
+| Criterion | Selected rank | Mean squared error |
+|---|---:|---:|
+| Prediction | 1 | 0.0421 |
+| Support, simulated Gaussian threshold | 2 | 0.0543 |
 
-For the uncentred Gaussian model the default signed, dense fit is a truncated SVD. Centring fits a separate mean for each column. Switching on sparse loadings adds a search over sets of variables. In that case there may be several local solutions.
+In this realisation the support criterion recovers the true rank. Omitting the second component gives the better estimate of the signal. The [replicated comparison](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#truncated-svd) shows how the result changes with signal strength.
 
-## Which criterion should I use?
+### What changes in sparse PCA?
 
-| `ic` | Aim | Interpretation |
-|---|---|---|
-| `"prediction"` | Reconstruct the mean | Default. On the usual Gaussian SVD path it selects the same terms as the Gavish–Donoho hard threshold. |
-| `"support"` | Detect components | Starts from the largest singular value expected under a Gaussian noise model, with an allowance for searching over supports. |
-| `"fgd"` | Compare with a fixed prediction penalty | Uses the [Gavish–Donoho](https://arxiv.org/abs/1305.5870) threshold for the specified dimensions without the strength adjustment. Unavailable for ordered fits. |
-| `"chen_li"` | Estimate the number of factors | Uses the [Chen–Li](https://doi.org/10.1093/biomet/asab044) joint-likelihood penalty or its sparse or windowed adaptation. |
+In the next example only the first 12 variables measure the underlying factor. We leave the scores dense and select the loadings.
 
-All four are implemented. The distinction between the last two concerns their statistical aims. For the first two we use Fisher information to adapt the penalties to the fitted components. The Gaussian overestimation bound for `support` assumes independent errors of known variance and a fixed design. It does not imply a specified probability of finding every nonzero loading. In other families and in constrained fits the calibration is approximate.
+```r
+set.seed(12)
+z <- rnorm(100)
+Y <- outer(z, c(rep(2, 12), rep(0, 188))) + matrix(rnorm(20000), 100)
+pca <- bestrankGMF(Y, center = TRUE, dispersion = 1)
+sp <- bestrankGMF(Y, center = TRUE, sparse = "loadings", dispersion = 1, ic = "prediction")
+ss <- bestrankGMF(Y, center = TRUE, sparse = "loadings", dispersion = 1, ic = "support")
+c(PCA = pca$k, prediction = sp$k, support = ss$k)
+which(rowSums(sp$V != 0) > 0)
+which(rowSums(ss$V != 0) > 0)
+```
 
-## Other models
+All three fits select one component. Both sparse fits recover the 12 relevant variables and also select variables 39 and 163. Getting the rank right does not ensure exact recovery of the support.
 
-| Data or model | Additional arguments to `bestrankGMF()` |
-|---|---|
-| Cell counts with a log library-size offset | `family = gmf_nb(), offset = O, X = X` |
-| Genotype proportions with two trials | `family = binomial(), trials = 2` |
-| Nonnegative additive count data | `family = poisson("identity"), nonnegative = TRUE` |
-| Positive measurements with constant coefficient of variation | `family = Gamma("identity"), nonnegative = TRUE, offset = b` |
-| Binary images with nonnegative parts | `family = binomial(), nonnegative = TRUE, sparse = "both"` |
-| Localised multichannel signals | `ordered = TRUE, nonnegative = TRUE` with an identity link |
+## How is the rank selected?
 
-An identity link models a sum of contributions to the mean. With a log or logit link the contributions add on the log or log-odds scale. For a nonnegative factorisation the number of terms can exceed the ordinary rank. See the [examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) for quasi-likelihoods, trial weights, nuisance designs and how to assess component deletions on independent data.
+For each candidate factorisation we add a penalty for each component to the scaled deviance. The penalty depends on the number of active rows and columns, how evenly the Fisher information is distributed over them and the strength of the fitted term. If the support is unknown we also account for the number of possible subsets. The [derivation](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html#comparing-the-criteria) explains how the two criteria differ.
 
-## How many peaks are in a chromatogram?
+For independent Gaussian errors with a common known variance and unrestricted factors, `prediction` gives the [Gavish–Donoho hard threshold](https://arxiv.org/abs/1305.5870). In this setting `support` controls the probability of overestimating the rank. Setting `null_draws` uses a simulated noise threshold, as in the example. For generalised, sparse or nonnegative fits these are design objectives. The search is local and neither criterion guarantees an optimal fit or exact recovery of every nonzero entry.
+
+Two further criteria are implemented for comparison. `ic = "fgd"` uses the fixed Gavish–Donoho prediction threshold for the specified dimensions and is unavailable for ordered fits. `ic = "chen_li"` uses the [Chen–Li](https://doi.org/10.1093/biomet/asab044) penalty for estimating the number of latent factors. Its extensions to sparse and ordered models are described in the [theory article](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html).
+
+## Ordered additive mixtures
+
+When rows follow a time or spatial sequence, each component may be confined to a short interval. With `ordered = TRUE`, each fitted profile can be nonzero in a window of consecutive rows. Its shape is otherwise unrestricted. The corresponding loadings specify how much each channel contributes. With `scope = "local"` the component penalty depends on the window width and accounts for the choice of location. With `scope = "global"` it uses the full matrix dimensions. Both fits use the same windows.
+
+The identity link keeps contributions additive on the measurement scale. A Poisson model suits counts, a Gaussian model allows for constant measurement variance and a Gamma model allows the standard deviation to increase in proportion to the mean. The [worked example](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html#ordered-additive-mixtures) shows how to specify the background.
+
+### How many peaks are in a chromatogram?
 
 We simulated 16 GC/MS samples with 1,000 compounds. Each occurred in eight samples. The counts below are totals over the 16 separate fits. A match required agreement in both spectrum and elution profile.
 

@@ -1,3 +1,8 @@
+# bestrankGMF 0.2.2
+
+* Fixed integer overflow in the spectral variance estimate and singular value shrinkage for sparse matrices with more than 2,147,483,647 possible entries.
+* Added examples using purified blood cell populations, gene aggregation by Kullback–Leibler divergence and binary Swimmer images.
+
 # bestrankGMF 0.2.1
 
 * Extended ordered fitting to Gaussian, binomial, quasi-binomial, Gamma, inverse Gaussian and fixed-size NB2 additive means. A scalar custom family can use bounded R callbacks.

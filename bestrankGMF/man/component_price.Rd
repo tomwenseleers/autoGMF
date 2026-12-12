@@ -30,7 +30,7 @@ in (0,1]. One represents uniform exposure.}
 \item{alpha}{Upper tail probability used by the support criterion.}
 }
 \value{
-Data frame of strengths, effective dimensions and component charges.
+Data frame of strengths, effective dimensions and component penalties.
 }
 \description{
 Calculate how much the scaled deviance should decrease to justify
