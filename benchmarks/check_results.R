@@ -96,4 +96,9 @@ for(label in unique(edges$panel)) {
 control <- subset(read_res("tissue_depth"),type=="control" & ic=="prediction" &
                     depth==1000 & seed!=612)
 stopifnot(nrow(control)==12,all(control$k==4),sum(control$matched==400)==10)
+rp <- read_res("pbmc_repeat")
+stopifnot(nrow(rp)==3,all(rp$seed==612:614),all(rp$steps<rp$limit),
+          all(rp$k==c(9,10,10)),all(!rp$at_limit),all(rp$cells==94655),
+          all(abs(rp$neighbours_grouped-rp$neighbours_fitted)<0.01),
+          all(rp$T_fitted>rp$T_raw))
 message("All result checks passed.")

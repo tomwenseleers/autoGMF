@@ -195,6 +195,18 @@ We used the same 64 groups for all three fits per family. For speed we set `swee
 
 As a check on the sparse implementation we also took square roots of within-cell proportions and fitted an uncentred truncated SVD directly to all 32,738 genes. The transformation took 1.69 seconds and the [sparse fit](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_sparse.csv) took 29.58 seconds. All 20 computed singular values exceeded the cutoff. The upper limit was binding, and these transformed counts do not satisfy the white Gaussian noise model.
 
+#### Sensitivity to the gene grouping
+
+The 30 updates used above left some genes changing groups. We allowed up to 200 updates and stopped when no assignments changed. On the original pilot this took 50 updates and moved 601 genes compared with the earlier partition. We also repeated the entire experiment with two new random samples of 4,096 cells.
+
+| Pilot seed | Updates | Components | Neighbours from the same population after grouping | After NMF |
+|--:|--:|--:|--:|--:|
+| 612 | 50 | 9 | 70.4% | 69.4% |
+| 613 | 40 | 10 | 70.1% | 70.3% |
+| 614 | 31 | 10 | 70.8% | 69.8% |
+
+The selected count varied from 9 to 11 across the four negative-binomial fits. The neighbour comparison changed little. We excluded each pilot from its own evaluation samples, so the sampled cells also differ between pilots. See the [three additional fits](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_repeat.csv).
+
 #### How the genes were grouped
 
 We drew 4,096 cells without using their labels. We clustered their square-root proportions into 64 bins by $k$-means on 12 singular coordinates. For each gene $j$ observed in these cells, let $s_j$ be its total count and $p_j$ the vector of fractions in the bins. Two genes with proportional profiles have the same $p_j$, however much their abundances differ.

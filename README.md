@@ -10,7 +10,7 @@
 
 ![Nearest neighbours from the same blood population using all genes and using 11 negative-binomial NMF scores](bestrankGMF/man/figures/metagenes.png)
 
-**Single-cell RNA sequencing.** We grouped all 32,738 genes into 64 metagenes and fitted negative-binomial NMF to [94,655 cells](https://doi.org/10.1038/ncomms14049) in 6½ minutes. Without the population labels, the model selected 11 components. In five balanced samples of 400 cells, the proportion of neighbours from the same population rose from 46% with the original counts to 70% after grouping and 71% with the fitted scores. [Which populations remained difficult to distinguish?](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-up-to-94655-cells)
+**Single-cell RNA sequencing.** We grouped all 32,738 genes into 64 metagenes and fitted negative-binomial NMF to [94,655 cells](https://doi.org/10.1038/ncomms14049) in 6½ minutes. The model selected 11 components in the run shown and 9–10 in three further fits. We used the ten population labels only for evaluation. In five balanced samples of 400 cells, the proportion of neighbours from the same population rose from 46% with the original counts to 70% after grouping and 71% with the fitted scores. [Which populations remained difficult to distinguish?](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#scaling-up-to-94655-cells)
 
 [Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Theory](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
 

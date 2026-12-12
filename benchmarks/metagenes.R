@@ -137,11 +137,12 @@ sparse_pbmc <- function(x, cap=20L) {
                          transform_seconds=t1,fit_seconds=t2),fit=f)
 }
 
-# Compare neighbourhoods in the count representations before fitting.
+# Compare neighbourhoods in the count representations and fitted contributions.
 # The same balanced draws are used for each panel. Exclude pilot cells.
-neighbour_test <- function(blocks, z64, z256, seeds=c(612,101:104), neighbours=10L,
+neighbour_test <- function(blocks, z64, z256=NULL, seeds=c(612,101:104), neighbours=10L,
                            scores=list()) {
-  stopifnot(identical(z64$pilot,z256$pilot))
+  maps <- Filter(Negate(is.null),list(z64,z256))
+  if (!is.null(z256)) stopifnot(identical(z64$pilot,z256$pilot))
   total <- sum(vapply(blocks,ncol,1L))
   pop <- factor(rep(names(blocks),vapply(blocks,ncol,1L)),levels=names(blocks))
   nonpilot <- setdiff(seq_len(total),z64$pilot)
@@ -183,7 +184,7 @@ neighbour_test <- function(blocks, z64, z256, seeds=c(612,101:104), neighbours=1
     }
     top <- head(order(-Matrix::rowSums(X)),500L)
     r <- rbind(test("all",X),test("five_hundred",X[top,]))
-    for(z in list(z64,z256)) for(m in c("KL","shuffle")){
+    for(z in maps) for(m in c("KL","shuffle")){
       map <- if(m=="KL") z$membership else shuffled_groups(z)
       S <- Matrix::sparseMatrix(i=seq_along(map),j=map,x=1)
       r <- rbind(r,test(paste0(m,max(map)),crossprod(S,X)))
@@ -263,6 +264,17 @@ pbmc_repeat <- function(blocks = read_pbmc(), seeds = 612:614) {
   do.call(rbind,lapply(seeds,function(seed) {
     z <- kl_metagenes(X, iterations=200L, seed=seed)
     fit <- metagene_fit(z, labs)
-    cbind(seed,limit=200L,steps=length(z$objective),fit$result)
+    repeat_summary(blocks,seed,z,fit)
   }))
+}
+
+repeat_summary <- function(blocks,seed,z,fit) {
+  nn <- neighbour_test(blocks,z,scores=list(NB=fit$scores))
+  agreement <- function(panel) mean(nn$all[nn$panel==panel])
+  t_agreement <- function(panel) mean(nn$T_only[nn$panel==panel])
+  cbind(seed,limit=200L,steps=length(z$objective),fit$result,
+        neighbours_raw=agreement("all"), neighbours_grouped=agreement("KL64"),
+        neighbours_fitted=agreement("KL64_NB"),
+        T_raw=t_agreement("all"), T_grouped=t_agreement("KL64"),
+        T_fitted=t_agreement("KL64_NB"))
 }

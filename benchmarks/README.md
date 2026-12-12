@@ -18,13 +18,14 @@ mouse <- read_tissues()
 check_swimmer()                # 24 independent pixel-flip experiments
 pbmc_benchmarks(blood)         # links, criteria and balanced samples
 pbmc_scale(blood)              # full data, gene panels and neighbour comparisons
+write.csv(pbmc_repeat(blood), "benchmarks/results/pbmc_repeat.csv", row.names = FALSE)
 gallery(mouse, blood)          # plot the saved results and regenerate the small examples
 tissue_benchmarks(mouse)       # known-rank controls and measured cells
 ```
 
 For the large example alone, `pbmc_scale(blood, full_panels=FALSE)` omits the slower 400-cell comparisons with thousands of individual genes. The complete run uses a sparse matrix with 60,001,026 nonzero counts. The two count models use 64 dense columns after aggregation. Never convert the whole cell-by-gene matrix to a dense matrix for this example. The [data notes](DATA.md) describe the comparisons.
 
-The [grouping](results/pbmc_grouping.csv), [count-model timings](results/pbmc_scale.csv) and [sparse SVD timing](results/pbmc_sparse.csv) are single wall-clock measurements in R 4.5.0 on Windows, with Matrix 1.7-6 and RSpectra 0.16-2. We set `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to one before starting R. Some fits ran concurrently. The count fits used 0.2.1 and the full sparse SVD used 0.2.2, which corrects integer overflow in the spectral calculations. Timings and fitted solutions can vary with hardware, numerical libraries and initialisation.
+The [grouping](results/pbmc_grouping.csv), [count-model timings](results/pbmc_scale.csv) and [sparse SVD timing](results/pbmc_sparse.csv) are single wall-clock measurements in R 4.5.0 on Windows, with Matrix 1.7-6 and RSpectra 0.16-2. We set `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS` and `MKL_NUM_THREADS` to one before starting R. Some fits ran concurrently. The primary count fits used 0.2.1. The three [additional full-data fits](results/pbmc_repeat.csv) and the full sparse SVD used 0.2.2, which corrects integer overflow in the spectral calculations. Timings and fitted solutions can vary with hardware, numerical libraries and initialisation.
 
 ## The 16 GC/MS samples
 

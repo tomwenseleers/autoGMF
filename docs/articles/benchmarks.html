@@ -1016,6 +1016,60 @@ cutoff. The upper limit was binding, and these transformed counts do not
 satisfy the white Gaussian noise model.</p>
 </div>
 <div class="section level4">
+<h4 id="sensitivity-to-the-gene-grouping">Sensitivity to the gene grouping<a class="anchor" aria-label="anchor" href="#sensitivity-to-the-gene-grouping"></a>
+</h4>
+<p>The 30 updates used above left some genes changing groups. We allowed
+up to 200 updates and stopped when no assignments changed. On the
+original pilot this took 50 updates and moved 601 genes compared with
+the earlier partition. We also repeated the entire experiment with two
+new random samples of 4,096 cells.</p>
+<table class="table">
+<colgroup>
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+<col width="20%">
+</colgroup>
+<thead><tr class="header">
+<th align="right">Pilot seed</th>
+<th align="right">Updates</th>
+<th align="right">Components</th>
+<th align="right">Neighbours from the same population after
+grouping</th>
+<th align="right">After NMF</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="right">612</td>
+<td align="right">50</td>
+<td align="right">9</td>
+<td align="right">70.4%</td>
+<td align="right">69.4%</td>
+</tr>
+<tr class="even">
+<td align="right">613</td>
+<td align="right">40</td>
+<td align="right">10</td>
+<td align="right">70.1%</td>
+<td align="right">70.3%</td>
+</tr>
+<tr class="odd">
+<td align="right">614</td>
+<td align="right">31</td>
+<td align="right">10</td>
+<td align="right">70.8%</td>
+<td align="right">69.8%</td>
+</tr>
+</tbody>
+</table>
+<p>The selected count varied from 9 to 11 across the four
+negative-binomial fits. The neighbour comparison changed little. We
+excluded each pilot from its own evaluation samples, so the sampled
+cells also differ between pilots. See the <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_repeat.csv" class="external-link">three
+additional fits</a>.</p>
+</div>
+<div class="section level4">
 <h4 id="how-the-genes-were-grouped">How the genes were grouped<a class="anchor" aria-label="anchor" href="#how-the-genes-were-grouped"></a>
 </h4>
 <p>We drew 4,096 cells without using their labels. We clustered their
