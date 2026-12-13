@@ -6,7 +6,7 @@
 
 ---
 
-`bestrankGMF` unifies classical and generalised matrix factorisations under a single penalised-deviance framework, selecting the optimal rank (or number of active components) automatically in one adaptive pass. The same function covers truncated SVD and PCA (covariance, correlation, row-centred, and double-centred / AMMI), sparse PCA and biclustering, exponential-family PCA (EPCA / GLM-PCA) and fixed-effects latent factor models, dense and sparse NMF across Bregman divergences, and multi-family ordered additive mixtures.
+`bestrankGMF` unifies classical and generalised matrix factorisations under a single penalised-deviance framework, selecting the optimal rank (or number of active components) automatically in one adaptive pass. The same function covers (1) truncated SVD and classical PCA (covariance, correlation, row-centred, and double-centred / AMMI), (2) sparse PCA and biclustering, (3) exponential-family PCA (EPCA / GLM-PCA), fixed-effects latent factor models, and covariate-adjusted or sparse GMF, (4) dense and sparse NMF across Bregman divergences, and (5) multi-family ordered additive mixtures.
 
 Instead of $V$-fold cross-validation loops over candidate ranks $k = 1, \dots, K_{\max}$, multi-start cophenetic rank surveys, regularisation-path $\lambda$-grids, or cubic $O(k^3)$ IRLS solves, `bestrankGMF` combines:
 
