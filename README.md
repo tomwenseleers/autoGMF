@@ -197,3 +197,15 @@ fit_ord <- bestrankGMF(
 ## Reproducibility
 
 All benchmark tables and figures can be reproduced from the scripts in [`benchmarks/`](https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks) and are verified by [`benchmarks/check_results.R`](https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/check_results.R). See [Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html), [Theory & Complexity](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html), and [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) for worked code, derivations, and detailed results.
+
+## Citation
+
+An article describing the methods implemented in `bestrankGMF` is in preparation. If you use the package before the article is formally published, we would appreciate a citation to the package:
+
+Wenseleers T (2026). *bestrankGMF: Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery*. R package version 0.2.2, <https://tomwenseleers.github.io/bestrankGMF/>.
+
+The [Authors and Citation page](https://tomwenseleers.github.io/bestrankGMF/authors.html#citation) also provides the citation in BibTeX format. Please also cite the methodological sources linked in the help pages where relevant.
+
+## Acknowledgements
+
+OpenAI Codex, using GPT-6.3 Astra and GPT-6.2 Sol, and Gemini 4 Neon were used to optimize and refactor code and help draft the documentation. The key ideas and methodological decisions are the authors’ own, and the authors take full responsibility for the work presented here.
