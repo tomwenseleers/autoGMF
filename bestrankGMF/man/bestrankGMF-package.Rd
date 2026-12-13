@@ -3,7 +3,7 @@
 \docType{package}
 \name{bestrankGMF-package}
 \alias{bestrankGMF-package}
-\title{bestrankGMF: Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery}
+\title{bestrankGMF: Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery}
 \description{
 A unified, scalable framework for low-rank matrix factorisation with automatic rank selection across arbitrary exponential dispersion families and quasi-likelihoods. Truncated SVD, classical covariance, correlation, row-centred, and double-centred PCA (AMMI), sparse PCA and biclustering, exponential-family PCA (EPCA / GLM-PCA) and fixed-effects generalised latent factor models (GLFMs, including Poisson, Bernoulli, binomial, negative-binomial, and Gamma PCA, plus sparse and covariate-adjusted GMF), dense and sparse nonnegative matrix factorisation (NMF) across Bregman divergences (Euclidean, Kullback-Leibler, Itakura-Saito, negative-binomial, binary logistic), and multi-family ordered additive mixtures all arise as special cases of one Fisher-information penalised deviance objective. The rank is selected automatically in a single adaptive pass using separate criteria for mean-matrix prediction error or component and support recovery, combining matrix-free sparse partial SVD (supporting column, row, and double centring, variable standardisation, and X/Z projections without densification) with OpenMP-parallelised C++17 linear-in-rank cyclic scoring, spectral shrinkage, and split-sample deletion tests.
 }

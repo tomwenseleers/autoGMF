@@ -9,7 +9,7 @@ repo:
     user: https://github.com/
 destination: ../docs
 home:
-  title: "bestrankGMF — Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery"
+  title: "bestrankGMF — Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery"
   description: >-
     Unifying truncated SVD, PCA, high-dimensional sparse PCA, exponential-family
     GMF, Euclidean/KL/Itakura-Saito/binary NMF, and multi-family ordered additive

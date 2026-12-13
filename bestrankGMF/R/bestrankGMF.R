@@ -140,7 +140,7 @@ gmf_nb <- function(theta=NULL,link="log") {
   P$pilot_rank <- z$k
   P
 }
-#' Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery
+#' Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery
 #'
 #' Fits low-rank matrix factorisations under arbitrary exponential dispersion
 #' families, differentiable link functions, and quasi-likelihoods while

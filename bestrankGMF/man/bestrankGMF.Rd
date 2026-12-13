@@ -2,7 +2,7 @@
 % Please edit documentation in R/bestrankGMF.R
 \name{bestrankGMF}
 \alias{bestrankGMF}
-\title{Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery}
+\title{Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery}
 \usage{
 bestrankGMF(
   y,

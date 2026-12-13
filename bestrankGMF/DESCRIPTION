@@ -1,6 +1,6 @@
 Package: bestrankGMF
 Type: Package
-Title: Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery
+Title: Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery
 Version: 0.2.2
 Authors@R: person("Tom", "Wenseleers", role = c("aut", "cre"),
     email = "tom.wenseleers@kuleuven.be")

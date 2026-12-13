@@ -1,6 +1,6 @@
 # bestrankGMF
 
-**Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery**
+**Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery**
 
 [Examples](https://tomwenseleers.github.io/bestrankGMF/articles/examples.html) · [Theory & Complexity](https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html) · [Benchmarks](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) · [Function Reference](https://tomwenseleers.github.io/bestrankGMF/reference/index.html)
 
@@ -202,7 +202,7 @@ All benchmark tables and figures can be reproduced from the scripts in [`benchma
 
 An article describing the methods implemented in `bestrankGMF` is in preparation. If you use the package before the article is formally published, we would appreciate a citation to the package:
 
-Wenseleers T (2026). *bestrankGMF: Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery*. R package version 0.2.2, <https://tomwenseleers.github.io/bestrankGMF/>.
+Wenseleers T (2026). *bestrankGMF: Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery*. R package version 0.2.2, <https://tomwenseleers.github.io/bestrankGMF/>.
 
 The [Authors and Citation page](https://tomwenseleers.github.io/bestrankGMF/authors.html#citation) also provides the citation in BibTeX format. Please also cite the methodological sources linked in the help pages where relevant.
 
