@@ -17,6 +17,22 @@ gmf_nb <- function(theta=NULL,link="log") {
   attr(f,"gmf_auto") <- is.null(theta)
   f
 }
+.parse_center <- function(center) {
+  if (is.logical(center) && length(center) == 1L && !is.na(center)) {
+    return(c(center, FALSE))
+  }
+  if (is.character(center) && length(center) == 1L && !is.na(center)) {
+    out <- switch(center,
+      none = c(FALSE, FALSE),
+      columns = , cols = , col = c(TRUE, FALSE),
+      rows = , row = c(FALSE, TRUE),
+      both = , double = c(TRUE, TRUE),
+      NULL
+    )
+    if (!is.null(out)) return(out)
+  }
+  stop("Use FALSE/TRUE or one of 'none', 'columns', 'rows', 'both' for center.")
+}
 .parse_sparse <- function(sparse) {
   if (is.logical(sparse)) {
     if (length(sparse) == 1L && !is.na(sparse)) return(c(sparse, sparse))
@@ -135,33 +151,45 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' Classical and generalised factorisations arise as special cases of one
 #' penalised-deviance framework:
 #' \itemize{
-#'   \item \strong{Truncated SVD, Covariance PCA & Correlation PCA}:
+#'   \item \strong{Truncated SVD & Classical PCA}:
 #'     \code{family = gaussian("identity")}, \code{nonnegative = FALSE},
 #'     \code{sparse = FALSE}, with \code{center = FALSE} (SVD),
-#'     \code{center = TRUE} (covariance PCA), or
-#'     \code{center = TRUE, scale = TRUE} (correlation PCA). Uses adaptive
-#'     doubling Krylov partial SVD (\pkg{RSpectra}) with matrix-free linear
-#'     operators on sparse \code{Matrix::dgCMatrix} inputs so centring,
-#'     standardisation, and \code{X}/\code{Z} projections never densify the matrix.
-#'   \item \strong{Sparse PCA & Biclustering}: \code{family = gaussian("identity")},
-#'     \code{sparse = "loadings"} (sparse loadings, dense centred scores; add
-#'     \code{scale = TRUE} for standardised/correlation Sparse PCA) or
-#'     \code{sparse = "both"} (biclustering), with \code{center = TRUE}.
-#'   \item \strong{Exponential-Family GMF}: arbitrary exponential dispersion
-#'     families (\code{poisson()}, \code{binomial()}, \code{\link{gmf_nb}()},
-#'     \code{Gamma()}, \code{inverse.gaussian()}, quasi-likelihoods, or custom
-#'     scalar GLM families) with optional row/column covariates \code{X}, \code{Z},
-#'     binomial \code{trials}, and fixed \code{offset}s.
-#'   \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
-#'     Euclidean (\code{gaussian}), generalised KL / I-divergence
-#'     (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}),
-#'     negative-binomial (\code{gmf_nb(link = "identity")}), or logistic binary
-#'     (\code{binomial("logit")}) losses, with optional entrywise sparsity.
-#'   \item \strong{Ordered Additive Mixtures}: \code{ordered = TRUE} and
-#'     \code{nonnegative = TRUE} on the identity link across 8 native exponential
-#'     families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian,
-#'     binomial, quasi-binomial) for localised, possibly overlapping and
-#'     multimodal profiles where the component count can exceed the matrix rank.
+#'     \code{center = TRUE} / \code{"columns"} (covariance PCA),
+#'     \code{center = TRUE, scale = TRUE} (correlation PCA),
+#'     \code{center = "rows"} (row-centred PCA), or \code{center = "both"}
+#'     (double-centred PCA / AMMI). Uses adaptive doubling Krylov partial SVD
+#'     (\pkg{RSpectra}) with matrix-free linear operators on sparse
+#'     \code{Matrix::dgCMatrix} inputs so centring, standardisation, and
+#'     \code{X}/\code{Z} projections never densify the matrix.
+#'   \item \strong{Sparse PCA, Sparse SVD & Biclustering}:
+#'     \code{family = gaussian("identity")}, \code{sparse = "loadings"}
+#'     (Sparse PCA; add \code{scale = TRUE} for correlation Sparse PCA),
+#'     \code{sparse = "scores"}, or \code{sparse = "both"} (sparse SVD /
+#'     biclustering), with optional column, row, or double centring.
+#'   \item \strong{Exponential-Family PCA (EPCA) / GLM-PCA, Fixed-Effects
+#'     Generalised Latent Factor Models (GLFMs) & Sparse GMF}: arbitrary
+#'     exponential dispersion families or quasi-likelihoods---including Poisson
+#'     PCA (\code{poisson("log")}), Bernoulli/logistic/binomial PCA and
+#'     exploratory MIRT (\code{binomial("logit")} or \code{"probit"}),
+#'     negative-binomial GLM-PCA (\code{\link{gmf_nb}()}), Gamma PCA
+#'     (\code{Gamma("log")}), inverse-Gaussian PCA, and quasi-likelihood
+#'     models---with optional \code{center} (\code{"columns"}, \code{"rows"},
+#'     \code{"both"}), row/column covariates \code{X}, \code{Z}, binomial
+#'     \code{trials}, fixed \code{offset}s, and entrywise sparsity
+#'     (\code{sparse = "loadings" | "scores" | "both"}).
+#'   \item \strong{Nonnegative & Sparse NMF Across Bregman Divergences}:
+#'     \code{nonnegative = TRUE} under Euclidean (\code{gaussian}), generalised
+#'     KL / I-divergence (\code{poisson("identity")}), Itakura--Saito
+#'     (\code{Gamma("identity")}), negative-binomial
+#'     (\code{gmf_nb(link = "identity")}), or logistic binary
+#'     (\code{binomial("logit")}) losses, with optional one- or two-sided
+#'     entrywise sparsity (\code{sparse = "loadings" | "scores" | "both"}).
+#'   \item \strong{Ordered / Localised Additive Mixtures}: \code{ordered = TRUE}
+#'     and \code{nonnegative = TRUE} on the identity link across 8 native
+#'     exponential families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma,
+#'     inverse Gaussian, binomial, quasi-binomial) for localised, possibly
+#'     overlapping and multimodal profiles where the component count can exceed
+#'     the matrix rank.
 #' }
 #'
 #' With inverse link \eqn{h}, the structured mean model is \eqn{\mu = h(\eta)},
@@ -249,9 +277,14 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' @param rounds Extra searches for peaks in ordered residuals.
 #' @param init Optional list of general starting factors \code{U}, \code{V} and scalar \code{a}.
 #' @param tol Relative stopping tolerance for general refits.
-#' @param center Centre columns (equivalent to a column-specific intercept) for
-#'   signed dense or sparse models without \code{X}/\code{Z} designs (e.g., PCA
-#'   and Sparse PCA). Applied matrix-free on sparse \code{dgCMatrix} inputs.
+#' @param center Centring specification for signed models without \code{X}/\code{Z}
+#'   designs: \code{FALSE} or \code{"none"} for no centring; \code{TRUE} or
+#'   \code{"columns"} for column centring (equivalent to an intercept-only row
+#'   design \code{X = matrix(1, n, 1)}, giving one intercept per column);
+#'   \code{"rows"} for row centring (equivalent to \code{Z = matrix(1, p, 1)});
+#'   or \code{"both"} (or \code{"double"}) for joint column and row centring
+#'   (double-centred PCA / AMMI). All centring modes are applied matrix-free on
+#'   sparse \code{dgCMatrix} inputs on the Gaussian SVD/PCA path.
 #' @param scale Logical. Standardise columns to unit variance (sample SD when
 #'   \code{center = TRUE}, giving correlation PCA; root mean square when
 #'   \code{center = FALSE}) for signed Gaussian identity models without
@@ -356,8 +389,10 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!is.numeric(ncores)||length(ncores)!=1L||!is.finite(ncores)||ncores<1||ncores!=floor(ncores))
     stop("ncores must be a positive integer.")
   ncores <- as.integer(ncores)
-  for(x in list(ordered,center,scale,compiled,nonnegative))
+  for(x in list(ordered,scale,compiled,nonnegative))
     if(!is.logical(x)||length(x)!=1L||is.na(x))stop("Switches must be TRUE or FALSE.")
+  cen <- .parse_center(center)
+  center_col <- cen[1L]; center_row <- cen[2L]; any_center <- center_col || center_row
   sp <- .parse_sparse(sparse)
   sparse_u <- sp[1L]; sparse_v <- sp[2L]; any_sparse <- sparse_u || sparse_v
   for(x in list(intercept,materialize))
@@ -374,7 +409,7 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   n <- nrow(y);p <- ncol(y)
   dx <- .basis(X,n);dz <- .basis(Z,p)
   design <- ncol(dx$Q)>0L||ncol(dz$Q)>0L
-  if(design && (ordered || center || isTRUE(intercept)))
+  if(design && (ordered || any_center || isTRUE(intercept)))
     stop("Include an intercept in X or Z. Design matrices require ordered=FALSE and center=FALSE.")
   thin <- inherits(y,"sparseMatrix")
   if(thin && !inherits(y,"dgCMatrix"))y <- methods::as(y,"dgCMatrix")
@@ -382,8 +417,8 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!all(is.finite(if(thin)y@x else y)))stop("All observations must be finite.")
   whole <- function(x,low=0)length(x)==1L&&is.finite(x)&&x>=low&&x==floor(x)
   if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else if(nonnegative)min(n,p) else
-    min(n-if(sparse_u)0L else ncol(dx$Q)+as.integer(center),
-        p-if(sparse_v)0L else ncol(dz$Q))
+    min(n-if(sparse_u)0L else ncol(dx$Q)+as.integer(center_col),
+        p-if(sparse_v)0L else ncol(dz$Q)+as.integer(center_row))
   if(is.null(materialize))materialize <- !ordered&&!thin
   stopifnot(whole(max_rank),whole(sweeps,1),whole(cycles,1),whole(anchors),
        whole(rounds),length(tol)==1L,is.finite(tol),tol>=0,
@@ -397,16 +432,18 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
       stop("Use two or more column blocks with a signed, dense general model and an adaptive criterion.")
     blocks <- match(blocks,unique(blocks))
   }
-  if(!whole(null_draws) || (null_draws>0L &&
+  if(whole(null_draws) && null_draws>0L &&
       (!spectral_ok||ordered||any_sparse||nn||isTRUE(intercept)||!is.null(init)||
-       !is.null(bounds)||ic!="support"||alpha*(1+null_draws)<1-1e-12)))
+       !is.null(bounds)||ic!="support"||alpha*(1+null_draws)<1-1e-12))
+    stop("Use null_draws only for support on the Gaussian SVD path with enough draws.")
+  if(!whole(null_draws))
     stop("Use null_draws only for support on the Gaussian SVD path with enough draws.")
   if(scale){
-    if(!spectral_ok || nn || ordered || design || isTRUE(intercept) ||
+    if(!spectral_ok || nn || ordered || design || center_row || isTRUE(intercept) ||
        (!is.null(offset) && !(length(offset)==1L && isTRUE(offset==0))))
-      stop("Column standardisation (scale=TRUE) is supported for signed Gaussian identity models without X/Z designs, offsets, or intercepts.")
+      stop("Column standardisation (scale=TRUE) is supported for signed Gaussian identity models without row centring, X/Z designs, offsets, or intercepts.")
   }
-  if(is.null(intercept))intercept <- !design && !center && !scale && !ordered && !spectral_ok && is.null(offset)
+  if(is.null(intercept))intercept <- !design && !any_center && !scale && !ordered && !spectral_ok && is.null(offset)
   finish <- function(ans,f=family){
      ans$family <- f;ans$criterion <- ic;ans$alpha <- alpha
      ans$scope <- if(ordered)scope else NULL
@@ -418,7 +455,7 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
      ans
   }
   if(ordered){
-    if(!nn || family$link!="identity" || intercept || center || !is.null(init) || !compiled)
+    if(!nn || family$link!="identity" || intercept || any_center || !is.null(init) || !compiled)
       stop("Ordered fitting requires nonnegative=TRUE, an identity link, no intercept or init, and compiled=TRUE.")
     if(ic=="fgd")stop("Ordered fits support prediction, support or chen_li.")
     if(sparse_u!=sparse_v)stop("Ordered fits use sparse time profiles and spectra together.")
@@ -463,7 +500,7 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     if(P$id==5L){ ans$theta <- P$theta; ans$theta_estimated <- FALSE }
     return(finish(ans,P$f))
   }
-  if(!nn && !any_sparse)max_rank <- min(max_rank,n-ncol(dx$Q)-as.integer(center),p-ncol(dz$Q))
+  if(!nn && !any_sparse)max_rank <- min(max_rank,n-ncol(dx$Q)-as.integer(center_col),p-ncol(dz$Q)-as.integer(center_row))
   if(is.null(offset))off <- 0 else{
     off <- offset
     if(length(off)!=1 && !identical(dim(off),dim(y)))stop("Offset must be scalar or match y.")
@@ -474,14 +511,20 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
       stop("Nonzero offsets require a dense response.")
   if(spectral_ok && !nn && !any_sparse && !intercept && is.null(init) && is.null(bounds)){
     stopifnot(all(trials==1))
-    ans <- spectral(y,max_rank,dispersion,ic,materialize,center,scale,alpha,dx,dz,off,null_draws,ncores=ncores)
+    if(center_row){
+      if(center_col) dx <- .basis(matrix(1,n,1),n)
+      dz <- .basis(matrix(1,p,1),p)
+      ans <- spectral(y,max_rank,dispersion,ic,materialize,FALSE,FALSE,alpha,dx,dz,off,null_draws,ncores=ncores)
+    } else {
+      ans <- spectral(y,max_rank,dispersion,ic,materialize,center_col,scale,alpha,dx,dz,off,null_draws,ncores=ncores)
+    }
     ans$dispersion_method <- if(is.null(dispersion))"spectral" else "fixed"
     return(finish(ans))
   }
   if(thin)stop("For non-SVD fits supply an in-memory dense response matrix.")
   shift_vec <- 0; scale_vec <- 1
   if(scale){
-    if(center){
+    if(center_col){
       shift_vec <- colMeans(y)
       y <- sweep(y,2,shift_vec,"-")
     }
@@ -491,10 +534,11 @@ bestrankGMF <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     scale_vec <- ifelse(active,sc_raw,1)
     y <- sweep(y,2,ifelse(active,1/scale_vec,0),"*")
   }
-  if(center){
-    if(nn)stop("Column centring is defined only for signed models.")
-    if(isTRUE(intercept))stop("Column centring already includes column-specific intercepts; omit intercept=TRUE.")
-    dx <- .basis(matrix(1,n,1),n)
+  if(any_center){
+    if(nn)stop("Row/column centring is defined only for signed models.")
+    if(isTRUE(intercept))stop("Row/column centring already includes intercepts; omit intercept=TRUE.")
+    if(center_col) dx <- .basis(matrix(1,n,1),n)
+    if(center_row) dz <- .basis(matrix(1,p,1),p)
     design <- TRUE
     intercept <- FALSE
   }

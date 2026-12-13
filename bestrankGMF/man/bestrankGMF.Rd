@@ -133,9 +133,14 @@ The result is a sensitivity analysis under fitted nuisance effects.}
 
 \item{tol}{Relative stopping tolerance for general refits.}
 
-\item{center}{Centre columns (equivalent to a column-specific intercept) for
-signed dense or sparse models without \code{X}/\code{Z} designs (e.g., PCA
-and Sparse PCA). Applied matrix-free on sparse \code{dgCMatrix} inputs.}
+\item{center}{Centring specification for signed models without \code{X}/\code{Z}
+designs: \code{FALSE} or \code{"none"} for no centring; \code{TRUE} or
+\code{"columns"} for column centring (equivalent to an intercept-only row
+design \code{X = matrix(1, n, 1)}, giving one intercept per column);
+\code{"rows"} for row centring (equivalent to \code{Z = matrix(1, p, 1)});
+or \code{"both"} (or \code{"double"}) for joint column and row centring
+(double-centred PCA / AMMI). All centring modes are applied matrix-free on
+sparse \code{dgCMatrix} inputs on the Gaussian SVD/PCA path.}
 
 \item{scale}{Logical. Standardise columns to unit variance (sample SD when
 \code{center = TRUE}, giving correlation PCA; root mean square when
@@ -184,33 +189,45 @@ grids or cubic \eqn{O(k^3)} factor inversions.
 Classical and generalised factorisations arise as special cases of one
 penalised-deviance framework:
 \itemize{
-  \item \strong{Truncated SVD, Covariance PCA & Correlation PCA}:
+  \item \strong{Truncated SVD & Classical PCA}:
     \code{family = gaussian("identity")}, \code{nonnegative = FALSE},
     \code{sparse = FALSE}, with \code{center = FALSE} (SVD),
-    \code{center = TRUE} (covariance PCA), or
-    \code{center = TRUE, scale = TRUE} (correlation PCA). Uses adaptive
-    doubling Krylov partial SVD (\pkg{RSpectra}) with matrix-free linear
-    operators on sparse \code{Matrix::dgCMatrix} inputs so centring,
-    standardisation, and \code{X}/\code{Z} projections never densify the matrix.
-  \item \strong{Sparse PCA & Biclustering}: \code{family = gaussian("identity")},
-    \code{sparse = "loadings"} (sparse loadings, dense centred scores; add
-    \code{scale = TRUE} for standardised/correlation Sparse PCA) or
-    \code{sparse = "both"} (biclustering), with \code{center = TRUE}.
-  \item \strong{Exponential-Family GMF}: arbitrary exponential dispersion
-    families (\code{poisson()}, \code{binomial()}, \code{\link{gmf_nb}()},
-    \code{Gamma()}, \code{inverse.gaussian()}, quasi-likelihoods, or custom
-    scalar GLM families) with optional row/column covariates \code{X}, \code{Z},
-    binomial \code{trials}, and fixed \code{offset}s.
-  \item \strong{Nonnegative & Sparse NMF}: \code{nonnegative = TRUE} under
-    Euclidean (\code{gaussian}), generalised KL / I-divergence
-    (\code{poisson("identity")}), Itakura--Saito (\code{Gamma("identity")}),
-    negative-binomial (\code{gmf_nb(link = "identity")}), or logistic binary
-    (\code{binomial("logit")}) losses, with optional entrywise sparsity.
-  \item \strong{Ordered Additive Mixtures}: \code{ordered = TRUE} and
-    \code{nonnegative = TRUE} on the identity link across 8 native exponential
-    families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian,
-    binomial, quasi-binomial) for localised, possibly overlapping and
-    multimodal profiles where the component count can exceed the matrix rank.
+    \code{center = TRUE} / \code{"columns"} (covariance PCA),
+    \code{center = TRUE, scale = TRUE} (correlation PCA),
+    \code{center = "rows"} (row-centred PCA), or \code{center = "both"}
+    (double-centred PCA / AMMI). Uses adaptive doubling Krylov partial SVD
+    (\pkg{RSpectra}) with matrix-free linear operators on sparse
+    \code{Matrix::dgCMatrix} inputs so centring, standardisation, and
+    \code{X}/\code{Z} projections never densify the matrix.
+  \item \strong{Sparse PCA, Sparse SVD & Biclustering}:
+    \code{family = gaussian("identity")}, \code{sparse = "loadings"}
+    (Sparse PCA; add \code{scale = TRUE} for correlation Sparse PCA),
+    \code{sparse = "scores"}, or \code{sparse = "both"} (sparse SVD /
+    biclustering), with optional column, row, or double centring.
+  \item \strong{Exponential-Family PCA (EPCA) / GLM-PCA, Fixed-Effects
+    Generalised Latent Factor Models (GLFMs) & Sparse GMF}: arbitrary
+    exponential dispersion families or quasi-likelihoods---including Poisson
+    PCA (\code{poisson("log")}), Bernoulli/logistic/binomial PCA and
+    exploratory MIRT (\code{binomial("logit")} or \code{"probit"}),
+    negative-binomial GLM-PCA (\code{\link{gmf_nb}()}), Gamma PCA
+    (\code{Gamma("log")}), inverse-Gaussian PCA, and quasi-likelihood
+    models---with optional \code{center} (\code{"columns"}, \code{"rows"},
+    \code{"both"}), row/column covariates \code{X}, \code{Z}, binomial
+    \code{trials}, fixed \code{offset}s, and entrywise sparsity
+    (\code{sparse = "loadings" | "scores" | "both"}).
+  \item \strong{Nonnegative & Sparse NMF Across Bregman Divergences}:
+    \code{nonnegative = TRUE} under Euclidean (\code{gaussian}), generalised
+    KL / I-divergence (\code{poisson("identity")}), Itakura--Saito
+    (\code{Gamma("identity")}), negative-binomial
+    (\code{gmf_nb(link = "identity")}), or logistic binary
+    (\code{binomial("logit")}) losses, with optional one- or two-sided
+    entrywise sparsity (\code{sparse = "loadings" | "scores" | "both"}).
+  \item \strong{Ordered / Localised Additive Mixtures}: \code{ordered = TRUE}
+    and \code{nonnegative = TRUE} on the identity link across 8 native
+    exponential families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma,
+    inverse Gaussian, binomial, quasi-binomial) for localised, possibly
+    overlapping and multimodal profiles where the component count can exceed
+    the matrix rank.
 }
 
 With inverse link \eqn{h}, the structured mean model is \eqn{\mu = h(\eta)},

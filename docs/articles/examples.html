@@ -87,43 +87,50 @@ empirical comparisons.</p>
 <col width="33%">
 </colgroup>
 <thead><tr class="header">
-<th>Factorisation Regime</th>
-<th>Key Arguments to <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code>
-</th>
+<th>Factorisation Family</th>
+<th>Representative Special Cases &amp; Arguments</th>
 <th>Worked Section</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td><strong>Truncated SVD, Covariance &amp; Correlation
-PCA</strong></td>
-<td>
-<code>family = gaussian()</code> + <code>center</code>,
-<code>scale</code> (matrix-free on sparse <code>dgCMatrix</code>)</td>
+<td><strong>Truncated SVD &amp; Classical PCA</strong></td>
+<td>SVD, covariance PCA (<code>center = "columns"</code> /
+<code>TRUE</code>), correlation PCA (<code>scale = TRUE</code>),
+row-centred (<code>"rows"</code>), double-centred PCA / AMMI
+(<code>"both"</code>) — matrix-free on sparse
+<code>dgCMatrix</code>
+</td>
 <td><a href="#truncated-svd-and-principal-component-analysis">1.
 Truncated SVD &amp; PCA</a></td>
 </tr>
 <tr class="even">
-<td><strong>High-Dimensional Sparse PCA</strong></td>
-<td><code>center = TRUE, sparse = "loadings"</code></td>
+<td><strong>Sparse PCA, Sparse SVD &amp; Biclustering</strong></td>
+<td>
+<code>sparse = "loadings"</code> (covariance or correlation Sparse
+PCA), <code>"scores"</code>, or <code>"both"</code>
+</td>
 <td><a href="#high-dimensional-sparse-pca">2. High-Dimensional Sparse
 PCA</a></td>
 </tr>
 <tr class="odd">
-<td><strong>Exponential-Family GMF</strong></td>
-<td>
-<code><a href="../reference/gmf_nb.html">gmf_nb()</a></code>, <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial()</a></code>, <code>X</code>,
-<code>Z</code>, <code>offset</code>, <code>trials</code>,
-<code>blocks</code>
+<td><strong>Exponential-Family PCA (EPCA / GLM-PCA), Fixed-Effects GLFMs
+&amp; Sparse GMF</strong></td>
+<td>Poisson, Bernoulli/binomial (MIRT), NB2, Gamma, inverse-Gaussian
+&amp; quasi-likelihood PCA/GMF with <code>X</code>, <code>Z</code>,
+<code>offset</code>, <code>trials</code>, <code>blocks</code>,
+<code>center</code>, and optional <code>sparse</code>
 </td>
 <td><a href="#exponential-family-gmf-with-covariates-and-offsets">3.
 Exponential-Family GMF</a></td>
 </tr>
 <tr class="even">
-<td><strong>NMF Across Bregman Divergences</strong></td>
+<td><strong>Nonnegative &amp; Sparse NMF Across Bregman
+Divergences</strong></td>
 <td>
 <code>nonnegative = TRUE</code> under <code>gaussian</code>,
 <code>poisson("identity")</code>, <code>Gamma("identity")</code>,
-<code>binomial("logit")</code>
+<code>gmf_nb(link = "identity")</code>, <code>binomial("logit")</code>,
+with optional <code>sparse</code>
 </td>
 <td><a href="#nonnegative-matrix-factorisation-across-bregman-divergences">4.
 NMF Across Bregman Divergences</a></td>
@@ -131,8 +138,8 @@ NMF Across Bregman Divergences</a></td>
 <tr class="odd">
 <td><strong>Ordered Additive Mixtures</strong></td>
 <td>
-<code>ordered = TRUE, nonnegative = TRUE</code> (8 native
-families)</td>
+<code>ordered = TRUE, nonnegative = TRUE</code> (8 native families
+on identity link)</td>
 <td><a href="#ordered-additive-mixtures">5. Ordered Additive
 Mixtures</a></td>
 </tr>
@@ -155,16 +162,19 @@ call adapts across all five regimes.</p>
 signed factors, <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> uses adaptive doubling Krylov
 partial SVD (<code>RSpectra</code>, falling back to full SVD on small
 matrices) to recover the globally optimal rank without computing the
-full spectrum. Setting <code>center = TRUE</code> removes column means
-(covariance PCA), and adding <code>scale = TRUE</code> standardises each
-variable to unit sample variance (correlation PCA). On sparse
-<code>Matrix::dgCMatrix</code> inputs, centring, standardisation, and
-<code>X</code>/<code>Z</code> projections are all evaluated through
-matrix-free linear operators <span class="math inline">Y_s x = Y(s^{-1}
-\odot x) - (\mu^\top (s^{-1} \odot x))\mathbf{1}_n</span> and zero-copy
-C++17 column sums of squares, so sparse matrices are never densified.
-Control OpenMP threads for compiled C++17 updates via
-<code>ncores</code> (defaulting to
+full spectrum. Set <code>center = TRUE</code> (<code>"columns"</code>,
+equivalent to an intercept-only row design
+<code>X = matrix(1, n, 1)</code>) for covariance PCA,
+<code>center = "rows"</code> for row-centred PCA
+(<code>Z = matrix(1, p, 1)</code>), <code>center = "both"</code>
+(<code>"double"</code>) for double-centred PCA / AMMI, and add
+<code>scale = TRUE</code> with column centring for correlation PCA. On
+sparse <code>Matrix::dgCMatrix</code> inputs, all centring modes,
+standardisation, and <code>X</code>/<code>Z</code> projections are
+evaluated through matrix-free linear operators and zero-copy C++17
+column sums of squares, so sparse matrices are never densified. Control
+OpenMP threads for compiled C++17 updates via <code>ncores</code>
+(defaulting to
 <code>max(1L, round(parallel::detectCores() / 2))</code>).</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">draw</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="op">)</span> <span class="va">M</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="va">n</span> <span class="op">*</span> <span class="va">p</span><span class="op">)</span>, <span class="va">n</span><span class="op">)</span></span>

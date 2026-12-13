@@ -7,13 +7,13 @@ output: rmarkdown::html_document
 
 Choose `ic = "prediction"` (default) to minimise mean-matrix reconstruction risk, or `ic = "support"` to detect latent components and account for support-search complexity. See [Theory & Complexity](calibration.html) for formal derivations and [Benchmarks](benchmarks.html) for large-scale empirical comparisons.
 
-| Factorisation Regime | Key Arguments to `bestrankGMF()` | Worked Section |
+| Factorisation Family | Representative Special Cases & Arguments | Worked Section |
 |---|---|---|
-| **Truncated SVD, Covariance & Correlation PCA** | `family = gaussian()` + `center`, `scale` (matrix-free on sparse `dgCMatrix`) | [1. Truncated SVD & PCA](#truncated-svd-and-principal-component-analysis) |
-| **High-Dimensional Sparse PCA** | `center = TRUE, sparse = "loadings"` | [2. High-Dimensional Sparse PCA](#high-dimensional-sparse-pca) |
-| **Exponential-Family GMF** | `gmf_nb()`, `binomial()`, `X`, `Z`, `offset`, `trials`, `blocks` | [3. Exponential-Family GMF](#exponential-family-gmf-with-covariates-and-offsets) |
-| **NMF Across Bregman Divergences** | `nonnegative = TRUE` under `gaussian`, `poisson("identity")`, `Gamma("identity")`, `binomial("logit")` | [4. NMF Across Bregman Divergences](#nonnegative-matrix-factorisation-across-bregman-divergences) |
-| **Ordered Additive Mixtures** | `ordered = TRUE, nonnegative = TRUE` (8 native families) | [5. Ordered Additive Mixtures](#ordered-additive-mixtures) |
+| **Truncated SVD & Classical PCA** | SVD, covariance PCA (`center = "columns"` / `TRUE`), correlation PCA (`scale = TRUE`), row-centred (`"rows"`), double-centred PCA / AMMI (`"both"`) — matrix-free on sparse `dgCMatrix` | [1. Truncated SVD & PCA](#truncated-svd-and-principal-component-analysis) |
+| **Sparse PCA, Sparse SVD & Biclustering** | `sparse = "loadings"` (covariance or correlation Sparse PCA), `"scores"`, or `"both"` | [2. High-Dimensional Sparse PCA](#high-dimensional-sparse-pca) |
+| **Exponential-Family PCA (EPCA / GLM-PCA), Fixed-Effects GLFMs & Sparse GMF** | Poisson, Bernoulli/binomial (MIRT), NB2, Gamma, inverse-Gaussian & quasi-likelihood PCA/GMF with `X`, `Z`, `offset`, `trials`, `blocks`, `center`, and optional `sparse` | [3. Exponential-Family GMF](#exponential-family-gmf-with-covariates-and-offsets) |
+| **Nonnegative & Sparse NMF Across Bregman Divergences** | `nonnegative = TRUE` under `gaussian`, `poisson("identity")`, `Gamma("identity")`, `gmf_nb(link = "identity")`, `binomial("logit")`, with optional `sparse` | [4. NMF Across Bregman Divergences](#nonnegative-matrix-factorisation-across-bregman-divergences) |
+| **Ordered Additive Mixtures** | `ordered = TRUE, nonnegative = TRUE` (8 native families on identity link) | [5. Ordered Additive Mixtures](#ordered-additive-mixtures) |
 
 We begin with a clean rank-2 signal matrix to illustrate how the same call adapts across all five regimes.
 
@@ -29,7 +29,7 @@ M <- tcrossprod(U, V)
 
 ## 1. Truncated SVD and Principal Component Analysis
 
-With `family = gaussian("identity")` and unconstrained signed factors, `bestrankGMF()` uses adaptive doubling Krylov partial SVD (`RSpectra`, falling back to full SVD on small matrices) to recover the globally optimal rank without computing the full spectrum. Setting `center = TRUE` removes column means (covariance PCA), and adding `scale = TRUE` standardises each variable to unit sample variance (correlation PCA). On sparse `Matrix::dgCMatrix` inputs, centring, standardisation, and `X`/`Z` projections are all evaluated through matrix-free linear operators $Y_s x = Y(s^{-1} \odot x) - (\mu^\top (s^{-1} \odot x))\mathbf{1}_n$ and zero-copy C++17 column sums of squares, so sparse matrices are never densified. Control OpenMP threads for compiled C++17 updates via `ncores` (defaulting to `max(1L, round(parallel::detectCores() / 2))`).
+With `family = gaussian("identity")` and unconstrained signed factors, `bestrankGMF()` uses adaptive doubling Krylov partial SVD (`RSpectra`, falling back to full SVD on small matrices) to recover the globally optimal rank without computing the full spectrum. Set `center = TRUE` (`"columns"`, equivalent to an intercept-only row design `X = matrix(1, n, 1)`) for covariance PCA, `center = "rows"` for row-centred PCA (`Z = matrix(1, p, 1)`), `center = "both"` (`"double"`) for double-centred PCA / AMMI, and add `scale = TRUE` with column centring for correlation PCA. On sparse `Matrix::dgCMatrix` inputs, all centring modes, standardisation, and `X`/`Z` projections are evaluated through matrix-free linear operators and zero-copy C++17 column sums of squares, so sparse matrices are never densified. Control OpenMP threads for compiled C++17 updates via `ncores` (defaulting to `max(1L, round(parallel::detectCores() / 2))`).
 
 ```{r gaussian}
 draw <- function() M + matrix(rnorm(n * p), n)

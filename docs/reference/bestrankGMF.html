@@ -236,9 +236,14 @@ The result is a sensitivity analysis under fitted nuisance effects.</p></dd>
 
 
 <dt id="arg-center">center<a class="anchor" aria-label="anchor" href="#arg-center"></a></dt>
-<dd><p>Centre columns (equivalent to a column-specific intercept) for
-signed dense or sparse models without <code>X</code>/<code>Z</code> designs (e.g., PCA
-and Sparse PCA). Applied matrix-free on sparse <code>dgCMatrix</code> inputs.</p></dd>
+<dd><p>Centring specification for signed models without <code>X</code>/<code>Z</code>
+designs: <code>FALSE</code> or <code>"none"</code> for no centring; <code>TRUE</code> or
+<code>"columns"</code> for column centring (equivalent to an intercept-only row
+design <code>X = matrix(1, n, 1)</code>, giving one intercept per column);
+<code>"rows"</code> for row centring (equivalent to <code>Z = matrix(1, p, 1)</code>);
+or <code>"both"</code> (or <code>"double"</code>) for joint column and row centring
+(double-centred PCA / AMMI). All centring modes are applied matrix-free on
+sparse <code>dgCMatrix</code> inputs on the Gaussian SVD/PCA path.</p></dd>
 
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
@@ -293,33 +298,45 @@ thread counts.</p></dd>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>Classical and generalised factorisations arise as special cases of one
-penalised-deviance framework:</p><ul><li><p><strong>Truncated SVD, Covariance PCA &amp; Correlation PCA</strong>:
+penalised-deviance framework:</p><ul><li><p><strong>Truncated SVD &amp; Classical PCA</strong>:
     <code>family = gaussian("identity")</code>, <code>nonnegative = FALSE</code>,
     <code>sparse = FALSE</code>, with <code>center = FALSE</code> (SVD),
-    <code>center = TRUE</code> (covariance PCA), or
-    <code>center = TRUE, scale = TRUE</code> (correlation PCA). Uses adaptive
-    doubling Krylov partial SVD (<span class="pkg">RSpectra</span>) with matrix-free linear
-    operators on sparse <code>Matrix::dgCMatrix</code> inputs so centring,
-    standardisation, and <code>X</code>/<code>Z</code> projections never densify the matrix.</p></li>
-<li><p><strong>Sparse PCA &amp; Biclustering</strong>: <code>family = gaussian("identity")</code>,
-    <code>sparse = "loadings"</code> (sparse loadings, dense centred scores; add
-    <code>scale = TRUE</code> for standardised/correlation Sparse PCA) or
-    <code>sparse = "both"</code> (biclustering), with <code>center = TRUE</code>.</p></li>
-<li><p><strong>Exponential-Family GMF</strong>: arbitrary exponential dispersion
-    families (<code><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson()</a></code>, <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial()</a></code>, <code><a href="gmf_nb.html">gmf_nb()</a></code>,
-    <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">Gamma()</a></code>, <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">inverse.gaussian()</a></code>, quasi-likelihoods, or custom
-    scalar GLM families) with optional row/column covariates <code>X</code>, <code>Z</code>,
-    binomial <code>trials</code>, and fixed <code>offset</code>s.</p></li>
-<li><p><strong>Nonnegative &amp; Sparse NMF</strong>: <code>nonnegative = TRUE</code> under
-    Euclidean (<code>gaussian</code>), generalised KL / I-divergence
-    (<code>poisson("identity")</code>), Itakura–Saito (<code>Gamma("identity")</code>),
-    negative-binomial (<code>gmf_nb(link = "identity")</code>), or logistic binary
-    (<code>binomial("logit")</code>) losses, with optional entrywise sparsity.</p></li>
-<li><p><strong>Ordered Additive Mixtures</strong>: <code>ordered = TRUE</code> and
-    <code>nonnegative = TRUE</code> on the identity link across 8 native exponential
-    families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian,
-    binomial, quasi-binomial) for localised, possibly overlapping and
-    multimodal profiles where the component count can exceed the matrix rank.</p></li>
+    <code>center = TRUE</code> / <code>"columns"</code> (covariance PCA),
+    <code>center = TRUE, scale = TRUE</code> (correlation PCA),
+    <code>center = "rows"</code> (row-centred PCA), or <code>center = "both"</code>
+    (double-centred PCA / AMMI). Uses adaptive doubling Krylov partial SVD
+    (<span class="pkg">RSpectra</span>) with matrix-free linear operators on sparse
+    <code>Matrix::dgCMatrix</code> inputs so centring, standardisation, and
+    <code>X</code>/<code>Z</code> projections never densify the matrix.</p></li>
+<li><p><strong>Sparse PCA, Sparse SVD &amp; Biclustering</strong>:
+    <code>family = gaussian("identity")</code>, <code>sparse = "loadings"</code>
+    (Sparse PCA; add <code>scale = TRUE</code> for correlation Sparse PCA),
+    <code>sparse = "scores"</code>, or <code>sparse = "both"</code> (sparse SVD /
+    biclustering), with optional column, row, or double centring.</p></li>
+<li><p><strong>Exponential-Family PCA (EPCA) / GLM-PCA, Fixed-Effects
+    Generalised Latent Factor Models (GLFMs) &amp; Sparse GMF</strong>: arbitrary
+    exponential dispersion families or quasi-likelihoods—including Poisson
+    PCA (<code>poisson("log")</code>), Bernoulli/logistic/binomial PCA and
+    exploratory MIRT (<code>binomial("logit")</code> or <code>"probit"</code>),
+    negative-binomial GLM-PCA (<code><a href="gmf_nb.html">gmf_nb()</a></code>), Gamma PCA
+    (<code>Gamma("log")</code>), inverse-Gaussian PCA, and quasi-likelihood
+    models—with optional <code>center</code> (<code>"columns"</code>, <code>"rows"</code>,
+    <code>"both"</code>), row/column covariates <code>X</code>, <code>Z</code>, binomial
+    <code>trials</code>, fixed <code>offset</code>s, and entrywise sparsity
+    (<code>sparse = "loadings" | "scores" | "both"</code>).</p></li>
+<li><p><strong>Nonnegative &amp; Sparse NMF Across Bregman Divergences</strong>:
+    <code>nonnegative = TRUE</code> under Euclidean (<code>gaussian</code>), generalised
+    KL / I-divergence (<code>poisson("identity")</code>), Itakura–Saito
+    (<code>Gamma("identity")</code>), negative-binomial
+    (<code>gmf_nb(link = "identity")</code>), or logistic binary
+    (<code>binomial("logit")</code>) losses, with optional one- or two-sided
+    entrywise sparsity (<code>sparse = "loadings" | "scores" | "both"</code>).</p></li>
+<li><p><strong>Ordered / Localised Additive Mixtures</strong>: <code>ordered = TRUE</code>
+    and <code>nonnegative = TRUE</code> on the identity link across 8 native
+    exponential families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma,
+    inverse Gaussian, binomial, quasi-binomial) for localised, possibly
+    overlapping and multimodal profiles where the component count can exceed
+    the matrix rank.</p></li>
 </ul><p>With inverse link \(h\), the structured mean model is \(\mu = h(\eta)\),
 where
 $$\eta = O + c_0 \mathbf{1}\mathbf{1}^\top + X A^\top + B Z^\top + U V^\top.$$

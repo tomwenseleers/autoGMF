@@ -62,7 +62,7 @@ Skipping projection on a sparse side preserves its zero pattern identically (so 
 
 ### Matrix-Free Sparse Centring, Correlation PCA, and OpenMP Parallelism
 
-When $Y$ is a sparse `Matrix::dgCMatrix`, explicitly subtracting column means $\mathbf{1}_n \mu^\top$ or projecting off $X, Z$ would turn every zero into a nonzero entry and densify the matrix. On the spectral path, `bestrankGMF` avoids densification completely by passing matrix-free forward and transpose operators to `RSpectra::svds()`:
+When $Y$ is a sparse `Matrix::dgCMatrix`, explicitly subtracting column means $\mathbf{1}_n \mu^\top$ or projecting off row/column intercepts (`center = "columns" | "rows" | "both"`) or designs $X, Z$ would turn every zero into a nonzero entry and densify the matrix. Note that column centring (`center = TRUE` / `"columns"`) is algebraically equivalent to an intercept-only row design $X = \mathbf{1}_n$ (producing column-specific intercepts $\mathbf{1}_n a^\top$), row centring (`center = "rows"`) corresponds to $Z = \mathbf{1}_p$, and joint centring (`center = "both"`) fits both simultaneously (double-centred PCA / AMMI). On the spectral path, `bestrankGMF` avoids densification completely by passing matrix-free forward and transpose operators to `RSpectra::svds()`:
 
 $$
 (Y_s) x = Y(s^{-1} \odot x) - \bigl(\mu^\top(s^{-1} \odot x)\bigr)\mathbf{1}_n, \qquad

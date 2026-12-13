@@ -179,11 +179,17 @@ Parallelism<a class="anchor" aria-label="anchor" href="#matrix-free-sparse-centr
 <p>When <span class="math inline">Y</span> is a sparse
 <code>Matrix::dgCMatrix</code>, explicitly subtracting column means
 <span class="math inline">\mathbf{1}_n \mu^\top</span> or projecting off
-<span class="math inline">X, Z</span> would turn every zero into a
-nonzero entry and densify the matrix. On the spectral path,
-<code>bestrankGMF</code> avoids densification completely by passing
-matrix-free forward and transpose operators to
-<code><a href="https://rdrr.io/pkg/RSpectra/man/svds.html" class="external-link">RSpectra::svds()</a></code>:</p>
+row/column intercepts
+(<code>center = "columns" | "rows" | "both"</code>) or designs <span class="math inline">X, Z</span> would turn every zero into a nonzero
+entry and densify the matrix. Note that column centring
+(<code>center = TRUE</code> / <code>"columns"</code>) is algebraically
+equivalent to an intercept-only row design <span class="math inline">X =
+\mathbf{1}_n</span> (producing column-specific intercepts <span class="math inline">\mathbf{1}_n a^\top</span>), row centring
+(<code>center = "rows"</code>) corresponds to <span class="math inline">Z = \mathbf{1}_p</span>, and joint centring
+(<code>center = "both"</code>) fits both simultaneously (double-centred
+PCA / AMMI). On the spectral path, <code>bestrankGMF</code> avoids
+densification completely by passing matrix-free forward and transpose
+operators to <code><a href="https://rdrr.io/pkg/RSpectra/man/svds.html" class="external-link">RSpectra::svds()</a></code>:</p>
 <p><span class="math display">
 (Y_s) x = Y(s^{-1} \odot x) - \bigl(\mu^\top(s^{-1} \odot
 x)\bigr)\mathbf{1}_n, \qquad

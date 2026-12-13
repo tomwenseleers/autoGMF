@@ -179,3 +179,90 @@ test_that("OpenMP multithreading gives identical results across ncores", {
   expect_error(bestrankGMF(Ys, ncores = 1.5), "positive integer")
   expect_error(bestrankGMF(Ys, ncores = NA_integer_), "positive integer")
 })
+
+test_that("row centring and joint double centring work on dense, sparse, and GLM fits", {
+  skip_if_not_installed("RSpectra")
+  set.seed(404)
+  n <- 100L; p <- 80L
+  row_eff <- rnorm(n, sd = 2)
+  col_eff <- rnorm(p, sd = 2)
+  U <- qr.Q(qr(scale(matrix(rnorm(n * 2L), n, 2L), scale = FALSE)))
+  V <- qr.Q(qr(scale(matrix(rnorm(p * 2L), p, 2L), scale = FALSE)))
+  Y <- outer(row_eff, rep(1, p)) + outer(rep(1, n), col_eff) +
+       40 * tcrossprod(U, V) + matrix(rnorm(n * p), n, p)
+
+  # Column centring equivalence
+  f_ct <- bestrankGMF(Y, center = TRUE, dispersion = 1, max_rank = 6L)
+  f_cc <- bestrankGMF(Y, center = "columns", dispersion = 1, max_rank = 6L)
+  expect_equal(predict(f_cc), predict(f_ct), tolerance = 1e-12)
+
+  # Row centring equivalence (dense & sparse)
+  f_r  <- bestrankGMF(Y, center = "rows", dispersion = 1, max_rank = 6L)
+  f_rz <- bestrankGMF(Y, Z = matrix(1, p, 1L), dispersion = 1, max_rank = 6L)
+  expect_equal(f_r$k, f_rz$k)
+  expect_equal(predict(f_r), predict(f_rz), tolerance = 1e-8)
+
+  # Joint column + row (double) centring equivalence (dense & sparse)
+  f_b  <- bestrankGMF(Y, center = "both", dispersion = 1, max_rank = 6L)
+  f_d  <- bestrankGMF(Y, center = "double", dispersion = 1, max_rank = 6L)
+  f_xz <- bestrankGMF(Y, X = matrix(1, n, 1L), Z = matrix(1, p, 1L), dispersion = 1, max_rank = 6L)
+  expect_equal(f_b$k, 2L)
+  expect_equal(predict(f_b), predict(f_xz), tolerance = 1e-8)
+  expect_equal(predict(f_d), predict(f_xz), tolerance = 1e-12)
+
+  # Sparse dgCMatrix matrix-free row & double centring
+  Y_sp <- Y; Y_sp[abs(Y_sp) < 1.5] <- 0
+  Y_sp <- Matrix::Matrix(Y_sp, sparse = TRUE)
+  fs_r <- bestrankGMF(Y_sp, center = "rows", dispersion = 1, max_rank = 6L)
+  fd_r <- bestrankGMF(as.matrix(Y_sp), center = "rows", dispersion = 1, max_rank = 6L)
+  expect_equal(fs_r$k, fd_r$k)
+  expect_equal(predict(fs_r), predict(fd_r), tolerance = 1e-6)
+
+  fs_b <- bestrankGMF(Y_sp, center = "both", dispersion = 1, max_rank = 6L)
+  fd_b <- bestrankGMF(as.matrix(Y_sp), center = "both", dispersion = 1, max_rank = 6L)
+  expect_equal(fs_b$k, fd_b$k)
+  expect_equal(fs_b$solver, "RSpectra")
+  expect_equal(predict(fs_b), predict(fd_b), tolerance = 1e-6)
+
+  # Double-centred Poisson GLM-PCA (row + column main effects)
+  Y_p <- matrix(rpois(n * p, exp(0.8 + 0.25 * outer(row_eff, rep(1, p)) +
+                                 0.25 * outer(rep(1, n), col_eff) +
+                                 25 * tcrossprod(U, V))), n, p)
+  fp_b <- bestrankGMF(Y_p, poisson("log"), center = "both", max_rank = 4L)
+  expect_equal(fp_b$k, 2L)
+  expect_equal(dim(fp_b$A), c(p, 1L))
+  expect_equal(dim(fp_b$B), c(n, 1L))
+
+  # Invalid center + scale combinations
+  expect_error(bestrankGMF(Y, center = "invalid"), "center")
+  expect_error(bestrankGMF(Y, center = "both", scale = TRUE), "row centring")
+})
+
+test_that("sparse exponential-family GMF and sparse NMF work across noise families", {
+  set.seed(505)
+  n <- 90L; p <- 70L
+  L <- matrix(0, n, 2L); R <- matrix(0, p, 2L)
+  L[1:30, 1L] <- runif(30, 1.5, 3.0); L[45:75, 2L] <- runif(31, 1.5, 3.0)
+  R[1:25, 1L] <- runif(25, 0.8, 1.6); R[35:60, 2L] <- runif(26, 0.8, 1.6)
+
+  # Sparse Poisson GMF (log link, signed sparse loadings)
+  Yp_log <- matrix(rpois(n * p, exp(0.4 + 0.45 * tcrossprod(L, R))), n, p)
+  f_sp_gmf <- bestrankGMF(Yp_log, poisson("log"), center = TRUE, sparse = "loadings", max_rank = 4L)
+  expect_gte(f_sp_gmf$k, 1L)
+  expect_true(any(f_sp_gmf$V == 0))
+
+  # Sparse Poisson-KL NMF (identity link, two-sided sparse nonnegative)
+  Yp_id <- matrix(rpois(n * p, 0.5 + 3.0 * tcrossprod(L, R)), n, p)
+  f_sp_kl <- bestrankGMF(Yp_id, poisson("identity"), nonnegative = TRUE, sparse = "both",
+                         offset = 0.5, max_rank = 4L)
+  expect_equal(f_sp_kl$k, 2L)
+  expect_true(any(f_sp_kl$U == 0) && any(f_sp_kl$V == 0))
+
+  # Sparse Gamma / Itakura-Saito NMF (identity link, two-sided sparse nonnegative)
+  mu_g <- 0.5 + 3.0 * tcrossprod(L, R)
+  Yg_id <- matrix(rgamma(n * p, shape = 25, scale = mu_g / 25), n, p)
+  f_sp_is <- bestrankGMF(Yg_id, Gamma("identity"), nonnegative = TRUE, sparse = "both",
+                         offset = 0.5, dispersion = 0.04, max_rank = 4L)
+  expect_equal(f_sp_is$k, 2L)
+  expect_true(any(f_sp_is$U == 0) && any(f_sp_is$V == 0))
+})

@@ -57,7 +57,7 @@
 <p><strong>Unified Exponential-Family Matrix Factorisation with Automatic Rank Recovery</strong></p>
 <p><a href="https://tomwenseleers.github.io/bestrankGMF/articles/examples.html">Examples</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html">Theory &amp; Complexity</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html">Benchmarks</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/reference/index.html">Function Reference</a></p>
 <hr>
-<p><code>bestrankGMF</code> brings <strong>truncated SVD</strong>, <strong>PCA</strong>, <strong>high-dimensional sparse PCA</strong>, <strong>biclustering</strong>, <strong>exponential-family generalised matrix factorisation (GMF)</strong>, <strong>nonnegative matrix factorisation (NMF)</strong> across Bregman divergences (Euclidean, Kullback–Leibler, Itakura–Saito, negative-binomial, and binary logistic), and <strong>multi-family ordered additive mixtures</strong> into a single Fisher-information penalised deviance framework. The optimal rank (or number of active components) is inferred automatically in one adaptive pass.</p>
+<p><code>bestrankGMF</code> brings <strong>truncated SVD and classical PCA</strong> (covariance, correlation, row-centred, and double-centred / AMMI), <strong>sparse PCA and biclustering</strong>, <strong>exponential-family PCA (EPCA / GLM-PCA)</strong> and <strong>fixed-effects generalised latent factor models (GLFMs)</strong>—including dense, sparse, and covariate-adjusted GMF across arbitrary noise distributions—<strong>dense and sparse nonnegative matrix factorisation (NMF)</strong> across Bregman divergences, and <strong>multi-family ordered additive mixtures</strong> into a single Fisher-information penalised deviance framework. The optimal rank (or number of active components) is inferred automatically in one adaptive pass.</p>
 <p>Instead of <span class="math inline">V</span>-fold cross-validation loops over candidate ranks <span class="math inline">k = 1, \dots, K_{\max}</span>, multi-start cophenetic rank surveys, regularisation-path <span class="math inline">\lambda</span>-grids, or cubic <span class="math inline">O(k^3)</span> IRLS solves, <code>bestrankGMF</code> combines:</p>
 <ol style="list-style-type: decimal">
 <li>
@@ -69,120 +69,70 @@
 </ol>
 <hr>
 <div class="section level2">
-<h2 id="one-objective-eleven-matrix-factorisations">One Objective, Eleven Matrix Factorisations<a class="anchor" aria-label="anchor" href="#one-objective-eleven-matrix-factorisations"></a>
+<h2 id="one-objective-broad-families-of-matrix-factorisations">One Objective, Broad Families of Matrix Factorisations<a class="anchor" aria-label="anchor" href="#one-objective-broad-families-of-matrix-factorisations"></a>
 </h2>
 <p>For an <span class="math inline">n \times p</span> data matrix <span class="math inline">Y</span> from any exponential dispersion family or quasi-likelihood with smooth inverse link <span class="math inline">h = g^{-1}</span>, fixed offset <span class="math inline">O</span>, and optional row/column covariates <span class="math inline">X \in \mathbb{R}^{n\times q}</span> and <span class="math inline">Z \in \mathbb{R}^{p\times r}</span>, <code><a href="reference/bestrankGMF.html">bestrankGMF()</a></code> models</p>
 <p><span class="math display">\mu = h(\eta), \qquad \eta = O + c_0 \mathbf{1}_n \mathbf{1}_p^\top + X A^\top + B Z^\top + \sum_{d=1}^{k} u_d v_d^\top</span></p>
 <p>and chooses the active component set <span class="math inline">\mathcal{F}</span> by minimising the scaled unit deviance (twice the weighted Bregman divergence) plus component-wise Fisher-information penalties:</p>
 <p><span class="math display">Q_\bullet(\mathcal{F}) = \frac{D(Y, \widehat{\mu})}{\phi} + \sum_{d \in \mathcal{F}} C_\bullet(S_d, a_d, b_d, L_d), \qquad \bullet \in \{\mathrm{P}, \mathrm{S}\}.</span></p>
-<p>Each standard factorisation follows from the choice of distribution, link, and constraints:</p>
+<p>Rather than being separate algorithms, five broad families of classical and modern matrix factorisations arise directly from the choice of noise distribution, link, centring/scaling, and constraints:</p>
 <table class="table">
 <colgroup>
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
-<col width="20%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
 </colgroup>
 <thead><tr>
-<th>Factorisation</th>
-<th>Noise Family / Bregman Loss</th>
-<th>Link</th>
-<th>
-<code>bestrankGMF(Y, ...)</code> Call</th>
+<th>Factorisation Family (Literature Names)</th>
+<th>Representative Special Cases</th>
+<th>Key <code>bestrankGMF(Y, ...)</code> Arguments</th>
 <th>Solver &amp; Rank Selection</th>
 </tr></thead>
 <tbody>
 <tr>
-<td><strong>Truncated SVD</strong></td>
-<td>Gaussian (Frobenius)</td>
-<td>Identity</td>
+<td><strong>Truncated SVD &amp; Classical PCA</strong></td>
+<td>Truncated SVD, Covariance PCA, Correlation PCA, Row-Centred PCA, Double-Centred PCA / AMMI</td>
 <td>
-<code>family = gaussian()</code> (default)</td>
-<td>Adaptive doubling Krylov partial SVD</td>
+<code>family = gaussian()</code> with <code>center = FALSE</code>, <code>"columns"</code> (<code>TRUE</code>), <code>"rows"</code>, or <code>"both"</code>; add <code>scale = TRUE</code> for correlation PCA</td>
+<td>Adaptive doubling Krylov partial SVD (<code>RSpectra</code>), <strong>matrix-free on sparse <code>dgCMatrix</code></strong>
+</td>
 </tr>
 <tr>
-<td><strong>Covariance PCA</strong></td>
-<td>Gaussian (Frobenius)</td>
-<td>Identity</td>
-<td><code>center = TRUE</code></td>
-<td>Matrix-free Krylov SVD (no sparse densification)</td>
-</tr>
-<tr>
-<td><strong>Correlation PCA</strong></td>
-<td>Gaussian (Frobenius)</td>
-<td>Identity</td>
-<td><code>center = TRUE, scale = TRUE</code></td>
-<td>Matrix-free standardised Krylov SVD (<code>prcomp</code> scale)</td>
-</tr>
-<tr>
-<td><strong>Sparse PCA</strong></td>
-<td>Gaussian (Frobenius)</td>
-<td>Identity</td>
+<td><strong>Sparse SVD, Sparse PCA &amp; Biclustering</strong></td>
+<td>Sparse PCA (covariance or correlation), Sparse-Score PCA, Sparse SVD / Biclustering</td>
 <td>
-<code>center = TRUE, sparse = "loadings"</code> (+ optional <code>scale = TRUE</code>)</td>
-<td>Kraft-coded exact <span class="math inline">\ell_0</span> OpenMP C++17 cyclic</td>
+<code>family = gaussian()</code> with <code>sparse = "loadings"</code>, <code>"scores"</code>, or <code>"both"</code>; optional <code>center</code> &amp; <code>scale = TRUE</code>
+</td>
+<td>Exact <span class="math inline">\ell_0</span> Kraft-coded OpenMP C++17 cyclic + screening</td>
 </tr>
 <tr>
-<td><strong>Biclustering / Sparse SVD</strong></td>
-<td>Gaussian (Frobenius)</td>
-<td>Identity</td>
-<td><code>sparse = "both"</code></td>
-<td>Two-sided Kraft-coded <span class="math inline">\ell_0</span> C++17 cyclic</td>
+<td><strong>Exponential-Family PCA (EPCA / GLM-PCA), Fixed-Effects GLFMs &amp; Sparse GMF</strong></td>
+<td>Poisson PCA (<code>poisson("log")</code>), Bernoulli / Logistic / Binomial PCA &amp; exploratory MIRT (<code>binomial("logit"\|"probit")</code>), Negative-Binomial GLM-PCA (<code><a href="reference/gmf_nb.html">gmf_nb()</a></code>), Gamma &amp; Inverse-Gaussian PCA, Quasi-likelihood PCA, Covariate-adjusted &amp; Sparse Exponential-Family GMF</td>
+<td>Any EDF/quasi <code>family</code> + link; optional <code>center = "columns"\|"rows"\|"both"</code>, covariates <code>X, Z</code>, <code>offset</code>, <code>trials</code>, <code>sparse = "loadings"\|"scores"\|"both"</code>
+</td>
+<td>OpenMP C++17 1-D Newton/Fisher (<span class="math inline">O(npk)</span>), 1-step monotone descent</td>
 </tr>
 <tr>
-<td><strong>Exponential-Family GMF</strong></td>
-<td>Arbitrary EDF / quasi</td>
-<td>Admissible</td>
-<td><code>family = gmf_nb(), X = X, Z = Z, offset = O</code></td>
-<td>1-D C++17 Newton/Fisher (<span class="math inline">O(npk)</span>)</td>
+<td><strong>Nonnegative &amp; Sparse NMF Across Bregman Divergences</strong></td>
+<td>Euclidean / Frobenius NMF (<code><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian()</a></code>), Generalised KL / I-divergence NMF (<code>poisson("identity")</code>), Itakura–Saito NMF (<code>Gamma("identity")</code>), Negative-Binomial NMF (<code>gmf_nb(link = "identity")</code>), Logistic / Binary NMF (<code>binomial("logit")</code>), plus Sparse NMF for every noise family</td>
+<td>
+<code>nonnegative = TRUE</code> with chosen <code>family</code> &amp; link (plus <code>offset = b</code> for additive Poisson/Gamma/NB2); optional <code>sparse = "loadings"\|"scores"\|"both"</code>
+</td>
+<td>Exact closed-form HALS (Gaussian) or projected 1-D Fisher/Newton OpenMP C++17 cyclic</td>
 </tr>
 <tr>
-<td><strong>Euclidean NMF</strong></td>
-<td>Gaussian (Frobenius)</td>
-<td>Identity</td>
-<td><code>nonnegative = TRUE</code></td>
-<td>Exact closed-form HALS/NNLS C++17 cyclic</td>
-</tr>
-<tr>
-<td><strong>Kullback–Leibler NMF</strong></td>
-<td>Poisson (gen. KL / I-div.)</td>
-<td>Identity</td>
-<td><code>family = poisson("identity"), nonnegative = TRUE, offset = b</code></td>
-<td>Projected 1-D Fisher C++17 cyclic</td>
-</tr>
-<tr>
-<td><strong>Itakura–Saito NMF</strong></td>
-<td>Gamma (IS divergence)</td>
-<td>Identity</td>
-<td><code>family = Gamma("identity"), nonnegative = TRUE, offset = b</code></td>
-<td>Checked 1-D Fisher C++17 cyclic</td>
-</tr>
-<tr>
-<td><strong>Logistic PCA</strong></td>
-<td>Bernoulli / Binomial</td>
-<td>Logit</td>
-<td><code>family = binomial("logit"), center = TRUE</code></td>
-<td>1-step 1-D Newton C++17 cyclic</td>
-</tr>
-<tr>
-<td><strong>Logistic Binary NMF</strong></td>
-<td>Bernoulli / Binomial</td>
-<td>Logit</td>
-<td><code>family = binomial("logit"), nonnegative = TRUE, sparse = "both"</code></td>
-<td>Correlation dictionary + 1-step 1-D Newton</td>
-</tr>
-<tr>
-<td><strong>Ordered Additive Mixtures</strong></td>
-<td>8 native EDF / quasi families</td>
-<td>Identity</td>
-<td><code>family = poisson("identity"), ordered = TRUE, nonnegative = TRUE</code></td>
-<td>Windowed 1-D Newton/Fisher + merges (<span class="math inline">K &gt; p</span>)</td>
+<td><strong>Ordered / Localised Additive Mixtures</strong></td>
+<td>Windowed spectral &amp; chromatographic deconvolution (<span class="math inline">K &gt; p</span>) with shape-free profiles across 8 native variance families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian, binomial, quasi-binomial)</td>
+<td>
+<code>ordered = TRUE, nonnegative = TRUE</code> on identity link, <code>scope = "local"\|"global"</code>, <code>radius</code>
+</td>
+<td>OpenMP windowed 1-D Newton/Fisher updates + overlapping merges</td>
 </tr>
 </tbody>
 </table>
 <blockquote>
-<p>For additive Poisson and Gamma NMF, <code>offset = b</code> supplies a positive background on the mean scale (using <code>Gamma("log")</code> instead factorises <span class="math inline">\log \mu</span>). Ordered additive mixtures natively support 8 variance families in C++17 (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian, binomial, quasi-binomial). Under nonnegativity or sparsity, <span class="math inline">k</span> counts the active components, which can exceed the ordinary algebraic matrix rank (for instance, noiseless Swimmer has <span class="math inline">\mathrm{rank} = 13</span> but <span class="math inline">\mathrm{rank}_+ = 16</span>).</p>
+<p><strong>Notes on conventions &amp; scope:</strong> - <strong>Centring:</strong> <code>center = TRUE</code> (<code>"columns"</code>) is equivalent to an intercept-only row design <code>X = matrix(1, n, 1)</code> (one intercept per column); <code>center = "rows"</code> is equivalent to <code>Z = matrix(1, p, 1)</code>; <code>center = "both"</code> (<code>"double"</code>) fits both row and column intercepts jointly. All centring modes and <code>scale = TRUE</code> run matrix-free on sparse <code>dgCMatrix</code> inputs without densifying. - <strong>Additive vs. link-scale NMF:</strong> Additive Poisson and Gamma NMF use the <strong>identity</strong> link over a positive background <code>offset = b</code> (using <code>Gamma("log")</code> instead factorises <span class="math inline">\log \mu</span>). Under nonnegativity or sparsity, <span class="math inline">k</span> counts the active components, which can exceed the algebraic matrix rank (e.g., noiseless Swimmer has <span class="math inline">\mathrm{rank} = 13</span> but <span class="math inline">\mathrm{rank}_+ = 16</span>). - <strong>Scope:</strong> <code>bestrankGMF</code> covers fixed-effects (joint-likelihood) GLFMs and residual/partial ordination via covariates <code>X, Z</code>; random-effects marginal GLLVMs, heteroscedastic Gaussian factor analysis, constrained ordination (RDA / GLM-RRR), and missing-data / mixed-type GLRMs are distinct formulations outside the current scope.</p>
 </blockquote>
 <hr>
 </div>
