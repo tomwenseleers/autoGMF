@@ -1,0 +1,14 @@
+\section{Discussion and Concluding Remarks}
+\label{sec:discussion}
+
+We have presented a unified exponential-family framework for low-rank matrix factorisation with automatic rank selection, showing that truncated SVD, PCA, sparse PCA, biclustering, exponential-family GMF, Euclidean/KL/Itakura--Saito/binary NMF, and multi-family ordered additive mixtures all follow from one Fisher-information penalised-deviance criterion implemented in \pkg\ (v0.2.2).
+
+Four practical conclusions follow from the theory and benchmarks: (i) \emph{separate criteria for prediction and detection}---prediction risk ($\Qp$, algebraically matching Gavish--Donoho hard thresholding) and component detection ($\Qs$, or finite-sample Wishart calibration) answer different questions, and singular-value shrinkage further lowers prediction error; (ii) \emph{Kraft-coded sparsity}---penalising active loading supports allows Sparse PCA to detect sparse spikes well below the dense Gavish--Donoho threshold (and strictly below the dense BBP edge at $p=7{,}680, c=0.8$) while cutting reconstruction error by an order of magnitude; (iii) \emph{signal-weighted effective dimensions}---applying the Fisher participation adjustment only above $E_0$ via $\omega(S)=(1-E_0/S)_+$ avoids overfitting pure noise while nearly doubling weak-signal exact rank recovery in heterogeneous counts; and (iv) \emph{linear-in-rank computation}---combining adaptive Krylov partial SVD with one-step monotone C++17 cyclic scoring and windowed updates removes CV grids and cubic factor solves, scaling from millisecond SVDs to $94{,}655$-cell transcriptomic atlases and $8{,}000$-peak chromatograms.
+
+Exact guarantees hold for the Gaussian SVD equivalences, finite-sample white-noise overestimation and power bounds, single-search non-Gaussian envelopes, split-sample deletion tests, and one-step coordinate descent. Extending the framework to constrained ordination (generalised RDA / GLM reduced-rank regression), random-effects marginal GLLVMs, missing-data or mixed-type GLRMs, and finite-sample guarantees under adaptive refitting, nonnegative cones, and correlated noise remains open work.
+
+\paragraph{Reproducibility.}
+\pkg\ (v0.2.2), benchmark scripts (\code{benchmarks/atlas.R}, \code{metagenes.R}, \code{scaling.R}, \code{sparse\_correlation.R}, \code{check\_results.R}), and online documentation are available at \url{https://github.com/tomwenseleers/bestrankGMF} and \url{https://tomwenseleers.github.io/bestrankGMF/}.
+
+\section*{Acknowledgment}
+OpenAI Codex (using GPT-6.3 Astra and GPT-6.2 Sol) and Google Gemini 4 Neon were used to optimise and refactor the R/C++17 software implementation and benchmark scripts, and to assist with drafting and editing the text and documentation across Sections~I--VII. The key ideas, methodological decisions, and verification are the author's own, and the author takes full responsibility for the accuracy and integrity of the work presented here.

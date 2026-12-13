@@ -23,5 +23,5 @@ inputs/
 *.blg
 *.bbl
 *.synctex.gz
-bestrankGMF-paper/
 sandbox/
+bestrankGMF-paper/artifacts/

@@ -1,0 +1,69 @@
+\subsection{Parts-Based Binary NMF: Swimmer and 7-Segment LCD}
+
+On $16$ identity-anchored separable Gaussian NMF mixtures ($160\times 120$, $k_0=5$ \cite{gillis}), $\Qp$, $\Qs$, and Chen--Li all achieved $16/16$ exact recovery. On canonical $32\times 32$ binary Swimmer poses ($256\times 1{,}024$, $\rank=13$, $\rank_+=16$, Prop.~\ref{prop:swim}) and $7$-segment LCD digits ($100\times 104$, $k_0=7$), sparse nonnegative logit-binomial \pkg\ recovered all $16/16$ Swimmer limb masks (Jaccard $1.000$, exact $\hat{k}=16$) across every replicate up to $10\%$ independent bit flips (Fig.~\ref{fig:parts}, Table~\ref{tab:masks}); in $1\%$ bit-flip denoising (\code{swimmer\_pixels.csv}), two of four replicates corrected all $2{,}682$ flipped pixels with zero pixel errors across all $256$ images. On LCD digits at $10\%$ flips, exact Bernoulli logit deviance (\code{prediction}) outperformed Gaussian-sigmoid Brier loss \cite{nguyen} in both exact rank ($6/12$ vs.\ $2/12$) and mask Jaccard ($0.838$ vs.\ $0.578$), reversing at $15\%$ ($0.318$ vs.\ $0.548$).
+
+\begin{figure*}[t]
+\centering
+\fig{parts_nmf}
+\caption{Parts-based sparse binary NMF under independent bit-flip noise. (A) Four Swimmer frames at $10\%$ flip noise ($\rank=13, \rank_+=16$). (B) All $16$ limb masks automatically recovered with zero supervision ($\hat{k}=16$, torso omitted for display). (C--D) Mean matched mask Jaccard across flip rates $\epsilon\in[2\%,15\%]$ on Swimmer ($4$ reps) and 7-segment LCD ($12$ reps, Bernoulli logit vs.\ Gaussian-sigmoid Brier loss \cite{nguyen}).}
+\label{fig:parts}
+\end{figure*}
+
+\begin{table}[t]
+\centering\scriptsize\setlength{\tabcolsep}{2.6pt}
+\caption{Binary Image Part Recovery: Exact Counts (Mean Matched Jaccard). LCD: 12 Reps ($k_0=7$); Swimmer: 4 Reps ($k_0=16$)}
+\label{tab:masks}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+\textbf{Dataset} & \textbf{Flip $\epsilon$} & \textbf{Prediction} & \textbf{Support} & \textbf{Chen--Li}\\
+\midrule
+LCD & 0.02 & 9 (1.000) & \textbf{12 (1.000)} & 8 (1.000)\\
+    & 0.05 & \textbf{12 (0.970)} & 4 (0.749) & \textbf{12 (0.970)}\\
+    & 0.10 & 6 (0.838) & 2 (0.403) & \textbf{11 (0.923)}\\
+    & 0.15 & 0 (0.318) & 0 (0.029) & \textbf{2 (0.407)}\\
+\midrule
+Swimmer & 0.02--0.10 & \textbf{4 (1.000)} & \textbf{4 (1.000)} & \textbf{4 (1.000)}\\
+        & 0.15 & \textbf{1} (0.892) & 0 (0.004) & 0 (\textbf{0.903})\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Reproducible 8,000-Peak GC/MS Deconvolution and Measured Spectra}
+
+To test high-order ordered additive mixtures ($K > p$) with public data, we simulated $16$ separate replicate GC/MS chromatograms ($10{,}000$ scans $\times$ $550$ mass channels per run, fitted individually sample by sample) from $1{,}000$ compounds drawn from the GCMS-ID Natural Products Atlas \cite{atlas,npatlas}, each appearing in $8$ samples ($479\text{--}517$ peaks/sample, $8{,}000$ peak occurrences total across the $16$ runs) with asymmetric exponentially modified Gaussian peaks, drift, and varying background under two layouts: evenly spaced retention times and crowded retention-index (RI) times. Identity-Poisson \pkg\ (\code{ordered = TRUE}, $81$-scan windows, no peak-shape assumptions; $5.0\text{ s}$ per chromatogram on $8$ cores vs.\ $11.3\text{ s}$ on $1$ core and $5.45\text{ s}$ on $16$ threads) matched $7{,}995/8{,}000$ peaks ($F_1=0.9977$, $\text{MAE}=1.69$ peaks/sample) under global Chen--Li on evenly spaced times (Fig.~\ref{fig:gcms}, Table~\ref{tab:gcms}). Under crowded RI spacing, global prediction ($13.7\text{ s}$/sample on $8$ cores) returned $8{,}010$ peaks ($7{,}147$ matched, $F_1=0.8928$, $\text{MAE}=6.63$), showing that near-exact total counts can conceal $863$ extra and $853$ missed peaks when compounds co-elute tightly.
+
+\begin{figure*}[t]
+\centering
+\fig{chromatography}
+\caption{Reproducible 16-sample, 8,000-peak GC/MS deconvolution ($10{,}000\times 550$ per run, GCMS-ID library). (A) Planted vs.\ fitted peak counts per sample under evenly spaced and crowded retention-index (RI) layouts. (B) Total unmatched fitted peaks and missed planted peaks across all 16 samples ($7{,}995/8{,}000$ matched with evenly spaced times; $7{,}147/8{,}000$ under RI crowding).}
+\label{fig:gcms}
+\end{figure*}
+
+\begin{table}[t]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{GC/MS Peak Recovery Across 16 Samples ($8{,}000$ Planted Peaks): Fitted $K$, Matched $M$, $F_1$, Per-Sample MAE, Exact Samples $E$}
+\label{tab:gcms}
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Criterion \& Scope} & $K$ & $M$ & $F_1$ & \textbf{MAE} & $E$\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Evenly spaced reference times}}\\
+Chen--Li, global & 8027 & \textbf{7995} & \textbf{0.9977} & \textbf{1.69} & 2\\
+Prediction, global & 8092 & 7994 & 0.9935 & 5.75 & 0\\
+Support, global & 8099 & 7995 & 0.9932 & 6.19 & 0\\
+Prediction, local & 8192 & 7995 & 0.9875 & 12.00 & 0\\
+\midrule
+\multicolumn{6}{@{}l}{\emph{Crowded retention-index (RI) times}}\\
+Chen--Li, global & 6902 & 6632 & 0.8901 & 68.63 & 0\\
+Prediction, global & 8010 & 7147 & \textbf{0.8928} & \textbf{6.63} & 2\\
+Support, global & 8150 & 7193 & 0.8908 & 10.50 & 0\\
+Prediction, local & 9005 & \textbf{7458} & 0.8772 & 62.81 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+On real hyperspectral scenes (Samson $9{,}025\times 156$, 3 endmembers; Jasper Ridge $10^4\times 198$, 4 endmembers \cite{settembre}) and unfolded Dorrit fluorescence ($27\times 2{,}109$, 4 fluorophores \cite{riu}), signed criteria recovered exact nominal counts ($3$ and $4$) on noisy linear endmember reconstructions ($\sigma=0.01$), but selected $65\text{--}88$ on raw measured scenes and $9\text{--}10$ on Dorrit---reflecting within-material spectral variation, nonlinear scattering, and correlated noise.
+
+\subsection{Scaling to 94,655 Human Blood Cells (Single-Cell RNA-seq)}
+
+Finally, we evaluated scalability on the $94{,}655$-cell $\times$ $32{,}738$-gene human PBMC atlas of Zheng et al.\ \cite{zheng} ($60{,}001{,}026$ nonzero entries, $163.4\text{M}$ molecules across $10$ purified blood populations, including $6$ overlapping T-cell subsets). Direct uncentred sparse SVD of square-root cell proportions across all $32{,}738$ genes finished in $29.6\text{ s}$ (hitting the ceiling of $20$). To fit additive NB2-NMF without materialising a $24.8\text{ GB}$ dense matrix, we compressed genes into $64$ KL-Bregman metagenes \cite{bregman} on a label-free $4{,}096$-cell pilot in $3.57\text{ s}$ (preserving every cell's exact UMI total and additive representation $MS=U(S^\top V)^\top$). Fitting all $94{,}655$ cells ($K_{\max}=20$, $2$ sweeps) selected $11$ NB2-NMF components in $393\text{ s}$ ($16$ Poisson components in $338\text{ s}$); across three further converged pilots ($9, 10, 10$ components), 10-nearest-neighbour same-population purity (Hellinger distance on balanced $400$-cell samples) rose from $46.4\%$ (all $32{,}738$ genes; $25.9\%$ among T cells) to $70.3\%$ after metagene grouping and $70.8\%$ with the $11$ NB2-NMF scores ($54.7\%$ among T cells; most gain comes from grouping and is retained in $11$ dimensions). In a separate known-rank control built from four Tabula Muris mouse tissues, Poisson NMF selected exact $k=4$ in $13/13$ draws (matching $400/400$ cells in $11/13$), and NB2-NMF recovered exact $k=4$ under variable library depths where Poisson overselected $k=9$.

@@ -1,0 +1,89 @@
+\section{Fast Cyclic Scoring, Monotone Descent, and Complexity}
+\label{sec:fit}
+
+\subsection{Scale Estimation and Reference Penalties}
+All candidate ranks share one fixed dispersion $\phi$ (or NB2 size $\theta$) so comparisons never exploit scale inflation. On the Gaussian SVD path with unknown variance, $\phi$ is estimated from the median squared singular value of an evenly spaced residual submatrix (up to $384\times 384$) divided by $\max(a_0,b_0)$ times the Marchenko--Pastur median \cite{mp,gd}, scaled by $np/(ml)$. For general continuous, quasi, and NB2 families, a dense pilot of at most six components provides a Pearson dispersion estimate (using $\max\{1,(n-q-k)(p-r-k)-\ind_{\{c_0\}}\}$ degrees of freedom, floored at $1$ for quasi families) or a conditional profile-likelihood NB2 size in $[10^{-4},10^6]$. Two benchmark penalties---\code{fgd} (constant $\lambda_{\mathrm{GD}}$) and \code{chen\_li} ($\max(m,l)\log(\min(m,l))$ \cite{chen}, extended to sparse models via active sizes plus $2L$)---are implemented alongside $\Qp$ and $\Qs$.
+
+\subsection{Cyclic 1-D Updates and One-Step Monotone Descent}
+Rather than solving coupled $k\times k$ IRLS systems per row and column at cubic cost $O((n+p)k^3+npk^2)$, we update one component $(u_d,v_d)$ at a time via cyclic block-coordinate updates \cite{hals}, absorbing all other terms into an offset vector $o$ so each score or loading update reduces to a scalar problem in $b$ with predictor $\eta=o+xb$. Let $g=-f'(b)$, $H=f''(b)>0$, and $\Delta=\Pi_{\mathcal{I}}(b+g/H)-b$ be the projected Newton step onto the intersection $\mathcal{I}$ of sign constraints and predictor bounds (e.g., $\pm 8$ logit, $\pm 30$ log). On sparse sides ($\mathcal{S}_U$ or $\mathcal{S}_V=1$), candidate coordinates are screened by $\ell_0$ thresholds \cite{fan}
+\begin{equation}\label{eq:l0}
+ \lambda_U = \log n\,\log\log\!\bigl(\textstyle\sum w_{ij}\bigr),\qquad
+ \lambda_V = \log p\,\log\log\!\bigl(\textstyle\sum w_{ij}\bigr),
+\end{equation}
+keeping zero when feasible and its extra deviance is at most the threshold; outer proposals are evaluated on the full objective \eqref{eq:objective}, so entry thresholds act purely as screening proposals in the general solver. When a constant lies in $\operatorname{col}(X)$ (or $\operatorname{col}(Z)$), sparse factors also test median recentering absorbed into $A$ (or $B$).
+
+Extending Bach's self-bounded curvature argument \cite{bach} to projected 1-D steps avoids backtracking across the five most common exponential families:
+
+\begin{theorem}[Self-Bounded Log-Curvature 1-Step Descent]\label{th:step}
+Let $f(b)=\frac{1}{2\phi}\sum_{i\in\supp(x)}w_i d(y_i,h(o_i+bx_i))$ be half the conditional scaled deviance on $b\in\mathcal{I}$, and $\Delta=\Pi_{\mathcal{I}}(b+g/H)-b$ with $g=-f'(b)$ and $H=f''(b)>0$.
+\begin{enumerate}\itemsep=0.5pt
+\item \textbf{Gaussian identity (exact closed form):} For $h(\eta)=\eta$, $V(\mu)=1$, unbounded $\eta$, and $\mathcal{I}=\R$ or $[0,\infty)$, $b+\Delta$ is the exact global minimiser with zero backtracking; under $\ell_0$ screening \eqref{eq:l0}, the exact deviance gain over $b=0$ equals $H(b+\Delta)^2$.
+\item \textbf{One-step monotone Newton:} With no entry penalty, suppose each entry has positive observed curvature $f_i''$ satisfying $|(\log f_i'')'|\le 1$ on the step segment. Whenever $r=\norm{x}_\infty|\Delta|\le 1.75$ and box bounds hold, $f(b+\Delta)\le f(b)$ holds monotonically without evaluating deviance. This holds identically for canonical log-Poisson, canonical logit-binomial, observed-Hessian log-NB2, and observed-Hessian log-Gamma.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Part (1) follows from exact quadraticity: $2(f(0)-f(v))=2g_0v-Hv^2=Hv^2$ at any nonzero minimiser $v=g_0/H$. For Part (2), differentiating $\log(\phi f_i'')$ yields: log-Poisson ($w_i e^\eta\Rightarrow +1$), logit-binomial ($w_i\mu_i(1-\mu_i)\Rightarrow 1-2\mu_i\in(-1,1)$), log-NB2 ($w_i(y_i+\theta)\frac{\theta\mu_i}{(\theta+\mu_i)^2}\Rightarrow\frac{\theta-\mu_i}{\theta+\mu_i}\in(-1,1)$), and log-Gamma ($w_i y_i e^{-\eta}\Rightarrow -1$). Thus $f''(b+t\Delta)\le H e^{tr}$ on $t\in[0,1]$; projection onto convex $\mathcal{I}$ gives $g\Delta\ge H\Delta^2$, and Taylor's remainder yields
+\begin{align*}
+ f(b+\Delta)-f(b) &\le -g\Delta + H\Delta^2\frac{e^r-1-r}{r^2}\\
+ &\le -H\Delta^2\!\left(1-\frac{e^r-1-r}{r^2}\right)\le 0
+\end{align*}
+since $(e^r-1-r)/r^2 \le 0.981 < 1$ for $r\le 1.75$.
+\end{proof}
+
+In our C++17 kernel \code{coordinate\_sweep}, score updates iterate over columns in the outer loop and rows in the inner loop for unit-stride column-major access; any step exceeding $r=1.75$, hitting box limits, or using another link falls back automatically to checked step-halving. Because holding one factor side fixed makes all $n$ row updates (or all $p$ column updates) mutually independent, \code{coordinate\_sweep}, \code{ordered\_fit}, \code{white\_edges}, and \code{sparse\_col\_ssq} parallelise across CPU cores via OpenMP (\code{ncores}, defaulting to $\max\{1,\operatorname{round}(\text{cores}/2)\}$) while preserving single-thread summation order and deterministic output. On sparse \code{dgCMatrix} inputs, column, row, or joint double centring (\code{center = "columns" | "rows" | "both"}), variable standardisation (\code{scale = TRUE}, giving correlation PCA with $d_j^2/(n-1)=\lambda_j(\operatorname{cor}(Y))$), and $X,Z$ design projections are evaluated via matrix-free \code{RSpectra} linear operators $(Y_s)x = Y(s^{-1}\odot x) - (\mu^\top(s^{-1}\odot x))\ind_n$ and zero-copy C++17 sums of squares $\sum_{Y_{ij}\ne 0}(Y_{ij}-\mu_j)^2 + (n-m_j)\mu_j^2$, avoiding densification completely.
+
+\begin{figure}[t]
+\centering
+\fbox{\parbox{0.96\columnwidth}{\scriptsize
+\textbf{Algorithm 1: Unified Automatic-Rank GMF (\pkg)}\\[1.5pt]
+\hrule\vspace{2pt}
+\textbf{Input:} $Y\in\R^{n\times p}$, family $(b,h)$, constraints $(\text{nn},\mathcal{S}_U,\mathcal{S}_V,\text{ord})$, designs $X,Z$, offset $O$, criterion $\bullet\in\{\mathrm{P},\mathrm{S}\}$, ceiling $K_{\max}$.\\[1.5pt]
+\textbf{Path 1 (Dense/Sparse Signed Gaussian Identity — Spectral):} Apply $X,Z$ projection, column centring, or standardisation (\code{scale = TRUE}, via matrix-free \code{RSpectra} operators on sparse \code{dgCMatrix} inputs without densifying); estimate $\phi$ via Marchenko--Pastur median if omitted; compute threshold $\tau_\bullet$ (\eqref{eq:gd}, \eqref{eq:cs}, Chen--Li, or $B$-draw Wishart $\Lambda_{(j)}$); run adaptive doubling Krylov SVD ($k_{\mathrm{try}}=8,16,\dots,K_{\max}$) until $d_{k_{\mathrm{try}}}^2\le\phi\tau_\bullet$; retain $\hat{k}=\sum_j\ind\{d_j^2>\phi\tau_\bullet\}$.\\[1.5pt]
+\textbf{Path 2 (General Exponential Family, Sparse PCA, \& NMF):}
+(1) Fit nuisance $\eta_0$ via QR; fix pilot $(\phi,\theta)$ and $W_0=W(\eta_0)$ (plus block Rademacher inflation $\tau$ if column blocks supplied). (2) Optional initial dictionary (correlation clustering for sparse binary logit NMF) or user starts. (3) For $k=1,\dots,K_{\max}$: form scaled residual score $B=\diag(\bar{w}_r^{-1/2})G\diag(\bar{w}_c^{-1/2})$ and propose leading singular vector $u^{(1)}$ plus diagonal-screened column subsets (Sparse PCA) or positive parts and diverse anchors (NMF); run 5 alternating C++17 sweeps per start; refit best proposal jointly with all $k$ terms and nuisances via monotone cyclic sweeps (Thm.~\ref{th:step}); stop if $Q_\bullet$ falls by $<10^{-8}$; on sparse fits, prune support-local deletions reducing $Q_\bullet$. (4) If signed dense with $\bullet=\mathrm{P}$, compute separable-metric spectral shrinkage factors.\\[1.5pt]
+\textbf{Path 3 (Generalised Ordered Additive Mixtures):} Fix baseline $O$ (or estimate Poisson floor) and scale $\phi$; seed local windows ($w=2R+1$) from smoothed residual maxima and initialise by bounded least squares; alternate exact 1-D Newton/Fisher window updates, deletions, residual births, and overlapping 2-to-1 merges under local ($L=\log n$) or global ($L=0$) pricing.\\[1.5pt]
+\textbf{Output:} Optimal order $\hat{k}$, factors $(\widehat{U},\widehat{V})$, nuisances $(\widehat{A},\widehat{B})$, calibration table, and trace.
+}}
+\end{figure}
+
+\subsection{Spectral Shrinkage, Block Calibration, and Ordered Mixtures}
+For signed dense prediction fits in general GLMs, we form the marginal-matching separable metric $\widetilde{W}_{ij}=\bar{W}_{i\cdot}\bar{W}_{\cdot j}/\bar{W}_{\cdot\cdot}$, compute the thin SVD of the scaled product via a $k\times k$ core in $O((n+p)k^2+k^3)$ operations, apply the Gavish--Donoho shrinker $\zeta_j/\sqrt{S_j}$ \cite{shrink}, and back-transform with feasibility halving. For block-dependent columns (e.g., LD blocks), $P=39$ row-by-block Rademacher sign flips of null Pearson residuals yield an inflation factor $\tau=\max\{1,\operatorname{median}(\Lambda_{\mathrm{rand}})/(\sqrt{m}+\sqrt{l})^2\}$ that rescales $C_\bullet(S,a,b,L)\mapsto\tau C_\bullet(S/\tau,a(S/\tau),b(S/\tau),L)$ as a dependence sensitivity analysis.
+
+For ordered measurements on a 1-D grid (\code{ordered = TRUE}), each component adds a nonnegative profile supported on at most $w=\min(n,2R+1)$ consecutive rows times a unit-sum channel loading $v_d\ge 0$ to a baseline $O$ on the identity scale ($\mu=O+\sum_d u_d v_d^\top$), with no unimodality constraint. The C++17 solver supports eight additive variance families (Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian, binomial, quasi-binomial), using exact least squares for Gaussian, safeguarded concave Newton for Poisson/quasi-Poisson, and checked projected Fisher updates for other identity links. Each term is priced in isolation via $W_{ij}=w_{ij}/\{\phi V(O_{ij}+u_i v_j)\}$ using $(m,l,L)=(w,p,\log n)$ locally or $(n,p,0)$ globally, plus entry costs $s\lambda_U+t\lambda_V$ directly in the objective.
+
+\subsection{Computational Cost and Asymptotic Scaling}
+
+\begin{proposition}[Asymptotic Cost Conditional on Search]\label{th:complexity}
+Under fixed inner sweep, line-search, and design-width budgets:
+\begin{enumerate}\itemsep=0.5pt
+\item \textbf{Spectral path:} A partial SVD with $T$ matrix--vector products and basis size $h$ costs $O(T\{N+(n+p)h\})$ time ($N=np$ dense or $\nnz(Y)$ sparse) and $O((n+p)h)$ iterative storage, avoiding $O(np\min(n,p))$ full SVD when $K\ll\min(n,p)$.
+\item \textbf{General GMF, Sparse PCA, \& NMF path:} One dense cyclic sweep at order $k$ costs $O(np(k+q+r))$ (linear in $k$, zero $k\times k$ inversions). A forward path visiting $1,\dots,K$ once costs $O(np\{K^2+K(q+r)\})$ for sweeps (plus starting vectors, pilots, and sparse pruning) and $O(np+(n+p)K)$ memory.
+\item \textbf{Ordered path:} One sweep over $K$ windows of width $w$ with $J$ merge trials costs $O(np+(K+J)wp+K\log K)$ time and $O(np+K(w+p))$ memory.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Each Krylov product touches $N$ entries and orthogonalises against $h$ vectors; each cyclic sweep visits all $np$ cells $O(k+q+r)$ times and $\sum_{k\le K}k=O(K^2)$; ordered updates/merges touch $O(wp)$ window cells plus $O(K\log K)$ centre sorting and $O(np)$ deviance evaluation.
+\end{proof}
+
+\begin{table*}[t]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Computational Cost and Asymptotic Scaling of Automatic-Rank Matrix Factorisation Methods ($V$ CV Folds, $T$ Iterations)}
+\label{tab:complexity}
+\begin{tabularx}{\textwidth}{@{}l l l l X@{}}
+\toprule
+\textbf{Method / Family} & \textbf{Order Selection} & \textbf{Per-Sweep Cost} & \textbf{Typical Total Scaling} & \textbf{Key Difference in \pkg}\\
+\midrule
+Full SVD + GD / Bai--Ng & Full spectrum & --- & $O(np\min(n,p))$ & Sub-cubic $O(T\,\nnz(Y))$ adaptive Krylov\\
+\pkg\ (Spectral path) & Doubling Krylov & $O(\nnz(Y))$ & $O(T\{\nnz(Y)+(n+p)h\})$ & Scales to $94{,}655\times 32{,}738$ sparse matrices\\
+\midrule
+\code{sgdGMF} CV \cite{cast} & $V$-fold, $1..K_{\max}$ & $O(npk^2\!+\!(n\!+\!p)k^3)$ & $O(VT[npK_{\max}^3\!+\!(n\!+\!p)K_{\max}^4])$ & Avoids $V$-fold grid \& cubic $O(k^3)$ solves\\
+\pkg\ (General GMF) & Single-pass IC & $O(np(k\!+\!q\!+\!r))$ & $O(npK^2)$ sweeps & Linear-in-$k$ 1-D C++17 updates\\
+\midrule
+NMF CV / Survey (\code{NNLM}/\code{NMF}) & $V$-fold / $R$-run & $O(npk)$ & $O(VT\,np\,K_{\max}^2)$ & Single warm-started path; no CV/restart grid\\
+$\ell_{2,0}$-NMF path \cite{he} & $G$-pt $\lambda$-grid & $O(npK_{\max})$ & $O(GT\,np\,K_{\max})$ & Direct Fisher pricing; no $\lambda$-grid search\\
+\pkg\ (NMF / Ordered) & Single-pass / Local IC & $O(npk)$ / $O(Kwp)$ & $O(npK^2)$ / $O(np+(K+J)wp)$ & Exact Gaussian HALS; local $w\ll n$ enables $K>p$\\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+Table~\ref{tab:complexity} summarises how the computational cost scales across methods: replacing $V$-fold CV or $\lambda$-path grids and cubic $O(k^3)$ IRLS solves with one warm-started path of linear-in-$k$ 1-D sweeps (or adaptive Krylov products) substantially reduces runtime.

@@ -1,0 +1,90 @@
+\section{Empirical Evaluation and Applications}
+\label{sec:sim}
+
+We evaluate \pkg\ across six domains spanning every regime in Table~\ref{tab:taxonomy}, tracking three distinct metrics: rank accuracy, mean reconstruction error, and individual component/support recovery. All methods were compared on identical datasets; verified summary scripts live in \code{benchmarks/check\_results.R}.
+
+\subsection{Truncated SVD and High-Dimensional Sparse PCA}
+
+On $1{,}680$ Gaussian matrices ($n=96$, $p\in\{96,384,960\}$, $c\in\{0,0.8,1.3,1.8,2.4,4,8\}$, $40$ replicates/cell across dense rank-$3$ SVD and $3$-spike $12$-sparse covariance models with known unit variance; Fig.~\ref{fig:signal}A--B), the prediction-vs-detection split is immediate. At $c=2.4$, $199$-draw Wishart detection ($\alpha=0.05$) recovered exact rank in $201/240$ cases (vs.\ $11$ analytic support, $5$ Chen--Li, $0$ prediction/GD) while controlling null false positives at $15/240$ ($6.25\%$, vs.\ $34/240$ for the raw noise edge). Yet prediction/GD achieved the lowest Frobenius loss $\norm{\widehat{F}-F}_F^2/(n+p)$ ($2.90$ vs.\ $4.35$ Wishart and $4.48$ oracle true-rank SVD), confirming that truncating noisy components improves mean estimation.
+
+\begin{figure*}[t]
+\centering
+\fig{signal}
+\caption{Phase transitions in truncated SVD and high-dimensional Sparse PCA. (A--B) 1,680 Gaussian matrices (240 per level; 95\% Wilson CIs in A, $\pm 1.96$ SE in B): prediction/GD minimises reconstruction error ($2.90$ vs.\ $4.35$ at $c=2.4$) while 199-draw Wishart null calibration maximises exact-rank detection ($201/240$). (C--D) Sparse PCA (\code{sparse = "loadings", center = TRUE}) vs.\ dense SVD on $96\times 960$ sparse spiked matrices ($36$ active loadings; 20 reps/level; dotted line marks nominal $c=1$).}
+\label{fig:signal}
+\end{figure*}
+
+Fitting Sparse PCA (\code{sparse = "loadings", center = TRUE}) to the $96\times 960$ spiked covariance model (20 reps/level; Fig.~\ref{fig:signal}C--D) illustrates how Kraft-coded loading sparsity transforms both rank recovery and estimation risk. In centred coordinates ($m=n-1$, $\beta=m/p$, $\theta=c\sqrt{p/n}$, $z=\theta\sqrt{\beta}$), the asymptotic dense outlier location is $S\simeq p\{1+\beta+\sqrt{\beta}(z+z^{-1})\}$ ($z>1$) \cite{baik}, placing the centred dense BBP edge at $c_{\mathrm{BBP}}=1.005$ and the dense Gavish--Donoho threshold at $c_{\mathrm{GD}}=4.229$. By contrast, for $t=12$ active variables ($L=\log 960+\log\binom{960}{12}=69.214$), \eqref{eq:sparsecross} places the single-component sparse prediction crossing at $S_*=370.06$ (corresponding to oracle-loading expected energy at $c=0.916$). Empirically, \pkg\ Sparse PCA (\code{prediction}) yielded $0/20$ null false positives, partial detection at $c=0.8$ ($1/20$ exact, mean $\hat{k}=0.70$) and $c=1.0$ ($4/20$ exact, mean $\hat{k}=1.65$), $15/20$ ($75\%$) exact rank at $c=1.3$ ($F_1=0.837$, loss $0.52$ vs.\ $1.10$ dense GD and $2.82$ Wishart), and $20/20$ exact rank at $c\ge 1.8$ ($F_1=0.971\text{--}0.999$; at $c=2.4$, loss $0.314$ vs.\ $2.073$ dense GD and $3.921$ Wishart---a $6.6\times\text{--}12.5\times$ reduction).
+
+Increasing dimension to $p=7{,}680$ ($n=96$, same $12$ active loadings/factor, 20 reps/level) demonstrates \emph{true sub-BBP recovery}: because $\theta=c\sqrt{p/n}$ grows as $\sqrt{p}$ while $L$ grows only logarithmically in $p$, at $c=0.8 < 1$ Sparse PCA (\code{prediction}) achieved $20/20$ exact rank ($0/20$ for both dense Wishart and dense GD), $0.988$ variable $F_1$, $0.982$ mean matched loading cosine, $0.978$ mean matched Jaccard, and $50/60$ exact individual supports ($8/20$ exact for sparse \code{support}; $5/20$ exact at $c=0.5$; $0/20$ null false positives).
+
+\subsection{Single-Threaded Empirical Runtime Scaling}
+
+Figure~\ref{fig:scaling} compares single-threaded median post-warmup wall-clock times (R 4.5.0 on Windows, 1 BLAS/OpenMP thread, \code{scaling\_repeat.csv}) across all four regimes:
+\begin{itemize}\itemsep=0.5pt
+\item \textbf{Truncated SVD ($k_0=5$):} On a dense $3{,}000\times 3{,}000$ matrix, \pkg\ selected exact $k=5$ in $1.16\text{ s}$ vs.\ $12.09\text{ s}$ for full SVD + GD ($10.5\times$ faster; $40.9\text{ ms}$ vs.\ $367\text{ ms}$ at $1{,}000\times 1{,}000$). On an $8{,}000\times 8{,}000$ ($0.5\%$ nnz, $64\text{M}$-entry) sparse matrix, \pkg\ selected exact $k=5$ in $94\text{ ms}$ (at $n=1{,}000$ sparse heavy-tailed noise hit ceiling $15$, illustrating that timing must be read alongside rank accuracy).
+\item \textbf{Poisson GMF with $X,Z$ ($k_0=3, K_{\max}=7$):} \pkg\ recovered exact $k=3$ at all four sizes ($0.22\text{--}4.72\text{ s}$); at $400\times 300$, it finished in $2.09\text{ s}$ vs.\ $2.34\text{ s}$ for \code{sgdGMF} Onatski+AIRWLS ($k=3$) and $23.21\text{ s}$ for 3-fold \code{sgdGMF} CV ($11.1\times$ slower, $k=4$).
+\item \textbf{Euclidean \& Poisson-KL NMF ($k_0=4, K_{\max}=8$):} On $240\times 180$ Euclidean NMF, closed-form C++ \pkg\ took $0.163\text{ s}$ (exact $k=4$) vs.\ $0.620\text{ s}$ for \code{RcppML} 3-rep CV ($3.8\times$), $6.34\text{ s}$ for \code{NNLM} 3-fold CV ($39\times$), and $24.64\text{ s}$ for \code{NMF} Lee rank survey ($151\times$, $k=2$; note zero-clipping Gaussian noise slightly shifted means, causing \pkg\ to select $5$ on three sizes while \code{RcppML} selected $4$). On Poisson-KL NMF with known baseline, \pkg\ selected exact $k=4$ across all sizes in $0.44\text{--}12.3\text{ s}$, running $2.8\times\text{--}10.8\times$ faster than \code{NNLM} MKL CV (which omitted the offset and chose $k=1$).
+\item \textbf{Matrix-free sparse PCA, correlation PCA, \& OpenMP scaling (\code{sparse\_correlation.csv}, \code{openmp\_scaling.csv}):} On a $2{,}500\times 2{,}500$ ($0.5\%$ nnz) sparse matrix ($0.73\text{ MB}$ vs.\ $47.7\text{ MB}$ dense), matrix-free correlation PCA (\code{center = TRUE, scale = TRUE}) selected exact $k=5$ in $23.3\text{ ms}$ vs.\ $2.65\text{ s}$ for dense \code{scale()} + full SVD ($114\times$ faster); on a $94{,}655\times 32{,}738$ sparse matrix ($18.2\text{ MB}$ vs.\ $23.6\text{ GB}$ dense), matrix-free centred PCA took $0.49\text{ s}$ and correlation PCA $2.07\text{ s}$ ($k=5$). Across $40$ heterogeneous-scale replicates ($150\times 100$, $k_0=3$, $10$ noise columns at $20\times$ SD), correlation PCA recovered $40/40$ exact rank (subspace $R^2=0.857$) vs.\ $0/40$ for unscaled covariance PCA ($R^2=0.618$). With default OpenMP threading (\code{ncores = 8} on a 16-core host, identical ranks to 1 core), runtimes dropped $3.9\times$ on Itakura--Saito Gamma NMF ($600\times 450$: $21.2\text{ s}\to 5.48\text{ s}$), $3.7\text{--}3.8\times$ on Poisson-KL NMF ($19.2\text{ s}\to 5.23\text{ s}$), $3.3\times$ on 10,000-cell NB2-NMF ($15.1\text{ s}\to 4.62\text{ s}$), and $2.7\text{--}2.8\times$ on Poisson GMF ($400\times 300$: $2.08\text{ s}\to 0.78\text{ s}$, $30\times$ faster than 3-fold \code{sgdGMF} CV).
+\item \textbf{High-dimensional Sparse PCA ($n=100, p=100\dots 2{,}000$):} Linear scaling from $34\text{ ms}$ to $275\text{ ms}$ (exact $k=3$ for $p\ge 250$).
+\end{itemize}
+
+\begin{figure*}[t]
+\centering
+\fig{scaling}
+\caption{Single-threaded empirical runtime scaling (R 4.5.0, 1 BLAS/OpenMP thread, \code{scaling\_repeat.csv}). (A) Dense ($10.5\times$ speedup at $n=3{,}000$) and $0.5\%$-sparse SVD ($94\text{ ms}$ at $n=8{,}000$). (B) Poisson GMF with covariates $X,Z$ ($11.1\times$ faster than 3-fold \code{sgdGMF} CV at $400\times 300$). (C) Euclidean and Poisson-KL NMF ($3.8\times\text{--}151\times$ faster than CV and rank surveys at $240\times 180$). (D) Linear $O(np)$ scaling of Sparse PCA ($34\text{--}275\text{ ms}$).}
+\label{fig:scaling}
+\end{figure*}
+
+\subsection{Arbitrary Exponential Families, Ablation, and Shrinkage}
+\label{sec:ablation}
+
+Across $36$ combinations of exponential dispersion families and $9$ link functions ($132\times 104$ matrices, $2$ nulls and $3$ rank-$3$ alternatives each; $360$ fits; Fig.~\ref{fig:exp_abl}A), both $\Qp$ and $\Qs$ recovered $72/72$ ($100\%$) nulls and $107/108$ ($99.1\%$) alternatives (one shared miss on quasi-binomial log link, $\hat{k}=4$). Separately, the generalised ordered solver achieved $240/240$ ($100\%$) exact counts across all $8$ additive variance families with supplied baselines (\code{ordered\_families.csv}).
+
+\begin{figure*}[t]
+\centering
+\fig{exponential_ablation}
+\caption{(A) Exact rank accuracy across 36 exponential-family/link combinations ($360$ fits: $72/72$ nulls, $107/108$ alternatives). (B) Information-weighting ablation on 72 scRNA count matrices across two sequencing-depth heterogeneities: unweighted $\omega=1$ overfits nulls ($0/24\text{--}1/24$), whereas signal-weighted $\omega(S)$ keeps $24/24$ exact nulls and raises weak support recovery from $10/24$ to $19/24$. (C) Paired twice-marginal-KL reductions from spectral shrinkage ($64/64$ nonzero fits improved; 95\% paired $t$ CIs).}
+\label{fig:exp_abl}
+\end{figure*}
+
+On $90$ independent $240\times 180$ confirmation matrices simulating NB2 scRNA-seq counts (with depth offset, batch $X$, technical $Z$ \cite{townes,hafe}) and diploid genotypes ($w=2$, independent or AR(1)-linked in 10-marker blocks \cite{hao}), both adaptive criteria recovered $18/18$ nulls and $36/36$ strong signals. At weak signal (Table~\ref{tab:genes}), $\Qs$ strongly outperformed fixed GD and Chen--Li on scRNA ($8/12$ vs.\ $0/12$) and independent loci ($10/12$ vs.\ $2/12, 0/12$), while separable spectral shrinkage strictly improved twice marginal KL on all $64/64$ nonzero prediction fits (Fig.~\ref{fig:exp_abl}C). Isolating \eqref{eq:adjustment} on $72$ additional scRNA matrices across two library-depth spreads (Table~\ref{tab:ablate}, Fig.~\ref{fig:exp_abl}B) showed that full unweighted participation ($\omega=1$) overfits all $24$ nulls, whereas weighting by signal strength $\omega(S)$ keeps $24/24$ exact nulls and raises weak support recovery from $10/24$ to $19/24$ at minimal KL cost ($0.0548$ vs.\ $0.0532$). On the 8 strong-signal LD genotype matrices, adding 3 block-calibrated factors cut null GWAS false-positive rates from $41.94\%$ (batch only) to $7.46\%$ (vs.\ $7.16\%$ for 3 PCs and $4.89\%$ for oracle ancestry).
+
+\begin{table}[t]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Weak-Signal Confirmation ($240\times 180$, $k_0=3$): Exact Counts / 12 (Mean $2\times$ Marginal KL)}
+\label{tab:genes}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Criterion} & \textbf{scRNA} & \textbf{Indep.\ Loci} & \textbf{Linked Loci}$^\dagger$\\
+\midrule
+Prediction ($\Qp$) & 4 (0.0537) & 6 (0.0577) & 0 (0.0626)\\
+Prediction + shrink & 4 (\textbf{0.0419}) & 6 (\textbf{0.0432}) & 0 (\textbf{0.0589})\\
+Support ($\Qs$) & \textbf{8} (0.0553) & \textbf{10} (0.0588) & 0 (0.0690)\\
+Fixed GD (\code{fgd}) & 0 (0.0525) & 2 (0.0567) & \textbf{4} (0.1028)\\
+Chen--Li (\code{chen\_li}) & 0 (0.0526) & 0 (0.0578) & 1 (0.0757)\\
+\bottomrule
+\multicolumn{4}{@{}l}{\scriptsize $^\dagger$Adaptive criteria use block sign-randomisation in the final column.}
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering\scriptsize\setlength{\tabcolsep}{3.2pt}
+\caption{Information-Weighting Ablation on 72 scRNA Matrices (Exact Counts / 24, Pooled over Two Depth Spreads)}
+\label{tab:ablate}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+\textbf{Criterion} & \textbf{Dimensions} & \textbf{Null} & \textbf{Weak} & \textbf{Strong} & \textbf{KL}\\
+\midrule
+Prediction & Nominal ($\omega=0$) & 24 & 6 & 24 & 0.0525\\
+           & Always ($\omega=1$) & 1 & 5 & 2 & 0.1017\\
+           & Weighted $\omega(S)$ & \textbf{24} & \textbf{10} & \textbf{24} & 0.0526\\
+\midrule
+Support    & Nominal ($\omega=0$) & 24 & 10 & 24 & 0.0532\\
+           & Always ($\omega=1$) & 0 & 0 & 0 & 0.1233\\
+           & Weighted $\omega(S)$ & \textbf{24} & \textbf{19} & \textbf{24} & 0.0548\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\input{applications}
