@@ -1,7 +1,20 @@
-# Selecting the number of components in a generalised matrix factorisation
+# Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery
 
-Long working version, 12 December 2026. The separate TSP folder contains the submission-length paper and supplement.
+IEEE Transactions on Signal Processing submission manuscript (13 pages).
 
-From this directory, run `pdflatex main.tex` three times to resolve the equation, theorem and reference numbers. The bibliography is included in references.tex. The figures are in figures/.
+## Compiling the LaTeX Source
 
-The R package, simulation code and tables used for this draft are in [bestrankGMF](https://github.com/tomwenseleers/bestrankGMF/tree/67764eb57618eef51e1fa6445fa57bfdbea240bb). See benchmarks/ for the data sources and reproduction instructions. The R package itself is in the bestrankGMF/ subdirectory.
+From this `source/` directory, run `pdflatex` three times to resolve all cross-references, theorem numbers, and citations:
+
+```bash
+pdflatex main.tex
+pdflatex main.tex
+pdflatex main.tex
+```
+
+All required files are self-contained in this directory:
+- `main.tex` (master document)
+- `model.tex`, `theory.tex`, `extensions.tex`, `algorithm.tex`, `experiments.tex`, `applications.tex`, `discussion.tex`, `references.tex`
+- `figures/` (`framework.png`, `prediction.png`, `signal.png`, `exponential_ablation.png`, `parts_nmf.png`, `chromatography.png`, `scaling.png`)
+
+The compiled manuscript PDF is available one directory up at `../bestrankGMF.pdf`, and an Overleaf-ready archive of this folder is at `../bestrankGMF-LaTeX.zip`. The R/C++17 package is in `../../bestrankGMF/` and reproducible benchmarks are in `../../benchmarks/`.
