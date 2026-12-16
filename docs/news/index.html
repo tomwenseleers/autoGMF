@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -16,6 +16,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/compositional-ordination.html">CoDA &amp; Ordination</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -35,6 +36,14 @@
       <small>Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="pkg-version" data-toc-text="0.2.3" id="bestrankgmf-023">bestrankGMF 0.2.3<a class="anchor" aria-label="anchor" href="#bestrankgmf-023"></a></h2>
+<ul><li>Replaced the Gaussian-centric <code>center</code> terminology with explicit <code>column_intercept</code> and <code>row_intercept</code> arguments (keeping <code>center</code> as a backward-compatible alias so <code>center = TRUE</code>, <code>"rows"</code>, and <code>"both"</code> continue to work identically).</li>
+<li>Preserved row and column names on fitted <code>U</code> and <code>V</code> factors.</li>
+<li>Added dependency-free compositional data analysis helpers: <code><a href="../reference/clr_loadings.html">clr_loadings()</a></code>, <code><a href="../reference/fitted_compositions.html">fitted_compositions()</a></code>, and <code><a href="../reference/coda_transform.html">coda_transform()</a></code> (<code>"clr"</code>, <code>"ilr"</code>, <code>"cac"</code>, <code>"alr"</code>).</li>
+<li>Added <code>ggplot2</code>-based <code><a href="../reference/ordplot.html">ordplot()</a></code>, <code><a href="../reference/plot.bestrankGMF.html">plot.bestrankGMF()</a></code>, and <code><a href="../reference/ordplot.bestrankGMF.html">autoplot.bestrankGMF()</a></code> ordination biplots, score plots, and rank-selection scree diagnostics (with confidence ellipses, convex hulls, spiders, CLR gauge support, and angular-sector <code>select_loadings = "extremes"</code>).</li>
+<li>Added a dedicated CoDA &amp; Ordination vignette (<code>articles/compositional-ordination.Rmd</code>) and microbiome benchmark suite (<code>benchmarks/compositional_microbiome.R</code>).</li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.2.2" id="bestrankgmf-022">bestrankGMF 0.2.2<a class="anchor" aria-label="anchor" href="#bestrankgmf-022"></a></h2>
 <ul><li>Fixed integer overflow in the spectral variance estimate and singular value shrinkage for sparse matrices with more than 2,147,483,647 possible entries.</li>

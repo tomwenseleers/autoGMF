@@ -2,6 +2,7 @@
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/404.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/articles/compositional-ordination.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/articles/examples.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/articles/index.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/authors.html</loc></url>
@@ -9,10 +10,16 @@
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/news/index.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/bestrankGMF-package.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/bestrankGMF.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/clr_loadings.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/coda_transform.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/component_price.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/fitted_compositions.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/gcms_id_spectra.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/gmf_nb.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/index.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/ordplot.bestrankGMF.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/ordplot.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/plot.bestrankGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/predict.bestrankGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/print.bestrankGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/bestrankGMF/reference/validate_terms.html</loc></url>

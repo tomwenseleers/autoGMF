@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -16,6 +16,7 @@
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/compositional-ordination.html">CoDA &amp; Ordination</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -37,7 +38,7 @@
     <div class="section level2">
       <h2 id="core-unified-matrix-factorisation-engine">Core Unified Matrix Factorisation Engine<a class="anchor" aria-label="anchor" href="#core-unified-matrix-factorisation-engine"></a></h2>
 
-      <div class="section-desc"><p>Fit truncated SVD, PCA, sparse PCA, exponential-family GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank recovery.</p></div>
+      <div class="section-desc"><p>Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank recovery.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -78,6 +79,57 @@
 
         </dt>
         <dd>Print a fitted generalised matrix factorisation</dd>
+      </dl></div><div class="section level2">
+      <h2 id="compositional-data-utilities-ordination-visualisation">Compositional Data Utilities &amp; Ordination Visualisation<a class="anchor" aria-label="anchor" href="#compositional-data-utilities-ordination-visualisation"></a></h2>
+
+      <div class="section-desc"><p>Extract CLR log-ratio loadings and fitted simplex compositions, apply CoDA transformations, and generate ggplot2 ordination biplots and scree plots.</p></div>
+
+      <dl></dl></div><div class="section level2">
+
+
+
+
+      <dl><dt>
+
+          <code><a href="ordplot.html">ordplot()</a></code>
+
+        </dt>
+        <dd>Publication-Quality Ordination Plots</dd>
+
+        <dt>
+
+          <code><a href="ordplot.bestrankGMF.html">ordplot(<i>&lt;bestrankGMF&gt;</i>)</a></code> <code><a href="ordplot.bestrankGMF.html">autoplot.bestrankGMF()</a></code>
+
+        </dt>
+        <dd>Ordination Biplot and Rank-Selection Plot for <code>bestrankGMF</code></dd>
+
+        <dt>
+
+          <code><a href="plot.bestrankGMF.html">plot(<i>&lt;bestrankGMF&gt;</i>)</a></code>
+
+        </dt>
+        <dd>Plot a Fitted <code>bestrankGMF</code> Model</dd>
+
+        <dt>
+
+          <code><a href="clr_loadings.html">clr_loadings()</a></code>
+
+        </dt>
+        <dd>Extract CLR-Centred Log-Ratio Loadings from a Fitted GMF</dd>
+
+        <dt>
+
+          <code><a href="fitted_compositions.html">fitted_compositions()</a></code>
+
+        </dt>
+        <dd>Extract Fitted Simplex Compositions (Relative Abundances)</dd>
+
+        <dt>
+
+          <code><a href="coda_transform.html">coda_transform()</a></code>
+
+        </dt>
+        <dd>Compositional Data Transformations (CLR, ILR, ALR, and Centered Arcsine Contrast)</dd>
       </dl></div><div class="section level2">
       <h2 id="fisher-information-penalties-independent-validation">Fisher-Information Penalties &amp; Independent Validation<a class="anchor" aria-label="anchor" href="#fisher-information-penalties-independent-validation"></a></h2>
 

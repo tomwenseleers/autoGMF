@@ -1,0 +1,13 @@
+"dataset","n","p","zero_pct","method","k_hat","acc_5nn_2d","silhouette_2d","depth_confound_r2","seconds"
+"HMP diverse.16S",162,1554,85.5,"NB2 Compositional GMF",10,98.8,0.66,0.1835,22.33
+"HMP diverse.16S",162,1554,85.5,"CLR-PCA (delta=1)",10,98.8,0.652,0.1327,0.15
+"HMP diverse.16S",162,1554,85.5,"CLR-PCA (delta=0.01)",10,98.8,0.711,0.1635,0.12
+"HMP diverse.16S",162,1554,85.5,"CAC-PCA (Zhang 2024)",10,98.1,0.807,0.2102,0.1
+"HMP diverse.16S",162,1554,85.5,"Bray-Curtis PCoA",NA,98.1,0.794,0.2301,0.35
+"HMP diverse.16S",162,1554,85.5,"Bray-Curtis NMDS",NA,98.8,0.728,0.2497,1.93
+"Koren.16S",43,712,83.3,"NB2 Compositional GMF",4,100,0.729,0.382,2.14
+"Koren.16S",43,712,83.3,"CLR-PCA (delta=1)",5,100,0.822,0.5769,0.03
+"Koren.16S",43,712,83.3,"CLR-PCA (delta=0.01)",5,100,0.841,0.4897,0.01
+"Koren.16S",43,712,83.3,"CAC-PCA (Zhang 2024)",6,100,0.862,0.383,0.03
+"Koren.16S",43,712,83.3,"Bray-Curtis PCoA",NA,100,0.861,0.3855,0.08
+"Koren.16S",43,712,83.3,"Bray-Curtis NMDS",NA,100,0.879,0.3494,0.19

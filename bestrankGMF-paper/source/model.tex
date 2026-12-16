@@ -17,7 +17,7 @@ We present a single mathematical and computational framework, implemented in the
 \midrule
 Truncated SVD \& PCA \cite{gd,bunea} & Gaussian (Frob.) & Id. & Signed, cent./std.\ ($0$) & SVD, cov./corr./row/double-centred (AMMI) PCA; matrix-free Krylov (\code{RSpectra})\\
 Sparse PCA \& Biclust.\ \cite{johnstone,cai} & Gaussian (Frob.) & Id. & Sparse $V$, $U$, or both ($L$) & Cov./corr.\ Sparse PCA, sparse SVD/biclustering; exact $\ell_0$ OpenMP C++\\
-EPCA / GLM-PCA \& GLFMs \cite{kid,cast,chen} & Exp.\ disp./quasi & Admiss. & Signed, $X,Z,O$, opt.\ sparse & Poisson, Bern./binom.\ (MIRT), NB2, Gamma, IG PCA, sparse \& cov.-adj.\ GMF; OpenMP 1-D Newton\\
+EPCA / GLM-PCA, CoDA \& GLFMs \cite{kid,cast,chen,baker} & Exp.\ disp./quasi & Admiss. & Signed, $X,Z,O$, opt.\ sparse & Poisson/Multinomial \& NB2 compositional PCA (zero pseudocounts), Bern./binom.\ (MIRT), Gamma, IG, sparse GMF; OpenMP 1-D Newton\\
 NMF \& Sparse NMF \cite{hals,fevotte,donoho,he} & EDF / Bregman & Id.\ / Logit & $U,V\ge 0$, opt.\ sparse & Euclidean, KL, Itakura--Saito, NB2, binary logistic NMF \& sparse NMF; OpenMP HALS / 1-D Fisher\\
 Ordered Additive Mixtures & 8 EDF / quasi & Id. & Local $U,V\ge 0$ ($\log n$/$0$) & Windowed spectral/chromatographic deconvolution ($K>p$); OpenMP 1-D updates + merges\\
 \bottomrule
@@ -46,7 +46,7 @@ so $\E[Y_{ij}] = \mu_{ij} = b'(\theta_{ij})$ and $\operatorname{Var}(Y_{ij}) = \
  \mu = h(\eta),\qquad
  \eta = O + c_0\ind_n\ind_p^\top + XA^\top + BZ^\top + \underbrace{\sum_{d=1}^k u_d v_d^\top}_{F},
 \end{equation}
-where $O\in\R^{n\times p}$ is a fixed offset, $X\in\R^{n\times q}$ and $Z\in\R^{p\times r}$ have full column rank with free nuisance matrices $A\in\R^{p\times q}$ and $B\in\R^{n\times r}$, and $F=UV^\top$ has factors $U\in\R^{n\times k}, V\in\R^{p\times k}$. When $X$ or $Z$ is supplied, $c_0=0$; column centring corresponds to an intercept-only row design $X=\ind_n$, row centring to $Z=\ind_p$, and double centring (AMMI) to both ($X=\ind_n, Z=\ind_p$).
+where $O\in\R^{n\times p}$ is a fixed offset, $X\in\R^{n\times q}$ and $Z\in\R^{p\times r}$ have full column rank with free nuisance matrices $A\in\R^{p\times q}$ and $B\in\R^{n\times r}$, and $F=UV^\top$ has factors $U\in\R^{n\times k}, V\in\R^{p\times k}$. When $X$ or $Z$ is supplied, $c_0=0$; column intercepts (\code{column\_intercept = TRUE}, alias \code{center = TRUE}) correspond to $X=\ind_n$, row intercepts (\code{row\_intercept = TRUE}) to $Z=\ind_p$, and both jointly to double centring / AMMI under Gaussian noise. Crucially, under \code{poisson("log")} with both row and column intercepts ($X=\ind_n, Z=\ind_p$), Baker's Poisson--Multinomial equivalence \cite{baker} makes the MLE identical to exact Multinomial compositional PCA ($\sum_j\widehat{\mu}_{ij}=N_i$ identically, exact row-scale invariance, automatic CLR zero-sum loadings $\ind_p^\top V=0$ by Prop.~\ref{prop:design}, and zero pseudocounts); replacing Poisson by NB2 or log-Gamma handles overdispersed microbiome counts and multiplicative continuous compositions directly without ad-hoc CLR/ILR/CAC transforms \cite{lin,zhang2024}.
 
 To include quasi-likelihoods specified solely by mean--variance moments alongside full densities, we measure lack of fit by the integrated unit deviance (twice the weighted Bregman divergence \cite{bregman}):
 \begin{equation}\label{eq:deviance}

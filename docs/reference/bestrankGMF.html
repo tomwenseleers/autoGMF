@@ -15,7 +15,7 @@ grids or cubic \(O(k^3)\) factor inversions."></head><body>
 
     <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -24,6 +24,7 @@ grids or cubic \(O(k^3)\) factor inversions."></head><body>
 
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto"><li class="nav-item"><a class="nav-link" href="../articles/examples.html">Examples</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/compositional-ordination.html">CoDA &amp; Ordination</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
 <li class="active nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
@@ -81,7 +82,9 @@ grids or cubic \(O(k^3)\) factor inversions.</p>
 <span>  rounds <span class="op">=</span> <span class="fl">1L</span>,</span>
 <span>  init <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tol <span class="op">=</span> <span class="fl">1e-06</span>,</span>
-<span>  center <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  column_intercept <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  row_intercept <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  center <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  scale <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  materialize <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  compiled <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -235,26 +238,43 @@ The result is a sensitivity analysis under fitted nuisance effects.</p></dd>
 <dd><p>Relative stopping tolerance for general refits.</p></dd>
 
 
+<dt id="arg-column-intercept">column_intercept<a class="anchor" aria-label="anchor" href="#arg-column-intercept"></a></dt>
+<dd><p>Logical. Fit one intercept per column
+(\(\mathbf{1}_n \alpha^\top\) on the link scale; equivalent to
+<code>X = matrix(1, n, 1)</code>, and to column centring <code>center = TRUE</code>
+in Gaussian PCA). Applied matrix-free on sparse <code>dgCMatrix</code> inputs on
+the Gaussian SVD/PCA path.</p></dd>
+
+
+<dt id="arg-row-intercept">row_intercept<a class="anchor" aria-label="anchor" href="#arg-row-intercept"></a></dt>
+<dd><p>Logical. Fit one intercept per row
+(\(\beta \mathbf{1}_p^\top\) on the link scale; equivalent to
+<code>Z = matrix(1, p, 1)</code>, and to row centring in Gaussian PCA).
+Combining <code>row_intercept = TRUE</code> and <code>column_intercept = TRUE</code>
+with <code>poisson("log")</code> or <code><a href="gmf_nb.html">gmf_nb()</a></code> yields exact
+scale-invariant Multinomial / overdispersed compositional GLM-PCA without
+pseudocounts (and double-centred PCA / AMMI under <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian()</a></code>).</p></dd>
+
+
 <dt id="arg-center">center<a class="anchor" aria-label="anchor" href="#arg-center"></a></dt>
-<dd><p>Centring specification for signed models without <code>X</code>/<code>Z</code>
-designs: <code>FALSE</code> or <code>"none"</code> for no centring; <code>TRUE</code> or
-<code>"columns"</code> for column centring (equivalent to an intercept-only row
-design <code>X = matrix(1, n, 1)</code>, giving one intercept per column);
-<code>"rows"</code> for row centring (equivalent to <code>Z = matrix(1, p, 1)</code>);
-or <code>"both"</code> (or <code>"double"</code>) for joint column and row centring
-(double-centred PCA / AMMI). All centring modes are applied matrix-free on
-sparse <code>dgCMatrix</code> inputs on the Gaussian SVD/PCA path.</p></dd>
+<dd><p>Optional convenience alias for <code>column_intercept</code> and
+<code>row_intercept</code> (familiar from Gaussian PCA): <code>FALSE</code> or
+<code>"none"</code> sets both to <code>FALSE</code>; <code>TRUE</code> or <code>"columns"</code>
+sets <code>column_intercept = TRUE</code>; <code>"rows"</code> sets
+<code>row_intercept = TRUE</code>; and <code>"both"</code> (or <code>"double"</code>) sets
+both to <code>TRUE</code>. Leave <code>NULL</code> when specifying
+<code>column_intercept</code> / <code>row_intercept</code> directly.</p></dd>
 
 
 <dt id="arg-scale">scale<a class="anchor" aria-label="anchor" href="#arg-scale"></a></dt>
 <dd><p>Logical. Standardise columns to unit variance (sample SD when
-<code>center = TRUE</code>, giving correlation PCA; root mean square when
-<code>center = FALSE</code>) for signed Gaussian identity models without
-<code>X</code>/<code>Z</code> designs, offsets, or explicit intercepts. Constant
-zero-variance columns remain zero with stored scale 1. Applied matrix-free
-on sparse <code>dgCMatrix</code> inputs without densifying. Factors <code>U, V</code>
-are returned on the standardised scale and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> maps them back
-to the original data units.</p></dd>
+<code>column_intercept = TRUE</code>, giving correlation PCA; root mean square
+when <code>column_intercept = FALSE</code>) for signed Gaussian identity models
+without <code>row_intercept</code>, <code>X</code>/<code>Z</code> designs, offsets, or
+explicit scalar intercepts. Constant zero-variance columns remain zero
+with stored scale 1. Applied matrix-free on sparse <code>dgCMatrix</code> inputs
+without densifying. Factors <code>U, V</code> are returned on the standardised
+scale and <code><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict()</a></code> maps them back to the original data units.</p></dd>
 
 
 <dt id="arg-materialize">materialize<a class="anchor" aria-label="anchor" href="#arg-materialize"></a></dt>
@@ -300,28 +320,31 @@ thread counts.</p></dd>
     <p>Classical and generalised factorisations arise as special cases of one
 penalised-deviance framework:</p><ul><li><p><strong>Truncated SVD &amp; Classical PCA</strong>:
     <code>family = gaussian("identity")</code>, <code>nonnegative = FALSE</code>,
-    <code>sparse = FALSE</code>, with <code>center = FALSE</code> (SVD),
-    <code>center = TRUE</code> / <code>"columns"</code> (covariance PCA),
-    <code>center = TRUE, scale = TRUE</code> (correlation PCA),
-    <code>center = "rows"</code> (row-centred PCA), or <code>center = "both"</code>
-    (double-centred PCA / AMMI). Uses adaptive doubling Krylov partial SVD
-    (<span class="pkg">RSpectra</span>) with matrix-free linear operators on sparse
-    <code>Matrix::dgCMatrix</code> inputs so centring, standardisation, and
-    <code>X</code>/<code>Z</code> projections never densify the matrix.</p></li>
+    <code>sparse = FALSE</code>, with <code>column_intercept = FALSE, row_intercept = FALSE</code>
+    (SVD), <code>column_intercept = TRUE</code> (covariance PCA; equivalent to
+    <code>center = TRUE</code>), <code>column_intercept = TRUE, scale = TRUE</code>
+    (correlation PCA), <code>row_intercept = TRUE</code> (row-centred PCA), or
+    <code>row_intercept = TRUE, column_intercept = TRUE</code> (double-centred
+    PCA / AMMI). Uses adaptive doubling Krylov partial SVD (<span class="pkg">RSpectra</span>)
+    with matrix-free linear operators on sparse <code>Matrix::dgCMatrix</code>
+    inputs so intercepts, standardisation, and <code>X</code>/<code>Z</code> projections
+    never densify the matrix.</p></li>
 <li><p><strong>Sparse PCA, Sparse SVD &amp; Biclustering</strong>:
     <code>family = gaussian("identity")</code>, <code>sparse = "loadings"</code>
     (Sparse PCA; add <code>scale = TRUE</code> for correlation Sparse PCA),
     <code>sparse = "scores"</code>, or <code>sparse = "both"</code> (sparse SVD /
-    biclustering), with optional column, row, or double centring.</p></li>
-<li><p><strong>Exponential-Family PCA (EPCA) / GLM-PCA, Fixed-Effects
-    Generalised Latent Factor Models (GLFMs) &amp; Sparse GMF</strong>: arbitrary
+    biclustering), with optional column and/or row intercepts.</p></li>
+<li><p><strong>Exponential-Family PCA (EPCA) / GLM-PCA, Compositional
+    GLM-PCA &amp; Sparse GMF</strong>: arbitrary
     exponential dispersion families or quasi-likelihoods—including Poisson
-    PCA (<code>poisson("log")</code>), Bernoulli/logistic/binomial PCA and
-    exploratory MIRT (<code>binomial("logit")</code> or <code>"probit"</code>),
-    negative-binomial GLM-PCA (<code><a href="gmf_nb.html">gmf_nb()</a></code>), Gamma PCA
-    (<code>Gamma("log")</code>), inverse-Gaussian PCA, and quasi-likelihood
-    models—with optional <code>center</code> (<code>"columns"</code>, <code>"rows"</code>,
-    <code>"both"</code>), row/column covariates <code>X</code>, <code>Z</code>, binomial
+    PCA (<code>poisson("log")</code>), exact Multinomial / Compositional GLM-PCA
+    (<code>poisson("log")</code> or <code><a href="gmf_nb.html">gmf_nb()</a></code> with
+    <code>row_intercept = TRUE, column_intercept = TRUE</code>, requiring no
+    pseudocounts), Bernoulli/logistic/binomial PCA and exploratory MIRT
+    (<code>binomial("logit")</code> or <code>"probit"</code>), Gamma / multiplicative
+    compositional PCA (<code>Gamma("log")</code>), inverse-Gaussian PCA, and
+    quasi-likelihood models—with optional <code>column_intercept</code>,
+    <code>row_intercept</code>, row/column covariates <code>X</code>, <code>Z</code>, binomial
     <code>trials</code>, fixed <code>offset</code>s, and entrywise sparsity
     (<code>sparse = "loadings" | "scores" | "both"</code>).</p></li>
 <li><p><strong>Nonnegative &amp; Sparse NMF Across Bregman Divergences</strong>:
@@ -420,7 +443,9 @@ rank estimators of high-dimensional matrices. <a href="https://doi.org/10.1214/1
     </div>
     <div class="section level2">
     <h2 id="see-also">See also<a class="anchor" aria-label="anchor" href="#see-also"></a></h2>
-    <div class="dont-index"><p><code><a href="component_price.html">component_price</a></code>, <code><a href="validate_terms.html">validate_terms</a></code></p></div>
+    <div class="dont-index"><p><code><a href="component_price.html">component_price</a></code>, <code><a href="validate_terms.html">validate_terms</a></code>,
+  <code><a href="ordplot.html">ordplot</a></code>, <code><a href="clr_loadings.html">clr_loadings</a></code>,
+  <code><a href="fitted_compositions.html">fitted_compositions</a></code></p></div>
     </div>
 
     <div class="section level2">

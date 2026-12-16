@@ -24,7 +24,7 @@
 
     <a class="navbar-brand me-2" href="index.html">bestrankGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.2</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -34,6 +34,7 @@
     <div id="navbar" class="collapse navbar-collapse ms-3">
       <ul class="navbar-nav me-auto">
 <li class="nav-item"><a class="nav-link" href="articles/examples.html">Examples</a></li>
+<li class="nav-item"><a class="nav-link" href="articles/compositional-ordination.html">CoDA &amp; Ordination</a></li>
 <li class="nav-item"><a class="nav-link" href="articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="articles/benchmarks.html">Benchmarks</a></li>
 <li class="nav-item"><a class="nav-link" href="reference/index.html">Reference</a></li>
@@ -55,7 +56,7 @@
 <div class="page-header"><h1 id="bestrankgmf">bestrankGMF<a class="anchor" aria-label="anchor" href="#bestrankgmf"></a>
 </h1></div>
 <p><strong>Unified Generalised Exponential-Family Matrix Factorisation with Automatic Best Rank Recovery</strong></p>
-<p><a href="https://tomwenseleers.github.io/bestrankGMF/articles/examples.html">Examples</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html">Theory &amp; Complexity</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html">Benchmarks</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/reference/index.html">Function Reference</a></p>
+<p><a href="https://tomwenseleers.github.io/bestrankGMF/articles/examples.html">Examples</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/compositional-ordination.html">CoDA &amp; Ordination</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/calibration.html">Theory &amp; Complexity</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html">Benchmarks</a> · <a href="https://tomwenseleers.github.io/bestrankGMF/reference/index.html">Function Reference</a></p>
 <hr>
 <p><code>bestrankGMF</code> unifies classical and generalised matrix factorisations under a single penalised-deviance framework, selecting the optimal rank (or number of active components) automatically in one adaptive pass. The same function covers (1) truncated SVD and classical PCA (covariance, correlation, row-centred, and double-centred / AMMI), (2) sparse PCA and biclustering, (3) exponential-family PCA (EPCA / GLM-PCA), fixed-effects latent factor models, and covariate-adjusted or sparse GMF, (4) dense and sparse NMF across Bregman divergences, and (5) multi-family ordered additive mixtures.</p>
 <p>Instead of <span class="math inline">V</span>-fold cross-validation loops over candidate ranks <span class="math inline">k = 1, \dots, K_{\max}</span>, multi-start cophenetic rank surveys, regularisation-path <span class="math inline">\lambda</span>-grids, or cubic <span class="math inline">O(k^3)</span> IRLS solves, <code>bestrankGMF</code> combines:</p>
@@ -65,7 +66,7 @@
 <li>
 <strong>Signal-weighted effective dimensions</strong>: <span class="math inline">\omega(S) = (1 - E_0/S)_+</span> adjusts component penalties for uneven Fisher information across rows and columns above the noise edge <span class="math inline">E_0</span>, avoiding overfitting under pure noise.</li>
 <li>
-<strong>Fast linear-in-rank C++17 computation with OpenMP</strong>: matrix-free adaptive doubling Krylov partial SVD (<code>RSpectra</code>) on sparse inputs—supporting column centring (<code>center = TRUE</code>), correlation PCA (<code>scale = TRUE</code>), and <code>X</code>/<code>Z</code> design projections <strong>without densifying</strong>—paired with OpenMP-parallelised (<code>ncores</code> argument, default half of detected CPU cores) provably monotone one-step Newton/Fisher cyclic updates costing <span class="math inline">O(np(k+q+r))</span> per sweep on the general path, and parallelised windowed updates on ordered 1-D grids.</li>
+<strong>Fast linear-in-rank C++17 computation with OpenMP</strong>: matrix-free adaptive doubling Krylov partial SVD (<code>RSpectra</code>) on sparse inputs—supporting column intercepts (<code>column_intercept = TRUE</code>, alias <code>center = TRUE</code>), correlation PCA (<code>scale = TRUE</code>), row intercepts (<code>row_intercept = TRUE</code>), and <code>X</code>/<code>Z</code> design projections <strong>without densifying</strong>—paired with OpenMP-parallelised (<code>ncores</code> argument, default half of detected CPU cores) provably monotone one-step Newton/Fisher cyclic updates costing <span class="math inline">O(np(k+q+r))</span> per sweep on the general path, parallelised windowed updates on ordered 1-D grids, and <code>ggplot2</code>-based <code><a href="reference/ordplot.html">ordplot()</a></code> / <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> ordination biplots.</li>
 </ol>
 <hr>
 <div class="section level2">
@@ -94,7 +95,7 @@
 <td><strong>Truncated SVD &amp; Classical PCA</strong></td>
 <td>Truncated SVD, Covariance PCA, Correlation PCA, Row-Centred PCA, Double-Centred PCA / AMMI</td>
 <td>
-<code>family = gaussian()</code> with <code>center = FALSE</code>, <code>"columns"</code> (<code>TRUE</code>), <code>"rows"</code>, or <code>"both"</code>; add <code>scale = TRUE</code> for correlation PCA</td>
+<code>family = gaussian()</code> with <code>column_intercept</code> / <code>row_intercept</code> (or alias <code>center = TRUE \| "rows" \| "both"</code>); add <code>scale = TRUE</code> for correlation PCA</td>
 <td>Adaptive doubling Krylov partial SVD (<code>RSpectra</code>), <strong>matrix-free on sparse <code>dgCMatrix</code></strong>
 </td>
 </tr>
@@ -102,14 +103,14 @@
 <td><strong>Sparse SVD, Sparse PCA &amp; Biclustering</strong></td>
 <td>Sparse PCA (covariance or correlation), Sparse-Score PCA, Sparse SVD / Biclustering</td>
 <td>
-<code>family = gaussian()</code> with <code>sparse = "loadings"</code>, <code>"scores"</code>, or <code>"both"</code>; optional <code>center</code> &amp; <code>scale = TRUE</code>
+<code>family = gaussian()</code> with <code>sparse = "loadings"</code>, <code>"scores"</code>, or <code>"both"</code>; optional <code>column_intercept</code>, <code>row_intercept</code>, <code>scale = TRUE</code>
 </td>
 <td>Exact <span class="math inline">\ell_0</span> Kraft-coded OpenMP C++17 cyclic + screening</td>
 </tr>
 <tr>
-<td><strong>Exponential-Family PCA (EPCA / GLM-PCA), Fixed-Effects GLFMs &amp; Sparse GMF</strong></td>
-<td>Poisson PCA (<code>poisson("log")</code>), Bernoulli / Logistic / Binomial PCA &amp; exploratory MIRT (<code>binomial("logit"\|"probit")</code>), Negative-Binomial GLM-PCA (<code><a href="reference/gmf_nb.html">gmf_nb()</a></code>), Gamma &amp; Inverse-Gaussian PCA, Quasi-likelihood PCA, Covariate-adjusted &amp; Sparse Exponential-Family GMF</td>
-<td>Any EDF/quasi <code>family</code> + link; optional <code>center = "columns"\|"rows"\|"both"</code>, covariates <code>X, Z</code>, <code>offset</code>, <code>trials</code>, <code>sparse = "loadings"\|"scores"\|"both"</code>
+<td><strong>Exponential-Family PCA (EPCA / GLM-PCA), Compositional GLM-PCA &amp; Sparse GMF</strong></td>
+<td>Poisson PCA, <strong>Exact Multinomial / Overdispersed Compositional GLM-PCA</strong> (zero pseudocounts), Bernoulli / Logistic / Binomial PCA &amp; MIRT, NB2 GLM-PCA (<code><a href="reference/gmf_nb.html">gmf_nb()</a></code>), Gamma &amp; Inverse-Gaussian PCA, Covariate-adjusted &amp; Sparse GMF</td>
+<td>Any EDF/quasi <code>family</code> + link; <code>row_intercept = TRUE, column_intercept = TRUE</code> for exact scale-invariant compositional ordination; covariates <code>X, Z</code>, <code>offset</code>, <code>trials</code>, <code>sparse</code>
 </td>
 <td>OpenMP C++17 1-D Newton/Fisher (<span class="math inline">O(npk)</span>), 1-step monotone descent</td>
 </tr>
@@ -132,7 +133,7 @@
 </tbody>
 </table>
 <blockquote>
-<p><strong>Notes on conventions &amp; scope:</strong> - <strong>Centring:</strong> <code>center = TRUE</code> (<code>"columns"</code>) is equivalent to an intercept-only row design <code>X = matrix(1, n, 1)</code> (one intercept per column); <code>center = "rows"</code> is equivalent to <code>Z = matrix(1, p, 1)</code>; <code>center = "both"</code> (<code>"double"</code>) fits both row and column intercepts jointly. All centring modes and <code>scale = TRUE</code> run matrix-free on sparse <code>dgCMatrix</code> inputs without densifying. - <strong>Additive vs. link-scale NMF:</strong> Additive Poisson and Gamma NMF use the <strong>identity</strong> link over a positive background <code>offset = b</code> (using <code>Gamma("log")</code> instead factorises <span class="math inline">\log \mu</span>). Under nonnegativity or sparsity, <span class="math inline">k</span> counts the active components, which can exceed the algebraic matrix rank (e.g., noiseless Swimmer has <span class="math inline">\mathrm{rank} = 13</span> but <span class="math inline">\mathrm{rank}_+ = 16</span>). - <strong>Scope:</strong> <code>bestrankGMF</code> covers fixed-effects (joint-likelihood) GLFMs and residual/partial ordination via covariates <code>X, Z</code>; random-effects marginal GLLVMs, heteroscedastic Gaussian factor analysis, constrained ordination (RDA / GLM-RRR), and missing-data / mixed-type GLRMs are distinct formulations outside the current scope.</p>
+<p><strong>Notes on intercepts, CoDA &amp; ordination scope:</strong> - <strong>Row &amp; column intercepts (and Gaussian <code>center</code> alias):</strong> <code>column_intercept = TRUE</code> (alias <code>center = TRUE</code>) fits one intercept per column (<span class="math inline">\mathbf{1}_n \alpha^\top</span>); <code>row_intercept = TRUE</code> (alias <code>center = "rows"</code>) fits one intercept per row (<span class="math inline">\beta \mathbf{1}_p^\top</span>); setting both to <code>TRUE</code> (alias <code>center = "both"</code>) yields double-centred PCA / AMMI under <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian()</a></code>, <strong>exact Multinomial / Compositional GLM-PCA without pseudocounts</strong> under <code>poisson("log")</code> or <code>gmf_nb(link = "log")</code> (via Baker’s Poisson–Multinomial equivalence), and exact dilution-invariant compositional ordination under <code>Gamma("log")</code>. Extract exact zero-sum log-ratio loadings with <code>clr_loadings(fit)</code>, simplex compositions with <code>fitted_compositions(fit)</code>, and <code>ggplot2</code> biplots with <code>ordplot(fit)</code>. - <strong>Additive vs. link-scale NMF:</strong> Additive Poisson and Gamma NMF use the <strong>identity</strong> link over a positive background <code>offset = b</code> (using <code>Gamma("log")</code> instead factorises <span class="math inline">\log \mu</span>). Under nonnegativity or sparsity, <span class="math inline">k</span> counts the active components, which can exceed the algebraic matrix rank (e.g., noiseless Swimmer has <span class="math inline">\mathrm{rank} = 13</span> but <span class="math inline">\mathrm{rank}_+ = 16</span>). - <strong>Ordination ecosystem coverage:</strong> Together with <a href="https://tomwenseleers.github.io/bestrankGRDA/" class="external-link"><code>bestrankGRDA</code></a> (RDA, compositional/multinomial GRDA, Fisher &amp; logistic discriminant analysis, db-RDA) and <a href="https://tomwenseleers.github.io/L0glm/" class="external-link"><code>L0glm</code></a>, the suite directly covers PCA, RDA, LDA, and exact likelihood replacements for CA/RA, CCA, binary MCA, and pseudocount CLR/ILR/CAC count ordination (see the full PC-ORD &amp; <code>ggord</code> mapping in <a href="https://tomwenseleers.github.io/bestrankGMF/articles/compositional-ordination.html">CoDA &amp; Ordination</a>). Distance-only or heuristic methods (NMDS, Bray–Curtis polar, DCA, FSO, Jombart Moran-<code>ppca</code>, <code>dpcoa</code>) and random-effects marginal GLLVMs lie outside scope.</p>
 </blockquote>
 <hr>
 </div>
@@ -197,6 +198,23 @@
 <img src="reference/figures/chromatography.png" alt="Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks"><div class="figcaption">Fitted counts per sample and unmatched peaks for two layouts of the same 8,000 peaks</div>
 </div>
 <p>Across 16 separate replicate GC/MS chromatograms (<span class="math inline">10{,}000 \text{ scans} \times 550 \text{ mass channels}</span> each, containing <code>479–517</code> peaks per sample drawn from 1,000 compounds in the public <a href="https://gcms-id.ca/downloads" class="external-link">GCMS-ID Natural Products Atlas</a>, <code>8,000</code> peak occurrences total across the 16 individual runs), identity-link Poisson <code>bestrankGMF(ordered = TRUE)</code>—fitted <strong>sample by sample</strong> with no peak-shape assumptions (<code>5.0 s</code> per chromatogram on 8 cores)—matched <strong>7,995 / 8,000</strong> peaks (<span class="math inline">F_1 = 0.9977</span>, <code>MAE = 1.69</code> peaks/sample) under global Chen–Li on evenly spaced times. Under crowded retention-index co-elution, global prediction fitted <code>8,010</code> peaks with <code>7,147</code> one-to-one spectral+elution matches (<span class="math inline">F_1 = 0.8928</span>, <code>13.7 s</code> per chromatogram on 8 cores), showing why joint spectral and profile matching is needed alongside peak counts (<a href="https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html#reproducible-gcms-deconvolution">GC/MS Benchmark</a>).</p>
+</div>
+<div class="section level3">
+<h3 id="id_6-pseudocount-free-compositional-microbiome-ordination--ordplot">6. Pseudocount-Free Compositional Microbiome Ordination &amp; <code>ordplot()</code>
+<a class="anchor" aria-label="anchor" href="#id_6-pseudocount-free-compositional-microbiome-ordination--ordplot"></a>
+</h3>
+<div class="float">
+<img src="reference/figures/coda_benchmark.png" alt="Overdispersed compositional microbiome benchmark"><div class="figcaption">Overdispersed compositional microbiome benchmark</div>
+</div>
+<ul>
+<li>
+<strong>Controlled overdispersed CoDA simulation (<span class="math inline">120 \times 250</span>, 63.8% zeros, 20× depth variation, true <span class="math inline">k_0 = 3</span>, 10 reps)</strong>: <code>bestrankGMF(Y, gmf_nb(link = "log"), row_intercept = TRUE, column_intercept = TRUE)</code> achieves <strong>90% exact rank recovery</strong> (median <span class="math inline">\hat{k} = 3</span>), highest latent CLR subspace recovery (<strong><span class="math inline">R^2 = 0.976</span></strong>), and minimal sequencing-depth leakage (<strong><span class="math inline">R^2 = 0.057</span></strong>), whereas CLR-PCA (<span class="math inline">\delta = 1, 0.01</span>), ILR-PCA (<span class="math inline">\delta = 0.5</span>), and Centered Arcsine Contrast PCA (CAC-PCA; Zhang et al., 2024) all get <strong>0% exact rank</strong> (<span class="math inline">\hat{k} = 4\text{--}12</span>), lower subspace <span class="math inline">R^2</span> (<code>0.857–0.924</code>), and up to <strong>2.2×</strong> more depth confounding (<code>0.122</code>).</li>
+<li>
+<strong>Real 16S human microbiomes (zero pseudocounts)</strong>: On HMP <code>diverse.16S</code> (<span class="math inline">162 \times 1{,}554</span>, 85.5% zeros), NB2 Compositional GMF achieves <strong>98.8% body-site 5-NN separation</strong> with lower depth confounding (<code>0.184</code>) than CAC-PCA (<code>0.210</code>), Bray–Curtis PCoA (<code>0.230</code>), and NMDS (<code>0.250</code>); on <code>Koren.16S</code> (<span class="math inline">43 \times 712</span>, 83.3% zeros), it hits <strong>100.0% separation</strong> at the most parsimonious rank (<span class="math inline">k = 4</span>) in <code>1.0 s</code> while cutting depth confounding from <code>0.577</code> (CLR <span class="math inline">\delta = 1</span>) to <code>0.382</code> (<a href="https://tomwenseleers.github.io/bestrankGMF/articles/compositional-ordination.html">CoDA &amp; Ordination</a>).</li>
+</ul>
+<div class="float">
+<img src="reference/figures/hmp_nb2_ordplot.png" alt="HMP 16S NB2 Compositional GMF ordplot biplot"><div class="figcaption">HMP 16S NB2 Compositional GMF ordplot biplot</div>
+</div>
 <hr>
 </div>
 </div>

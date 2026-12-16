@@ -34,12 +34,15 @@ navbar:
   bg: dark
   type: dark
   structure:
-    left: [examples, calibration, benchmarks, reference, news]
+    left: [examples, compositional, calibration, benchmarks, reference, news]
     right: [search, github]
   components:
     examples:
       text: Examples
       href: articles/examples.html
+    compositional:
+      text: CoDA & Ordination
+      href: articles/compositional-ordination.html
     calibration:
       text: Theory & Complexity
       href: articles/calibration.html
@@ -48,13 +51,22 @@ navbar:
       href: articles/benchmarks.html
 reference:
 - title: Core Unified Matrix Factorisation Engine
-  desc: Fit truncated SVD, PCA, sparse PCA, exponential-family GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank recovery.
+  desc: Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank recovery.
   contents:
   - bestrankGMF
   - gmf_nb
   - gcms_id_spectra
   - predict.bestrankGMF
   - print.bestrankGMF
+- title: Compositional Data Utilities & Ordination Visualisation
+  desc: Extract CLR log-ratio loadings and fitted simplex compositions, apply CoDA transformations, and generate ggplot2 ordination biplots and scree plots.
+  contents:
+  - ordplot
+  - ordplot.bestrankGMF
+  - plot.bestrankGMF
+  - clr_loadings
+  - fitted_compositions
+  - coda_transform
 - title: Fisher-Information Penalties & Independent Validation
   desc: Evaluate adaptive component penalties directly and test fitted components on independent replicates.
   contents:

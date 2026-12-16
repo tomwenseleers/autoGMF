@@ -31,7 +31,9 @@ bestrankGMF(
   rounds = 1L,
   init = NULL,
   tol = 1e-06,
-  center = FALSE,
+  column_intercept = FALSE,
+  row_intercept = FALSE,
+  center = NULL,
   scale = FALSE,
   materialize = NULL,
   compiled = TRUE,
@@ -133,23 +135,36 @@ The result is a sensitivity analysis under fitted nuisance effects.}
 
 \item{tol}{Relative stopping tolerance for general refits.}
 
-\item{center}{Centring specification for signed models without \code{X}/\code{Z}
-designs: \code{FALSE} or \code{"none"} for no centring; \code{TRUE} or
-\code{"columns"} for column centring (equivalent to an intercept-only row
-design \code{X = matrix(1, n, 1)}, giving one intercept per column);
-\code{"rows"} for row centring (equivalent to \code{Z = matrix(1, p, 1)});
-or \code{"both"} (or \code{"double"}) for joint column and row centring
-(double-centred PCA / AMMI). All centring modes are applied matrix-free on
-sparse \code{dgCMatrix} inputs on the Gaussian SVD/PCA path.}
+\item{column_intercept}{Logical. Fit one intercept per column
+(\eqn{\mathbf{1}_n \alpha^\top} on the link scale; equivalent to
+\code{X = matrix(1, n, 1)}, and to column centring \code{center = TRUE}
+in Gaussian PCA). Applied matrix-free on sparse \code{dgCMatrix} inputs on
+the Gaussian SVD/PCA path.}
+
+\item{row_intercept}{Logical. Fit one intercept per row
+(\eqn{\beta \mathbf{1}_p^\top} on the link scale; equivalent to
+\code{Z = matrix(1, p, 1)}, and to row centring in Gaussian PCA).
+Combining \code{row_intercept = TRUE} and \code{column_intercept = TRUE}
+with \code{poisson("log")} or \code{\link{gmf_nb}()} yields exact
+scale-invariant Multinomial / overdispersed compositional GLM-PCA without
+pseudocounts (and double-centred PCA / AMMI under \code{gaussian()}).}
+
+\item{center}{Optional convenience alias for \code{column_intercept} and
+\code{row_intercept} (familiar from Gaussian PCA): \code{FALSE} or
+\code{"none"} sets both to \code{FALSE}; \code{TRUE} or \code{"columns"}
+sets \code{column_intercept = TRUE}; \code{"rows"} sets
+\code{row_intercept = TRUE}; and \code{"both"} (or \code{"double"}) sets
+both to \code{TRUE}. Leave \code{NULL} when specifying
+\code{column_intercept} / \code{row_intercept} directly.}
 
 \item{scale}{Logical. Standardise columns to unit variance (sample SD when
-\code{center = TRUE}, giving correlation PCA; root mean square when
-\code{center = FALSE}) for signed Gaussian identity models without
-\code{X}/\code{Z} designs, offsets, or explicit intercepts. Constant
-zero-variance columns remain zero with stored scale 1. Applied matrix-free
-on sparse \code{dgCMatrix} inputs without densifying. Factors \code{U, V}
-are returned on the standardised scale and \code{predict()} maps them back
-to the original data units.}
+\code{column_intercept = TRUE}, giving correlation PCA; root mean square
+when \code{column_intercept = FALSE}) for signed Gaussian identity models
+without \code{row_intercept}, \code{X}/\code{Z} designs, offsets, or
+explicit scalar intercepts. Constant zero-variance columns remain zero
+with stored scale 1. Applied matrix-free on sparse \code{dgCMatrix} inputs
+without densifying. Factors \code{U, V} are returned on the standardised
+scale and \code{predict()} maps them back to the original data units.}
 
 \item{materialize}{Store fitted matrices. Defaults to \code{FALSE} on sparse
 inputs and ordered fits.}
@@ -191,28 +206,31 @@ penalised-deviance framework:
 \itemize{
   \item \strong{Truncated SVD & Classical PCA}:
     \code{family = gaussian("identity")}, \code{nonnegative = FALSE},
-    \code{sparse = FALSE}, with \code{center = FALSE} (SVD),
-    \code{center = TRUE} / \code{"columns"} (covariance PCA),
-    \code{center = TRUE, scale = TRUE} (correlation PCA),
-    \code{center = "rows"} (row-centred PCA), or \code{center = "both"}
-    (double-centred PCA / AMMI). Uses adaptive doubling Krylov partial SVD
-    (\pkg{RSpectra}) with matrix-free linear operators on sparse
-    \code{Matrix::dgCMatrix} inputs so centring, standardisation, and
-    \code{X}/\code{Z} projections never densify the matrix.
+    \code{sparse = FALSE}, with \code{column_intercept = FALSE, row_intercept = FALSE}
+    (SVD), \code{column_intercept = TRUE} (covariance PCA; equivalent to
+    \code{center = TRUE}), \code{column_intercept = TRUE, scale = TRUE}
+    (correlation PCA), \code{row_intercept = TRUE} (row-centred PCA), or
+    \code{row_intercept = TRUE, column_intercept = TRUE} (double-centred
+    PCA / AMMI). Uses adaptive doubling Krylov partial SVD (\pkg{RSpectra})
+    with matrix-free linear operators on sparse \code{Matrix::dgCMatrix}
+    inputs so intercepts, standardisation, and \code{X}/\code{Z} projections
+    never densify the matrix.
   \item \strong{Sparse PCA, Sparse SVD & Biclustering}:
     \code{family = gaussian("identity")}, \code{sparse = "loadings"}
     (Sparse PCA; add \code{scale = TRUE} for correlation Sparse PCA),
     \code{sparse = "scores"}, or \code{sparse = "both"} (sparse SVD /
-    biclustering), with optional column, row, or double centring.
-  \item \strong{Exponential-Family PCA (EPCA) / GLM-PCA, Fixed-Effects
-    Generalised Latent Factor Models (GLFMs) & Sparse GMF}: arbitrary
+    biclustering), with optional column and/or row intercepts.
+  \item \strong{Exponential-Family PCA (EPCA) / GLM-PCA, Compositional
+    GLM-PCA & Sparse GMF}: arbitrary
     exponential dispersion families or quasi-likelihoods---including Poisson
-    PCA (\code{poisson("log")}), Bernoulli/logistic/binomial PCA and
-    exploratory MIRT (\code{binomial("logit")} or \code{"probit"}),
-    negative-binomial GLM-PCA (\code{\link{gmf_nb}()}), Gamma PCA
-    (\code{Gamma("log")}), inverse-Gaussian PCA, and quasi-likelihood
-    models---with optional \code{center} (\code{"columns"}, \code{"rows"},
-    \code{"both"}), row/column covariates \code{X}, \code{Z}, binomial
+    PCA (\code{poisson("log")}), exact Multinomial / Compositional GLM-PCA
+    (\code{poisson("log")} or \code{\link{gmf_nb}()} with
+    \code{row_intercept = TRUE, column_intercept = TRUE}, requiring no
+    pseudocounts), Bernoulli/logistic/binomial PCA and exploratory MIRT
+    (\code{binomial("logit")} or \code{"probit"}), Gamma / multiplicative
+    compositional PCA (\code{Gamma("log")}), inverse-Gaussian PCA, and
+    quasi-likelihood models---with optional \code{column_intercept},
+    \code{row_intercept}, row/column covariates \code{X}, \code{Z}, binomial
     \code{trials}, fixed \code{offset}s, and entrywise sparsity
     (\code{sparse = "loadings" | "scores" | "both"}).
   \item \strong{Nonnegative & Sparse NMF Across Bregman Divergences}:
@@ -329,5 +347,7 @@ Birge, L. and Massart, P. (2001). Gaussian model selection.
 \doi{10.1007/s100970100031}.
 }
 \seealso{
-\code{\link{component_price}}, \code{\link{validate_terms}}
+\code{\link{component_price}}, \code{\link{validate_terms}},
+  \code{\link{ordplot}}, \code{\link{clr_loadings}},
+  \code{\link{fitted_compositions}}
 }

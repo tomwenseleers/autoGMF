@@ -1,3 +1,11 @@
+# bestrankGMF 0.2.3
+
+* Replaced the Gaussian-centric `center` terminology with explicit `column_intercept` and `row_intercept` arguments (keeping `center` as a backward-compatible alias so `center = TRUE`, `"rows"`, and `"both"` continue to work identically).
+* Preserved row and column names on fitted `U` and `V` factors.
+* Added dependency-free compositional data analysis helpers: `clr_loadings()`, `fitted_compositions()`, and `coda_transform()` (`"clr"`, `"ilr"`, `"cac"`, `"alr"`).
+* Added `ggplot2`-based `ordplot()`, `plot.bestrankGMF()`, and `autoplot.bestrankGMF()` ordination biplots, score plots, and rank-selection scree diagnostics (with confidence ellipses, convex hulls, spiders, CLR gauge support, and angular-sector `select_loadings = "extremes"`).
+* Added a dedicated CoDA & Ordination vignette (`articles/compositional-ordination.Rmd`) and microbiome benchmark suite (`benchmarks/compositional_microbiome.R`).
+
 # bestrankGMF 0.2.2
 
 * Fixed integer overflow in the spectral variance estimate and singular value shrinkage for sparse matrices with more than 2,147,483,647 possible entries.
