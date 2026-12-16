@@ -1,4 +1,4 @@
-# Reproducible Compositional Data Analysis (CoDA) & Microbiome Benchmark for bestrankGMF
+﻿# Reproducible Compositional Data Analysis (CoDA) & Microbiome Benchmark for bestrankGMF
 # Saves CSV results to benchmarks/results/ and publication figures to man/figures/ & paper/source/.
 
 suppressPackageStartupMessages({
@@ -315,7 +315,7 @@ p_ord_clr <- ordplot(
   groups = gsub("_", " ", as.character(diverse.16S$bodysite)),
   top_loadings = 8L, ellipse = TRUE, clr = FALSE, repel = TRUE,
   title = "(c) HMP 16S: CLR-PCA (pseudocount = 0.01)",
-  subtitle = sprintf("k = %d | 5-NN = %.1f%%, sil = %.3f | depth R² = %.3f",
+  subtitle = sprintf("k = %d | 5-NN = %.1f%%, sil = %.3f | depth RÂ² = %.3f",
                      hmp_res$fit_c001$k,
                      hmp_res$table$acc_5nn_2d[3], hmp_res$table$silhouette_2d[3],
                      hmp_res$table$depth_confound_r2[3])
@@ -335,8 +335,8 @@ draw_coda_summary <- function() {
   bp1 <- barplot(rev(sim_sum$mean_subspace_r2), horiz = TRUE, xlim = c(0, 1.48),
                  names.arg = rev(sim_sum$method), cex.names = 0.78,
                  col = rev(cols_bar), border = NA, xaxt = "n",
-                 xlab = "Latent CLR subspace R² (true k = 3)",
-                 main = "(a) Latent CLR recovery (20× depth shift)", cex.main = 0.92)
+                 xlab = "Latent CLR subspace RÂ² (true k = 3)",
+                 main = "(a) Latent CLR recovery (20Ã— depth shift)", cex.main = 0.92)
   axis(1, at = seq(0, 1, by = 0.2))
   abline(v = seq(0, 1, by = 0.2), col = "#E6E9EF", lwd = 0.6)
   barplot(rev(sim_sum$mean_subspace_r2), horiz = TRUE, add = TRUE, axes = FALSE, axisnames = FALSE,
@@ -354,7 +354,7 @@ draw_coda_summary <- function() {
   bp2 <- barplot(rev(sim_sum$mean_depth_r2), horiz = TRUE, xlim = c(0, xmax_d),
                  names.arg = rep("", nrow(sim_sum)),
                  col = rev(cols_bar), border = NA,
-                 xlab = "Spurious depth R² (Axes 1–2 vs log N)",
+                 xlab = "Spurious depth RÂ² (Axes 1â€“2 vs log N)",
                  main = "(b) Depth leakage (lower = better)", cex.main = 0.92)
   abline(v = pretty(c(0, xmax_d)), col = "#E6E9EF", lwd = 0.6)
   barplot(rev(sim_sum$mean_depth_r2), horiz = TRUE, add = TRUE, axes = FALSE, axisnames = FALSE,
@@ -369,7 +369,7 @@ png("bestrankGMF/man/figures/coda_benchmark.png", width = 1850, height = 740, re
 draw_coda_summary()
 dev.off()
 
-cairo_pdf("bestrankGMF-paper/source/fig_coda_benchmark.pdf", width = 7.16, height = 2.75, pointsize = 8.5)
+cairo_pdf("benchmarks/results/fig_coda_benchmark.pdf", width = 7.16, height = 2.75, pointsize = 8.5)
 draw_coda_summary()
 dev.off()
 

@@ -1,8 +1,8 @@
 "method","mean_zeros_pct","exact_rank_rate","median_k","mean_subspace_r2","sd_subspace_r2","mean_depth_r2","median_sec"
-"NB2 Compositional GMF",63.8,90,3,0.9757,0.0029,0.0566,0.885
-"Poisson (Multinomial) GMF",63.8,0,8,0.9613,0.0077,0.057,0.64
-"CLR-PCA (delta=1)",63.8,0,8.5,0.8568,0.0284,0.122,0.015
+"NB2 Compositional GMF",63.8,90,3,0.9757,0.0029,0.0566,0.835
+"Poisson (Multinomial) GMF",63.8,0,8,0.9613,0.0077,0.057,0.585
+"CLR-PCA (delta=1)",63.8,0,8.5,0.8568,0.0284,0.122,0.005
 "ILR-PCA (delta=0.5)",63.8,0,6,0.8866,0.0178,0.1008,0.02
-"CLR-PCA (delta=0.01)",63.8,0,4,0.9236,0.0089,0.0632,0.005
-"CAC-PCA (Zhang 2024)",63.8,0,12,0.9242,0.0185,0.0521,0.01
-"Bray-Curtis PCoA (k=3)",63.8,NA,3,0.8959,0.0359,0.0614,0
+"CLR-PCA (delta=0.01)",63.8,0,4,0.9236,0.0089,0.0632,0.01
+"CAC-PCA (Zhang 2024)",63.8,0,12,0.9242,0.0185,0.0521,0
+"Bray-Curtis PCoA (k=3)",63.8,NA,3,0.8959,0.0359,0.0614,0.005

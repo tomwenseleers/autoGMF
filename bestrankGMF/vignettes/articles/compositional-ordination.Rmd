@@ -27,6 +27,20 @@ $$\mu = h(\eta), \qquad \eta = O + \underbrace{\mathbf{1}_n \alpha^\top}_{\textt
 | `row_intercept = TRUE` (`center = "rows"`) | Row-centred PCA | Sample-specific size / depth factors $\beta_i$ |
 | `row_intercept = TRUE, column_intercept = TRUE` (`center = "both"`) | Double-centred PCA / AMMI | **Exact Multinomial / Compositional GLM-PCA (zero pseudocounts)** |
 
+### What happens to `scale = TRUE`, library size and feature-specific noise outside Gaussian PCA?
+
+`scale = TRUE` (correlation PCA) is only available for signed Gaussian identity models. Dividing a column of counts or 0/1 data by its standard deviation would destroy the integer support and break the mean–variance relation ($\mathrm{Var}(Y_{ij}) = \mu_{ij}$ for Poisson, $\mu_{ij} + \mu_{ij}^2/\theta$ for NB2, $\mu_{ij}(1-\mu_{ij})$ for Bernoulli). With a log link the same goals are reached in a different way:
+
+| Goal | Gaussian identity | Log-link Poisson / NB2 / Gamma |
+|---|---|---|
+| Put features measured in different units on a common footing | `column_intercept = TRUE, scale = TRUE` | `column_intercept = TRUE`: a multiplicative unit $c_j$ becomes an additive $\log c_j$ that $\alpha_j$ absorbs exactly |
+| Remove sample size / sequencing depth / dilution | `row_intercept = TRUE` | **Known size factor** (raw totals $N_i$, DESeq2 median-of-ratios, TMM, scran): `offset = matrix(log(s_i), n, p)`. **Unknown or composition-distorted depth**: `row_intercept = TRUE` estimates $\beta_i$ by maximum likelihood (exact multinomial under Poisson) |
+| Features with different noise levels | Standardising columns | Handled by the variance function itself (counts with larger means already get larger variances); NB2 adds a common overdispersion $\theta$ |
+
+Under `Gamma("log")` the deviance $2\{(y-\mu)/\mu - \log(y/\mu)\}$ is unchanged when any row or column is multiplied by a positive constant, so with both intercepts the fit is exactly invariant to row and column scaling. For identity-link NMF (`poisson("identity")`, `nonnegative = TRUE`), sample depth is absorbed in the row norms of $U$ and no offset is needed.
+
+For RNA-seq or scRNA-seq counts, a typical call is therefore either `bestrankGMF(Y, gmf_nb(), column_intercept = TRUE, offset = log(sizeFactors) %o% rep(1, ncol(Y)))` when you trust external size factors, or `bestrankGMF(Y, gmf_nb(), column_intercept = TRUE, row_intercept = TRUE)` to estimate them jointly with the latent factors (equivalent to the multinomial GLM-PCA of Townes et al., 2019, when using `poisson("log")`).
+
 ### Why `row_intercept = TRUE, column_intercept = TRUE` Gives Exact Multinomial Compositional PCA
 
 Consider $n$ microbial samples drawn from a Multinomial distribution $Y_i \sim \mathrm{Multinomial}(N_i, \pi_i)$ whose latent log-compositions lie in a low-rank Aitchison subspace $\log \pi_{ij} = \text{const}_i + \alpha_j + \sum_{d=1}^k u_{id} v_{jd}$. By **Baker's (1994) / Palmgren's (1981) exact Poisson–Multinomial equivalence**, maximising the exact multinomial log-likelihood is mathematically identical to fitting `bestrankGMF(Y, family = poisson("log"), row_intercept = TRUE, column_intercept = TRUE)`:
@@ -70,13 +84,13 @@ We simulated 10 replicates of $120 \times 250$ overdispersed compositional count
 
 | Method | Exact Rank Rate ($k_0 = 3$) | Median $\hat{k}$ | Latent CLR Subspace $R^2$ ($\pm$ SD) | Spurious Depth Leakage $R^2$ (Axes 1–2 vs $\log N$) | Median Time (s) |
 |---|---:|---:|---:|---:|---:|
-| **NB2 Compositional GMF (`row_intercept = TRUE, column_intercept = TRUE`)** | **90%** | **3.0** | **0.9757** ($\pm 0.0029$) | **0.0566** | 0.92 |
-| Poisson (Multinomial) GMF (`row_intercept = TRUE, column_intercept = TRUE`) | 0% | 8.0 | 0.9613 ($\pm 0.0077$) | 0.0570 | 0.67 |
+| **NB2 Compositional GMF (`row_intercept = TRUE, column_intercept = TRUE`)** | **90%** | **3.0** | **0.9757** ($\pm 0.0029$) | **0.0566** | 0.84 |
+| Poisson (Multinomial) GMF (`row_intercept = TRUE, column_intercept = TRUE`) | 0% | 8.0 | 0.9613 ($\pm 0.0077$) | 0.0570 | 0.59 |
 | CLR-PCA ($\delta = 0.01$) + GD | 0% | 4.0 | 0.9236 ($\pm 0.0089$) | 0.0632 | 0.01 |
-| CAC-PCA (Zhang et al., 2024) + GD | 0% | 12.0 | 0.9242 ($\pm 0.0185$) | 0.0521 | 0.01 |
-| Bray–Curtis PCoA (oracle $k = 3$) | — | 3.0 | 0.8959 ($\pm 0.0359$) | 0.0614 | 0.01 |
+| CAC-PCA (Zhang et al., 2024) + GD | 0% | 12.0 | 0.9242 ($\pm 0.0185$) | 0.0521 | <0.01 |
+| Bray–Curtis PCoA (oracle $k = 3$) | — | 3.0 | 0.8959 ($\pm 0.0359$) | 0.0614 | <0.01 |
 | ILR-PCA ($\delta = 0.5$) + GD | 0% | 6.0 | 0.8866 ($\pm 0.0178$) | 0.1008 | 0.02 |
-| CLR-PCA ($\delta = 1.0$) + GD | 0% | 8.5 | 0.8568 ($\pm 0.0284$) | 0.1220 | 0.01 |
+| CLR-PCA ($\delta = 1.0$) + GD | 0% | 8.5 | 0.8568 ($\pm 0.0284$) | 0.1220 | <0.01 |
 
 ![Overdispersed compositional simulation: latent CLR subspace recovery and sequencing-depth confounding](../reference/figures/coda_benchmark.png)
 
@@ -94,19 +108,19 @@ We next benchmarked two public 16S rRNA datasets (with raw integer counts restor
 
 | Dataset | Method | $\hat{k}$ | Body-Site 5-NN Acc. (2D) | Silhouette (2D) | Depth Confounding $R^2$ | Runtime (s) |
 |---|---|---:|---:|---:|---:|---:|
-| HMP `diverse.16S` | **NB2 Compositional GMF** | **10** | **98.8%** | 0.660 | **0.184** | 15.53 |
-| HMP `diverse.16S` | CLR-PCA ($\delta = 1$) | 10 | 98.8% | 0.652 | 0.133 | 0.05 |
+| HMP `diverse.16S` | **NB2 Compositional GMF** | **10** | **98.8%** | 0.660 | **0.184** | 13.53 |
+| HMP `diverse.16S` | CLR-PCA ($\delta = 1$) | 10 | 98.8% | 0.652 | 0.133 | 0.03 |
 | HMP `diverse.16S` | CLR-PCA ($\delta = 0.01$) | 10 | 98.8% | 0.711 | 0.164 | 0.05 |
-| HMP `diverse.16S` | CAC-PCA (Zhang et al., 2024) | 10 | 98.1% | 0.807 | 0.210 | 0.03 |
-| HMP `diverse.16S` | Bray–Curtis PCoA | — | 98.1% | 0.794 | 0.230 | 0.13 |
-| HMP `diverse.16S` | Bray–Curtis NMDS | — | 98.8% | 0.728 | 0.250 | 1.02 |
-| `Koren.16S` | **NB2 Compositional GMF** | **4** | **100.0%** | 0.729 | **0.382** | 1.00 |
+| HMP `diverse.16S` | CAC-PCA (Zhang et al., 2024) | 10 | 98.1% | 0.807 | 0.210 | 0.05 |
+| HMP `diverse.16S` | Bray–Curtis PCoA | — | 98.1% | 0.794 | 0.230 | 0.10 |
+| HMP `diverse.16S` | Bray–Curtis NMDS | — | 98.8% | 0.728 | 0.250 | 0.98 |
+| `Koren.16S` | **NB2 Compositional GMF** | **4** | **100.0%** | 0.729 | **0.382** | 1.01 |
 | `Koren.16S` | CLR-PCA ($\delta = 1$) | 5 | 100.0% | 0.822 | 0.577 | 0.02 |
 | `Koren.16S` | CLR-PCA ($\delta = 0.01$) | 5 | 100.0% | 0.841 | 0.490 | 0.02 |
 | `Koren.16S` | CAC-PCA (Zhang et al., 2024) | 6 | 100.0% | 0.862 | 0.383 | 0.02 |
-| `Koren.16S` | Bray–Curtis PCoA / NMDS | — | 100.0% | 0.861 / 0.879 | 0.386 / 0.349 | 0.01 / 0.07 |
+| `Koren.16S` | Bray–Curtis PCoA / NMDS | — | 100.0% | 0.861 / 0.879 | 0.386 / 0.349 | 0.03 / 0.10 |
 
-On `Koren.16S`, NB2 Compositional GMF achieves **100.0% body-site separation** in `1.00 s` at the most parsimonious rank ($k = 4$) while cutting library-size confounding from $R^2 = 0.577$ (CLR $\delta = 1$) down to $0.382$. On HMP `diverse.16S`, it achieves **98.8% 5-NN accuracy** with lower depth confounding ($0.184$) than CAC-PCA ($0.210$), Bray–Curtis PCoA ($0.230$), and NMDS ($0.250$)—without tuning a single pseudocount—and directly yields interpretable genus-level CLR biplot loadings identifying hallmark commensals for every body site (*Propionibacterium* / *Staphylococcus* / *Corynebacterium* on skin, *Bacteroides* / *Ruminococcaceae* in stool, *Prevotella* / *Streptococcus* / *Fusobacterium* in subgingival plaque):
+On `Koren.16S`, NB2 Compositional GMF achieves **100.0% body-site separation** in `1.01 s` at the most parsimonious rank ($k = 4$) while cutting library-size confounding from $R^2 = 0.577$ (CLR $\delta = 1$) down to $0.382$. On HMP `diverse.16S`, it achieves **98.8% 5-NN accuracy** with lower depth confounding ($0.184$) than CAC-PCA ($0.210$), Bray–Curtis PCoA ($0.230$), and NMDS ($0.250$)—without tuning a single pseudocount—and directly yields interpretable genus-level CLR biplot loadings identifying hallmark commensals for every body site (*Propionibacterium* / *Staphylococcus* / *Corynebacterium* on skin, *Bacteroides* / *Ruminococcaceae* in stool, *Prevotella* / *Streptococcus* / *Fusobacterium* in subgingival plaque):
 
 ![HMP 16S NB2 Compositional GMF ordplot biplot](../reference/figures/hmp_nb2_ordplot.png)
 
