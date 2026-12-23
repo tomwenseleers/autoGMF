@@ -2,48 +2,9 @@
 % Please edit documentation in R/gmf.R
 \name{gmf}
 \alias{gmf}
-\alias{bestrankGMF}
 \title{Unified Generalised Exponential-Family Matrix Factorisation with Automatic Rank Selection}
 \usage{
 gmf(
-  y,
-  family = gaussian(),
-  nonnegative = FALSE,
-  sparse = FALSE,
-  max_rank = NULL,
-  intercept = NULL,
-  offset = NULL,
-  trials = 1,
-  dispersion = NULL,
-  ic = c("prediction", "support", "fgd", "chen_li"),
-  X = NULL,
-  Z = NULL,
-  alpha = 0.05,
-  ordered = FALSE,
-  scope = c("local", "global"),
-  radius = 40L,
-  null_draws = 0L,
-  blocks = NULL,
-  permutations = 39L,
-  sweeps = if (ordered) 10L else if (nonnegative && !any(.parse_sparse(sparse))) 12L else
-    6L,
-  cycles = 2L,
-  anchors = 3L,
-  rounds = 1L,
-  init = NULL,
-  tol = 1e-06,
-  column_intercept = FALSE,
-  row_intercept = FALSE,
-  center = NULL,
-  scale = FALSE,
-  materialize = NULL,
-  compiled = TRUE,
-  bounds = NULL,
-  peak_cutoff = 6,
-  ncores = NULL
-)
-
-bestrankGMF(
   y,
   family = gaussian(),
   nonnegative = FALSE,

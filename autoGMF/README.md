@@ -19,7 +19,7 @@ install.packages(c("remotes", "RSpectra"))
 remotes::install_github("tomwenseleers/autoGMF", subdir = "autoGMF")
 ```
 
-Users of `bestrankGMF` can switch to `library(autoGMF)` and `gmf()`. The old fitting function is retained as an alias. Refit previously serialised models to obtain current metadata and validation behaviour.
+Users of `bestrankGMF` can switch to `library(autoGMF)` and `gmf()`. Refit previously serialised models to obtain current metadata and validation behaviour.
 
 ## A reproducible example
 

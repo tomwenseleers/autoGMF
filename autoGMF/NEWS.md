@@ -4,7 +4,7 @@
 * Count likelihood bounds now allow for rounding in the score near separation. A binomial group without a finite fitted logit can use the conservative saturated bound even when the computed score rounds to zero.
 * `null = "subspace"` allows free amplitudes and nuisance covariates in log-Poisson, logit-binomial and log-negative-binomial deletion tests. `method` reports a conservative fallback if the likelihood cannot be certified. Response standardisation now allows a separate Gaussian validation variance per column.
 * Added a molecular profile benchmark, entry masking examples and an independent Gaussian rank experiment. The paper separates prediction, support selection and tests of specified nulls.
-* Renamed `bestrankGMF` to `autoGMF`. Use `gmf()` to fit a model. The previous fitter name remains available as an alias.
+* Renamed `bestrankGMF` to `autoGMF`. Use `gmf()` to fit a model. The previous fitter name has been removed.
 * Use `validate_terms()` on independent observations with `control = "FWER"` for weighted Bonferroni or `control = "FDR"` for weighted e-BH. Signed deletion gains accompany likelihood-ratio evidence. Composite nulls use a likelihood supremum or an upper bound. Quasi-likelihood fits provide descriptive results.
 * Added `validate_rank()` for Gaussian rank caps with optional regression and nuisance designs. See the validation vignette for assumptions.
 * Deletion tests now support independent missing-cell masks and replacement offsets. The signed gain and simple log ratio retain their original meaning.

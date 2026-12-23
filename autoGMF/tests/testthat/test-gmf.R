@@ -2,7 +2,8 @@ test_that("a single Bernoulli contrast has an exact null expectation of one", {
     p0 <- .1
     p1 <- .99
     delta <- qlogis(p1)-qlogis(p0)
-    expect_identical(gmf,bestrankGMF)
+    expect_false("bestrankGMF" %in% getNamespaceExports("autoGMF"))
+    expect_false(exists("bestrankGMF", asNamespace("autoGMF"), inherits = FALSE))
     obj <- structure(list(k=1L, family=binomial(), U=matrix(c(1,0)),
         V=matrix(c(delta,0)), a=0, offset=qlogis(p0), dispersion=1),
         class="autoGMF")

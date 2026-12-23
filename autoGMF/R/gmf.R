@@ -662,7 +662,3 @@ print.autoGMF <- function(x,...) {
   if(isTRUE(x$cap_reached))cat("Search ceiling reached. Check max_rank.\n")
   invisible(x)
 }
-
-#' @rdname gmf
-#' @export
-bestrankGMF <- gmf
