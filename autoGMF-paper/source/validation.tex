@@ -24,7 +24,7 @@ Let $N$ be the number of observed coordinates. For homoscedastic Gaussian data w
 \end{equation}
 For $N>0$ the limit at $R_0=0$ is $-\infty$. Any lower bound on $R_0$ is conservative. Known relative standard deviations can be divided out of both densities. Empirical column standard deviations need not measure relative error. After training-based standardisation we therefore allow each column its own variance and, in subspace tests, its own amplitudes.
 
-For a subspace null, project the deletion residual away from the span of the vectorised surviving terms and any allowed nuisance directions. A numerically singular solve can use the saturated bound $R_0=0$. Row conditioning instead changes the sample space. Project both residuals and any free columns away from whitened row constants, subtracting one dimension per observed row from $N$. With no contrasts left, $E=1$. Maximising over coefficients does not reduce $N$.
+For a subspace null, project the deletion residual away from the span of the vectorised surviving terms and any allowed nuisance directions. If the solve is singular, retain squared residuals where every free direction vanishes and bound the rest by zero. Row conditioning instead changes the sample space. Project both residuals and any free columns away from whitened row constants, subtracting one dimension per observed row from $N$. With no contrasts left, $E=1$. Maximising over coefficients does not reduce $N$.
 
 For a rank cap $r$, subtract the specified baseline and project out any free nuisance covariates. If $d_i$ are the remaining singular values in decreasing order, $R_0=\sum_{i>r}d_i^2$ by \citet{ey}. The numerator remains a density for all observations. Freezing unknown nuisance effects instead would test a narrower hypothesis.
 
@@ -50,6 +50,6 @@ For log-Poisson, logit-binomial and log-negative-binomial models at fixed size, 
 \[
   \ell(h)-\ell(0)\leq g^\top h-m\|h\|_2^2/2 .
 \]
-When $\|g\|_2<m/2$, the whole boundary is worse than the centre. Concavity excludes a better point outside. The maximum is bounded by $\ell(0)+\|g\|_2^2/(2m)$. Without a certificate we use the saturated density.
+When $\|g\|_2<m/2$, the whole boundary is worse than the centre. Concavity excludes a better point outside. The maximum is bounded by $\ell(0)+\|g\|_2^2/(2m)$. If this fails, we saturate only the varying cells. Cells with zero rows in the free design contribute a constant log likelihood at fixed size, so their sum passes unchanged through the supremum.
 
 For unknown size, $h_y''(t)=-(y-\mu)^2/[(t+y)(t+\mu)^2]\leq0$. Thus $h_y(t)\geq\min(1,t/a)h_y(a)$ for any $a>0$. Subtracting the certified bound at the anchor from the saturated log likelihood gives a lower bound on loss for every allowed mean. Use the strongest of these lower bounds at the left endpoint of each size interval and the saturated log likelihood at the right.
