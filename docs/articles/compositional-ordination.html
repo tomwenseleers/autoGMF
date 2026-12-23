@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Compositional Data Analysis, Ordination Guide &amp; Plotting • bestrankGMF</title>
+<title>Compositional Data Analysis, Ordination Guide &amp; Plotting • autoGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
+<link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Compositional Data Analysis, Ordination Guide &amp; Plotting">
@@ -22,9 +22,9 @@
 
     <nav class="navbar navbar-expand-lg fixed-top bg-dark" data-bs-theme="dark" aria-label="Site navigation"><div class="container">
 
-    <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
+    <a class="navbar-brand me-2" href="../index.html">autoGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -37,6 +37,7 @@
 <li class="active nav-item"><a class="nav-link" href="../articles/compositional-ordination.html">CoDA &amp; Ordination</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/validation.html">Inference</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul>
@@ -44,7 +45,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/tomwenseleers/bestrankGMF/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/tomwenseleers/autoGMF/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -59,42 +60,26 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Compositional Data Analysis, Ordination Guide &amp; Plotting</h1>
-            
-      
-      <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/vignettes/articles/compositional-ordination.Rmd" class="external-link"><code>vignettes/articles/compositional-ordination.Rmd</code></a></small>
+
+
+      <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF/vignettes/articles/compositional-ordination.Rmd" class="external-link"><code>vignettes/articles/compositional-ordination.Rmd</code></a></small>
       <div class="d-none name"><code>compositional-ordination.Rmd</code></div>
     </div>
 
-    
-    
-<p>High-throughput microbiome sequencing (16S rRNA, shotgun
-metagenomics), single-cell transcriptomics, and metabolomics produce
-sparse, overdispersed <strong>compositional</strong> count matrices
-whose row totals (<span class="math inline">N_i = \sum_{j=1}^p
-Y_{ij}</span>) reflect arbitrary sequencing depth or sample dilution
-rather than absolute biological load. Traditional compositional data
-analysis (CoDA) pipelines add a pseudocount <span class="math inline">\delta &gt; 0</span>, apply an Aitchison centred
-log-ratio (<code>CLR</code>) or isometric log-ratio (<code>ILR</code>)
-transformation—or a variance-stabilising contrast such as the Centered
-Arcsine Contrast (<code>CAC</code>; Zhang et al., 2024)—and run ordinary
-Gaussian PCA.</p>
-<p>This article explains how <code>bestrankGMF</code> replaces ad-hoc
-pseudocount transformations with <strong>exact scale-invariant
-compositional exponential-family factorisation</strong>
-(<code>row_intercept = TRUE, column_intercept = TRUE</code>), maps our
-ecosystem onto classical ordination suites (PC-ORD and
-<code>ggord</code>), benchmarks performance on simulated and real Human
-Microbiome Project 16S datasets, and demonstrates
-<code>ggplot2</code>-based <code><a href="../reference/ordplot.html">ordplot()</a></code> visualisation.</p>
-<hr>
+
+
+<p>An amplicon table records the number of reads assigned to each taxon.
+A row with twice as many reads can reflect sequencing depth, biological
+abundance or both. To study relative abundance we need to state what we
+learn from the total. The following examples compare a count likelihood,
+log-ratio analysis of positive compositions and Gaussian analysis of
+transformed proportions.</p>
 <div class="section level2">
-<h2 id="row-column-intercepts-mapping-gaussian-pca-to-compositional-glm-pca">1. Row &amp; Column Intercepts: Mapping Gaussian PCA to
-Compositional GLM-PCA<a class="anchor" aria-label="anchor" href="#row-column-intercepts-mapping-gaussian-pca-to-compositional-glm-pca"></a>
+<h2 id="intercepts-and-the-observation-scale">Intercepts and the observation scale<a class="anchor" aria-label="anchor" href="#intercepts-and-the-observation-scale"></a>
 </h2>
-<p>In <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code>, the explicit arguments
-<code>column_intercept</code> and <code>row_intercept</code> replace the
-Gaussian-only mental model of <code>center = TRUE/FALSE</code> (which
-remains supported as a backward-compatible alias):</p>
+<p>Write <span class="math inline">Y</span> for the matrix of samples by
+features. The inverse link <span class="math inline">h</span> converts a
+linear predictor to a fitted mean.</p>
 <p><span class="math display">\mu = h(\eta), \qquad \eta = O +
 \underbrace{\mathbf{1}_n \alpha^\top}_{\texttt{column\_intercept}} +
 \underbrace{\beta \mathbf{1}_p^\top}_{\texttt{row\_intercept}} + X
@@ -140,273 +125,114 @@ PCA)</td>
 <code>row_intercept = TRUE, column_intercept = TRUE</code>
 (<code>center = "both"</code>)</td>
 <td>Double-centred PCA / AMMI</td>
-<td><strong>Exact Multinomial / Compositional GLM-PCA (zero
-pseudocounts)</strong></td>
+<td>Log-linear mean with sample and feature baselines</td>
 </tr>
 </tbody>
 </table>
+<p>Here <span class="math inline">O</span> is a known offset, <span class="math inline">X</span> and <span class="math inline">Z</span>
+contain measured sample and feature characteristics, and <span class="math inline">UV^\top</span> is the part to be learned. For
+counts, use the integer observations. Dividing by a sample standard
+deviation would change their sampling law. With an external exposure
+vector <code>s</code> one possible fit is</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">Y</span>, family <span class="op">=</span> <span class="fu"><a href="../reference/gmf_nb.html">gmf_nb</a></span><span class="op">(</span><span class="op">)</span>, column_intercept <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>           offset <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="va">s</span><span class="op">)</span> <span class="op"><a href="https://rdrr.io/r/base/outer.html" class="external-link">%o%</a></span> <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">ncol</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span></code></pre></div>
+<p>An exposure measured independently has a different interpretation
+from a total calculated from the response. A fitted row intercept can
+absorb differences in total abundance, but precludes separating a common
+change across features from a change in sampling effort without extra
+information.</p>
 <div class="section level3">
-<h3 id="what-happens-to-scale-true-library-size-and-feature-specific-noise-outside-gaussian-pca">What happens to <code>scale = TRUE</code>, library size and
-feature-specific noise outside Gaussian PCA?<a class="anchor" aria-label="anchor" href="#what-happens-to-scale-true-library-size-and-feature-specific-noise-outside-gaussian-pca"></a>
+<h3 id="conditioning-on-the-total">Conditioning on the total<a class="anchor" aria-label="anchor" href="#conditioning-on-the-total"></a>
 </h3>
-<p><code>scale = TRUE</code> (correlation PCA) is only available for
-signed Gaussian identity models. Dividing a column of counts or 0/1 data
-by its standard deviation would destroy the integer support and break
-the mean–variance relation (<span class="math inline">\mathrm{Var}(Y_{ij}) = \mu_{ij}</span> for Poisson,
-<span class="math inline">\mu_{ij} + \mu_{ij}^2/\theta</span> for NB2,
-<span class="math inline">\mu_{ij}(1-\mu_{ij})</span> for Bernoulli).
-With a log link the same goals are reached in a different way:</p>
+<p>Suppose independent Poisson cells have means <span class="math inline">\mu_{ij}=\exp(\beta_i+\zeta_{ij})</span>. With <span class="math inline">N_i=\sum_j Y_{ij}&gt;0</span>, maximising over the
+sample intercept gives <span class="math display">
+\exp(\widehat\beta_i)=N_i/\sum_j\exp(\zeta_{ij}),\qquad
+\pi_{ij}=\frac{\exp(\zeta_{ij})}{\sum_l\exp(\zeta_{il})}.
+</span> The remaining log likelihood, up to data-only terms, is <span class="math inline">\sum_{ij}Y_{ij}\log\pi_{ij}</span>. This is
+precisely the multinomial likelihood conditional on the totals. A
+zero-total row contributes no information about its composition. The
+likelihood identity does not ensure that an iterative low-rank optimiser
+finds a global optimum.</p>
+<p>For fixed <span class="math inline">\zeta</span>, the common
+multiplier <span class="math inline">\exp(\beta_i)</span> cancels on
+normalisation. <strong>Changing a row total can change a refitted
+composition.</strong> If the model forces two samples to share one
+composition, counts <span class="math inline">(9,1)</span> and <span class="math inline">(1,9)</span> imply fitted proportions <span class="math inline">(0.5,0.5)</span>. Doubling the first sample changes
+them to <span class="math inline">(19/30,11/30)</span>. The larger
+sample now carries more information. With a fixed rank and independent
+observations the same weighting appears in the conditional log
+likelihood.</p>
+<p>Negative-binomial counts allow extra variation. Normalising their
+fitted means is useful, although the Poisson conditional argument
+generally does not carry over. For strictly positive continuous data the
+Gamma deviance depends on <span class="math inline">y/\mu</span>, so
+scaling both by a common positive number leaves the deviance unchanged.
+Row and column intercepts can absorb such changes on the log scale.</p>
+</div>
+<div class="section level3">
+<h3 id="choosing-an-ordination">Choosing an ordination<a class="anchor" aria-label="anchor" href="#choosing-an-ordination"></a>
+</h3>
 <table class="table">
 <colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
+<col width="50%">
+<col width="50%">
 </colgroup>
 <thead><tr class="header">
-<th>Goal</th>
-<th>Gaussian identity</th>
-<th>Log-link Poisson / NB2 / Gamma</th>
+<th>Scientific aim</th>
+<th>One possible analysis</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td>Put features measured in different units on a common footing</td>
-<td><code>column_intercept = TRUE, scale = TRUE</code></td>
+<td>Variation across continuous features</td>
 <td>
-<code>column_intercept = TRUE</code>: a multiplicative unit <span class="math inline">c_j</span> becomes an additive <span class="math inline">\log c_j</span> that <span class="math inline">\alpha_j</span> absorbs exactly</td>
+<code>gmf(Y, center = TRUE)</code> for covariance PCA, with
+<code>scale = TRUE</code> for correlation PCA</td>
 </tr>
 <tr class="even">
-<td>Remove sample size / sequencing depth / dilution</td>
-<td><code>row_intercept = TRUE</code></td>
+<td>Positive compositions</td>
 <td>
-<strong>Known size factor</strong> (raw totals <span class="math inline">N_i</span>, DESeq2 median-of-ratios, TMM, scran):
-<code>offset = matrix(log(s_i), n, p)</code>. <strong>Unknown or
-composition-distorted depth</strong>: <code>row_intercept = TRUE</code>
-estimates <span class="math inline">\beta_i</span> by maximum likelihood
-(exact multinomial under Poisson)</td>
+<code>gmf(coda_transform(P, "ilr"), center = TRUE)</code> in <span class="math inline">p-1</span> orthonormal log-ratio coordinates</td>
 </tr>
 <tr class="odd">
-<td>Features with different noise levels</td>
-<td>Standardising columns</td>
-<td>Handled by the variance function itself (counts with larger means
-already get larger variances); NB2 adds a common overdispersion <span class="math inline">\theta</span>
-</td>
+<td>Relative sequence counts</td>
+<td><code>gmf(Y, family = poisson("log"), column_intercept = TRUE, row_intercept = TRUE)</code></td>
+</tr>
+<tr class="even">
+<td>Overdispersed counts</td>
+<td>Fit a negative-binomial mean model with <code><a href="../reference/gmf_nb.html">gmf_nb()</a></code> and
+inspect sensitivity to depth and dispersion</td>
+</tr>
+<tr class="odd">
+<td>Binary measurements</td>
+<td>
+<code>gmf(Y, family = binomial(), column_intercept = TRUE)</code>
+for a low-rank logit matrix</td>
+</tr>
+<tr class="even">
+<td>Several responses related to predictors</td>
+<td>
+<code>autoGRRR::grrr(Y, X, W = W)</code> with measured adjustment
+variables</td>
 </tr>
 </tbody>
 </table>
-<p>Under <code>Gamma("log")</code> the deviance <span class="math inline">2\{(y-\mu)/\mu - \log(y/\mu)\}</span> is unchanged
-when any row or column is multiplied by a positive constant, so with
-both intercepts the fit is exactly invariant to row and column scaling.
-For identity-link NMF (<code>poisson("identity")</code>,
-<code>nonnegative = TRUE</code>), sample depth is absorbed in the row
-norms of <span class="math inline">U</span> and no offset is needed.</p>
-<p>For RNA-seq or scRNA-seq counts, a typical call is therefore either
-<code>bestrankGMF(Y, gmf_nb(), column_intercept = TRUE, offset = log(sizeFactors) %o% rep(1, ncol(Y)))</code>
-when you trust external size factors, or
-<code>bestrankGMF(Y, gmf_nb(), column_intercept = TRUE, row_intercept = TRUE)</code>
-to estimate them jointly with the latent factors (equivalent to the
-multinomial GLM-PCA of Townes et al., 2019, when using
-<code>poisson("log")</code>).</p>
-</div>
-<div class="section level3">
-<h3 id="why-row_intercept-true-column_intercept-true-gives-exact-multinomial-compositional-pca">Why <code>row_intercept = TRUE, column_intercept = TRUE</code> Gives
-Exact Multinomial Compositional PCA<a class="anchor" aria-label="anchor" href="#why-row_intercept-true-column_intercept-true-gives-exact-multinomial-compositional-pca"></a>
-</h3>
-<p>Consider <span class="math inline">n</span> microbial samples drawn
-from a Multinomial distribution <span class="math inline">Y_i \sim
-\mathrm{Multinomial}(N_i, \pi_i)</span> whose latent log-compositions
-lie in a low-rank Aitchison subspace <span class="math inline">\log
-\pi_{ij} = \text{const}_i + \alpha_j + \sum_{d=1}^k u_{id}
-v_{jd}</span>. By <strong>Baker’s (1994) / Palmgren’s (1981) exact
-Poisson–Multinomial equivalence</strong>, maximising the exact
-multinomial log-likelihood is mathematically identical to fitting
-<code>bestrankGMF(Y, family = poisson("log"), row_intercept = TRUE, column_intercept = TRUE)</code>:</p>
-<ol style="list-style-type: decimal">
-<li>
-<strong>Exact row-sum conservation:</strong> At the MLE, the free
-sample intercept <span class="math inline">\beta_i</span> enforces <span class="math inline">\sum_{j=1}^p \hat{\mu}_{ij} = N_i</span>
-identically, so <code>fitted_compositions(fit)</code> (<span class="math inline">\hat{\pi}_{ij} = \hat{\mu}_{ij}/N_i</span>) equals
-the exact multinomial MLE.</li>
-<li>
-<strong>Exact scale invariance (CoDA axiom):</strong> Rescaling
-sample <span class="math inline">i</span> by any constant <span class="math inline">c_i &gt; 0</span> shifts only <span class="math inline">\hat{\beta}_i \mapsto \hat{\beta}_i + \log
-c_i</span> without altering latent scores, loadings, or fitted
-compositions.</li>
-<li>
-<strong>Zero pseudocounts &amp; exact count Fisher
-weighting:</strong> Sampling zeros (<span class="math inline">Y_{ij} =
-0</span>) enter the log-likelihood natively without any arbitrary <span class="math inline">\delta</span>, and shallow samples receive
-proportionally lower Fisher weight than deep samples.</li>
-<li>
-<strong>Automatic zero-sum CLR gauge:</strong> Because
-<code>bestrankGMF</code> projects dense loadings orthogonally to the
-row-intercept basis <span class="math inline">\mathbf{1}_p</span>,
-<code>fit$V</code> (and <code>clr_loadings(fit)</code>) automatically
-satisfies <span class="math inline">\sum_{j=1}^p v_{jd} = 0</span>,
-giving direct Aitchison log-ratio contrasts.</li>
-<li>
-<strong>Biological overdispersion &amp; continuous
-intensities:</strong> Replacing <code>poisson("log")</code> with
-<code>gmf_nb(link = "log")</code> accommodates strong biological
-overdispersion (Dirichlet–Multinomial-like microbiome counts); replacing
-it with <code>Gamma("log")</code> handles strictly positive continuous
-intensities (e.g. unclosed GC–MS peak areas) under exact dilution
-invariance and constant-CV noise.</li>
-</ol>
-<p>For pre-closed continuous simplex data where raw counts are
-unavailable (such as geochemical percentages),
-<code>coda_transform(P, method = "ilr")</code> maps <span class="math inline">P \in \Delta^{p-1}</span> isometrically into
-full-rank <span class="math inline">\mathbb{R}^{n \times (p-1)}</span>,
-avoiding the redundant zero-sum rank deficiency of CLR so Gavish–Donoho
-and Wishart rank calibration operate on the exact ambient dimension
-<span class="math inline">p - 1</span>.</p>
-<hr>
+<p>A log-linear model for counts and correspondence analysis use
+different losses. Similarly, fitting separate logits to disjunctive
+indicators can produce probabilities that do not sum to one within a
+question. For one categorical response with predictors,
+<code><a href="https://rdrr.io/pkg/autoGRRR/man/grda_multinom.html" class="external-link">autoGRRR::grda_multinom()</a></code> fits the coupled probabilities.
+For distances, see <code><a href="https://rdrr.io/pkg/autoGRRR/man/grda_dbrda.html" class="external-link">autoGRRR::grda_dbrda()</a></code> and its details
+on negative eigenvalues.</p>
+<p>For a new independent replicate, see the <a href="https://tomwenseleers.github.io/autoGMF/articles/validation.html">validation
+guide</a> for the conditional Poisson option and the assumptions needed
+to test a deletion.</p>
 </div>
 </div>
 <div class="section level2">
-<h2 id="ordination-methods-coverage-guide-pc-ord-ggord">2. Ordination Methods Coverage Guide (PC-ORD &amp;
-<code>ggord</code>)<a class="anchor" aria-label="anchor" href="#ordination-methods-coverage-guide-pc-ord-ggord"></a>
+<h2 id="compositional-microbiome-benchmarks">2. Compositional Microbiome Benchmarks<a class="anchor" aria-label="anchor" href="#compositional-microbiome-benchmarks"></a>
 </h2>
-<p>The table below maps classical ordination methods from
-<strong>PC-ORD</strong> and <strong><code>ggord</code></strong> onto the
-<code>bestrankGMF</code> + <code>bestrankGRDA</code> +
-<code>L0glm</code> ecosystem—distinguishing what is covered directly,
-what is superseded by a more principled likelihood model, and what
-remains outside scope.</p>
-<table class="table">
-<colgroup>
-<col width="33%">
-<col width="33%">
-<col width="33%">
-</colgroup>
-<thead><tr class="header">
-<th>Classical Method (PC-ORD / <code>ggord</code>)</th>
-<th>Status</th>
-<th>Principled Equivalent / Usage</th>
-</tr></thead>
-<tbody>
-<tr class="odd">
-<td>
-<strong>PCA</strong> (<code>prcomp</code>, <code>princomp</code>,
-<code>FactoMineR::PCA</code>, <code>ade4::dudi.pca</code>)</td>
-<td><strong>Directly covered</strong></td>
-<td>
-<code>bestrankGMF(Y, gaussian(), column_intercept = TRUE, scale = ...)</code>
-(matrix-free on sparse <code>dgCMatrix</code>; plus Sparse PCA, Wishart
-null calibration, and Gavish–Donoho rank recovery).</td>
-</tr>
-<tr class="even">
-<td>
-<strong>Redundancy Analysis (RDA)</strong>
-(<code><a href="https://vegandevs.github.io/vegan/reference/cca.html" class="external-link">vegan::rda</a></code>)</td>
-<td><strong>Directly covered</strong></td>
-<td>
-<code>bestrankGRDA(Y, X, W = ..., scale_Y = ...)</code> (covariance,
-correlation, partial, sparse <span class="math inline">q &gt; n</span>,
-Freedman–Lane <code>permute_axes()</code>).</td>
-</tr>
-<tr class="odd">
-<td>
-<strong>Linear Discriminant Analysis (LDA)</strong>
-(<code><a href="https://rdrr.io/pkg/MASS/man/lda.html" class="external-link">MASS::lda</a></code>)</td>
-<td>
-<strong>Directly covered</strong> (<code>bestrankGRDA</code>)</td>
-<td>
-<code>grda_lda(X, group, sparse = ..., ridge_c = ...)</code> — exact
-Fisher, regularised, and sparse LDA via optimal scoring with
-Freedman–Lane permutation axis tests; plus <code>grda_multinom()</code>
-for exact reduced-rank multinomial logistic DA and <code>L0glm</code>
-for full-rank sparse CLR multinomial DA.</td>
-</tr>
-<tr class="even">
-<td><strong>Compositional / Aitchison CLR &amp; ILR PCA /
-CAC-PCA</strong></td>
-<td><strong>Superseded for counts; direct for closed
-simplex</strong></td>
-<td>Use
-<code>bestrankGMF(Y, gmf_nb(), row_intercept = TRUE, column_intercept = TRUE)</code>
-on raw counts (zero pseudocounts, exact scale invariance), or
-<code>bestrankGMF(coda_transform(P, "ilr"), column_intercept = TRUE)</code>
-on pre-closed continuous proportions.</td>
-</tr>
-<tr class="odd">
-<td>
-<strong>Correspondence Analysis (CA / RA)</strong>
-(<code>ade4::dudi.coa</code>, <code>ca::ca</code>)</td>
-<td><strong>Superseded by likelihood model</strong></td>
-<td>
-<code>bestrankGMF(Y, poisson("log") \| gmf_nb(), row_intercept = TRUE, column_intercept = TRUE)</code>
-fits Goodman’s log-linear RC(M) / Poisson–NB2 bilinear model—of which
-chi-square CA is a first-order approximation—without rare-species
-blowup.</td>
-</tr>
-<tr class="even">
-<td>
-<strong>Canonical Correspondence Analysis (CCA)</strong>
-(<code><a href="https://vegandevs.github.io/vegan/reference/cca.html" class="external-link">vegan::cca</a></code>)</td>
-<td><strong>Superseded by likelihood model</strong></td>
-<td>
-<code>bestrankGRDA(Y, X, poisson("log") \| grda_nb(), row_intercept = TRUE)</code>
-(add <code>poly(X, 2)</code> for unimodal Gaussian-curve CQO
-responses).</td>
-</tr>
-<tr class="odd">
-<td>
-<strong>Multiple Correspondence Analysis (MCA)</strong>
-(<code>FactoMineR::MCA</code>, <code><a href="https://rdrr.io/pkg/MASS/man/mca.html" class="external-link">MASS::mca</a></code>,
-<code>ade4::dudi.acm</code>)</td>
-<td><strong>Direct for binary; one-vs-rest for multi-level</strong></td>
-<td>
-<code>bestrankGMF(Y, binomial("logit"), column_intercept = TRUE)</code>
-gives exact Logistic PCA / exploratory MIRT for binary tables (and
-independent one-vs-rest logistic factorisation on disjunctive indicator
-tables <span class="math inline">Z</span>; coupled multi-category
-block-softmax MCA is not yet implemented).</td>
-</tr>
-<tr class="even">
-<td>
-<strong>Distance-based RDA (db-RDA / CAP)</strong>
-(<code><a href="https://vegandevs.github.io/vegan/reference/dbrda.html" class="external-link">vegan::capscale</a></code>, <code><a href="https://vegandevs.github.io/vegan/reference/dbrda.html" class="external-link">vegan::dbrda</a></code>)</td>
-<td>
-<strong>Covered via helper</strong> (<code>bestrankGRDA</code>)</td>
-<td>
-<code>grda_dbrda(D, X, W = ...)</code> applies Gower double-centring
-(with optional Lingoes/Cailliez correction) and runs partial/sparse
-<code>bestrankGRDA</code> with exact <code>permute_axes()</code>. For
-raw counts, native <code>grda_nb()</code> avoids pairwise distance
-loss.</td>
-</tr>
-<tr class="odd">
-<td>
-<strong>Revell GLS Phylogenetic PCA / RDA</strong>
-(<code>phytools::phyl.pca</code>)</td>
-<td><strong>Directly covered via whitening</strong></td>
-<td>Pre-whiten traits by <span class="math inline">C_{\mathrm{phylo}}^{-1/2}</span>
-(<code>Y_star &lt;- solve(t(chol(C_phylo)), Y - mu_gls)</code>) and pass
-to <code>bestrankGMF(Y_star)</code> /
-<code>bestrankGRDA(Y_star, X_star)</code>. <em>(Distinct from Jombart’s
-Moran-based <code>adephylo::ppca</code>, which is out of
-scope.)</em>
-</td>
-</tr>
-<tr class="even">
-<td><strong>PCoA, NMDS, DCA, Bray–Curtis Polar, WA, FSO,
-<code>adephylo::ppca</code>, <code>ade4::dpcoa</code></strong></td>
-<td><strong>Out of scope</strong></td>
-<td>Distance-matrix embeddings, heuristic detrending (DCA), fuzzy-set
-transforms (FSO), Moran-weighted indefinite eigendecompositions
-(<code>ppca</code>), and Rao-entropy centroid PCA (<code>dpcoa</code>)
-lie outside exponential-family factorisation; for trait-informed
-community ordination, use column covariates
-<code>Z = species_traits</code> in <code>bestrankGMF</code>.</td>
-</tr>
-</tbody>
-</table>
-<hr>
-</div>
-<div class="section level2">
-<h2 id="compositional-microbiome-benchmarks">3. Compositional Microbiome Benchmarks<a class="anchor" aria-label="anchor" href="#compositional-microbiome-benchmarks"></a>
-</h2>
-<p>All results below are reproduced by <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/compositional_microbiome.R" class="external-link"><code>benchmarks/compositional_microbiome.R</code></a>.</p>
+<p>All results below are reproduced by <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/compositional_microbiome.R" class="external-link"><code>benchmarks/compositional_microbiome.R</code></a>.</p>
 <div class="section level3">
 <h3 id="controlled-overdispersed-microbiome-simulation-20-depth-variation">3.1 Controlled Overdispersed Microbiome Simulation (20× Depth
 Variation)<a class="anchor" aria-label="anchor" href="#controlled-overdispersed-microbiome-simulation-20-depth-variation"></a>
@@ -509,12 +335,12 @@ SD)</th>
 <img src="../reference/figures/coda_benchmark.png" alt="Overdispersed compositional simulation: latent CLR subspace recovery and sequencing-depth confounding"><div class="figcaption">Overdispersed compositional simulation: latent
 CLR subspace recovery and sequencing-depth confounding</div>
 </div>
-<p>Three findings stand out immediately: 1. <strong>Exact rank recovery
-requires modeling both compositionality and overdispersion:</strong> NB2
-Compositional GMF recovers the exact latent rank in <strong>90%</strong>
-of replicates (<code>median k = 3.0</code>), whereas Poisson GMF
-overselects (<code>median k = 8.0</code>) due to ignored overdispersion,
-and every transformation-based PCA method (CLR, ILR, CAC) scores
+<p>Three findings stand out immediately: 1. <strong>Recovery in this
+particular simulation</strong> NB2 Compositional GMF recovers the exact
+latent rank in <strong>90%</strong> of replicates
+(<code>median k = 3.0</code>), whereas Poisson GMF overselects
+(<code>median k = 8.0</code>) due to ignored overdispersion, and every
+transformation-based PCA method (CLR, ILR, CAC) scores
 <strong>0%</strong> exact rank (<code>median k = 4–12</code>) because
 pseudocount and arcsine transforms leave heteroscedastic count noise
 that violates white-Gaussian singular-value calibration. 2.
@@ -672,7 +498,7 @@ sites: arterial plaque, saliva, stool).</li>
 </tr>
 </tbody>
 </table>
-<p>On <code>Koren.16S</code>, NB2 Compositional GMF achieves
+<p>On <code>Koren.16S</code>, the fitted negative-binomial model gave
 <strong>100.0% body-site separation</strong> in <code>1.01 s</code> at
 the most parsimonious rank (<span class="math inline">k = 4</span>)
 while cutting library-size confounding from <span class="math inline">R^2 = 0.577</span> (CLR <span class="math inline">\delta = 1</span>) down to <span class="math inline">0.382</span>. On HMP <code>diverse.16S</code>, it
@@ -685,6 +511,8 @@ loadings identifying hallmark commensals for every body site
 <em>Ruminococcaceae</em> in stool, <em>Prevotella</em> /
 <em>Streptococcus</em> / <em>Fusobacterium</em> in subgingival
 plaque):</p>
+<p>These comparisons describe the samples used to estimate the factors.
+They do not measure transport to another cohort.</p>
 <div class="float">
 <img src="../reference/figures/hmp_nb2_ordplot.png" alt="HMP 16S NB2 Compositional GMF ordplot biplot"><div class="figcaption">HMP 16S NB2 Compositional GMF ordplot
 biplot</div>
@@ -693,7 +521,7 @@ biplot</div>
 </div>
 </div>
 <div class="section level2">
-<h2 id="ordplot-visualisation-compositional-workflow">4. <code>ordplot()</code> Visualisation &amp; Compositional
+<h2 id="ordplot-visualisation-compositional-workflow">3. <code>ordplot()</code> Visualisation &amp; Compositional
 Workflow<a class="anchor" aria-label="anchor" href="#ordplot-visualisation-compositional-workflow"></a>
 </h2>
 <p><code><a href="../reference/ordplot.html">ordplot()</a></code> (and its <code><a href="https://rdrr.io/r/graphics/plot.default.html" class="external-link">plot()</a></code> /
@@ -703,8 +531,8 @@ external ordination-plotting dependencies, automatically rotating
 general GMF factors into orthogonal principal axes and displaying
 CLR-centred loadings whenever <code>row_intercept = TRUE</code> and
 <code>family$link == "log"</code>:</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
-<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/bestrankGMF/">bestrankGMF</a></span><span class="op">)</span></span>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/utils/data.html" class="external-link">data</a></span><span class="op">(</span><span class="va">diverse.16S</span>, package <span class="op">=</span> <span class="st">"mixOmics"</span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># 1. Recover true integer OTU counts (mixOmics adds +1 pseudocount)</span></span>
@@ -712,7 +540,7 @@ CLR-centred loadings whenever <code>row_intercept = TRUE</code> and
 <span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="va">Y</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/colSums.html" class="external-link">colSums</a></span><span class="op">(</span><span class="va">Y</span> <span class="op">&gt;</span> <span class="fl">0</span><span class="op">)</span> <span class="op">&gt;=</span> <span class="fl">5</span><span class="op">]</span></span>
 <span></span>
 <span><span class="co"># 2. Pseudocount-free overdispersed compositional GLM-PCA</span></span>
-<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gmf.html">gmf</a></span><span class="op">(</span></span>
 <span>  <span class="va">Y</span>,</span>
 <span>  family <span class="op">=</span> <span class="fu"><a href="../reference/gmf_nb.html">gmf_nb</a></span><span class="op">(</span>link <span class="op">=</span> <span class="st">"log"</span><span class="op">)</span>,</span>
 <span>  row_intercept <span class="op">=</span> <span class="cn">TRUE</span>,</span>
@@ -744,16 +572,16 @@ CLR-centred loadings whenever <code>row_intercept = TRUE</code> and
 <p>For comparative trait evolution with a known phylogenetic covariance
 matrix <span class="math inline">C_{\mathrm{phylo}}</span>,
 pre-whitening by <span class="math inline">C_{\mathrm{phylo}}^{-1/2}</span> maps Revell’s
-(2009) GLS phylogenetic PCA directly into <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code>
-with exact automatic rank selection:</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+(2009) GLS phylogenetic PCA directly into <code><a href="../reference/gmf.html">gmf()</a></code> with exact
+automatic rank selection:</p>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="co"># C_phylo: n x n phylogenetic covariance matrix (e.g. ape::vcv(tree))</span></span>
 <span><span class="va">L</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/t.html" class="external-link">t</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/chol.html" class="external-link">chol</a></span><span class="op">(</span><span class="va">C_phylo</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">ones_star</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/backsolve.html" class="external-link">forwardsolve</a></span><span class="op">(</span><span class="va">L</span>, <span class="fu"><a href="https://rdrr.io/r/base/rep.html" class="external-link">rep</a></span><span class="op">(</span><span class="fl">1</span>, <span class="fu"><a href="https://rdrr.io/r/base/nrow.html" class="external-link">nrow</a></span><span class="op">(</span><span class="va">Y_traits</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">mu_gls</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">crossprod</a></span><span class="op">(</span><span class="va">ones_star</span>, <span class="fu"><a href="https://rdrr.io/r/base/backsolve.html" class="external-link">forwardsolve</a></span><span class="op">(</span><span class="va">L</span>, <span class="va">Y_traits</span><span class="op">)</span><span class="op">)</span> <span class="op">/</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">ones_star</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">Y_star</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/backsolve.html" class="external-link">forwardsolve</a></span><span class="op">(</span><span class="va">L</span>, <span class="fu"><a href="https://rdrr.io/r/base/sweep.html" class="external-link">sweep</a></span><span class="op">(</span><span class="va">Y_traits</span>, <span class="fl">2</span>, <span class="va">mu_gls</span>, <span class="st">"-"</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">phylo_pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/bestrankGMF.html">bestrankGMF</a></span><span class="op">(</span><span class="va">Y_star</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span>, column_intercept <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
+<span><span class="va">phylo_pca</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">Y_star</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">gaussian</a></span><span class="op">(</span><span class="op">)</span>, column_intercept <span class="op">=</span> <span class="cn">FALSE</span><span class="op">)</span></span>
 <span><span class="fu"><a href="../reference/ordplot.html">ordplot</a></span><span class="op">(</span><span class="va">phylo_pca</span>, top_loadings <span class="op">=</span> <span class="fl">8L</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>

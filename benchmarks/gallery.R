@@ -137,7 +137,7 @@ draw_pbmc <- function(obj, file) {
 
 # Same 400 non-pilot cells on the left and right in each of five draws.
 # Rows give the cell of origin, columns the origins of its nearest neighbours.
-draw_neighbours <- function(file = "bestrankGMF/man/figures/metagenes.png") {
+draw_neighbours <- function(file = "autoGMF/man/figures/metagenes.png") {
   counts <- read.csv("benchmarks/results/pbmc_pairs.csv")
   perf <- read.csv("benchmarks/results/pbmc_scale.csv")
   n <- max(perf$cells)
@@ -179,7 +179,7 @@ draw_neighbours <- function(file = "bestrankGMF/man/figures/metagenes.png") {
 
 # Generate each panel from the corresponding fit.
 gallery <- function(a = read_tissues(), blood = read_pbmc()) {
-  directory <- "bestrankGMF/man/figures"
+  directory <- "autoGMF/man/figures"
   sw <- swimmer_example()
   stopifnot(sw$summary$k == 16, sw$summary$masks == 16, sw$summary$errors == 0)
   draw_swimmer(sw, file.path(directory, "swimmer.png"))

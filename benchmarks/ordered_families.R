@@ -1,6 +1,6 @@
 # Same 12 time profiles and spectra within each replicate, different
 # measurement models. Noise levels illustrate the API, not equal SNR.
-library(bestrankGMF)
+library(autoGMF)
 run_ordered_families <- function(reps=10L) {
   draws <- list()
   for (j in seq_len(reps)) {
@@ -37,7 +37,7 @@ run_ordered_families <- function(reps=10L) {
         binomial=rbinom(n*p,w,mu)/w,
         "quasi-binomial"=rbinom(n*p,w/phi,mu)/(w/phi)),n)
       for (ic in c("prediction","support","chen_li")){
-        fit <- bestrankGMF(y,spec[[1]],ordered=TRUE,nonnegative=TRUE,offset=b,
+        fit <- gmf(y,spec[[1]],ordered=TRUE,nonnegative=TRUE,offset=b,
                trials=w,dispersion=phi,radius=18L,max_rank=36L,ic=ic)
         pred <- predict(fit)
         dev <- sum(fit$family$dev.resids(c(y),c(pred),rep(w,n*p)))/phi

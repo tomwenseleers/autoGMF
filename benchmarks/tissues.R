@@ -1,6 +1,6 @@
 # Reproduce the mouse tissue comparison from the published Tabula Muris files.
 # Run from the repository root. The expression archive is 393 MB.
-library(bestrankGMF)
+library(autoGMF)
 library(Matrix)
 
 read_tissues <- function(path = "inputs/tabula-muris") {
@@ -70,7 +70,7 @@ tissue_fit <- function(x, tissue, ref, ic = "prediction", cap = 12L, seed = 8L) 
   y <- x[,keep]
   dimnames(y) <- NULL
   set.seed(seed)
-  f <- bestrankGMF(y, family = poisson("identity"), nonnegative = TRUE,
+  f <- gmf(y, family = poisson("identity"), nonnegative = TRUE,
                    ic = ic, max_rank = cap)
   # Match to the known origins after fitting. Scale the gene loadings to sum to one.
   scores <- sweep(f$U, 2, colSums(f$V), "*")

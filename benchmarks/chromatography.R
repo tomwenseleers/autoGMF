@@ -1,4 +1,4 @@
-library(bestrankGMF)
+library(autoGMF)
 library(Matrix)
 experiment <- Sys.getenv("GMF_ARCHIVE","inputs/experiment")
 load_case <- function(id) {
@@ -62,7 +62,7 @@ run_chrom <- function(ids=paste0("toy_",701:705),output="runs"){
     family <- if(d$unit==1)poisson("identity") else quasipoisson("identity")
     out <- list()
     for(scope in c("local","global"))for(ic in c("prediction","support","chen_li")){
-      t <- system.time(f <- bestrankGMF(d$y,family=family,dispersion=d$unit,
+      t <- system.time(f <- gmf(d$y,family=family,dispersion=d$unit,
                   nonnegative=TRUE,ordered=TRUE,max_rank=1500,ic=ic,scope=scope))
       r <- score_case(id,d,f,unname(t[3]),paste0(ic,"_",scope))
       out[[length(out)+1L]] <- r$metrics

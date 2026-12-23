@@ -1,0 +1,17 @@
+\section{Discussion}\label{sec:discussion}
+
+Choosing a rank first requires specifying the object whose dimension matters. For the same noisy matrix, one may wish to estimate the mean, count detectable departures from a baseline, identify a short list of features or infer a number of additive sources. Even in ideal Gaussian experiments these objectives can favour different answers. The main value of expressing them in one likelihood framework is that the baseline, the noise assumptions and the sources of flexibility can be stated separately.
+
+Three observations qualify the practical use of the criteria. First, the prediction calculation refers to denoising an existing matrix. An assay-completion experiment also depends on which entries of a new row will be observed. The trace in Equation~\eqref{eq:anchor} measures part of that dependence. Second, an information-weighted penalty is sensitive to the features supplied. In the blood data the choice of a representation contributed more to neighbourhood agreement than the final low-rank fit. Third, exact rank and exact support can diverge even on carefully constructed data. A useful analysis reports the failure mode that would matter for its intended application.
+
+For exploratory analysis we recommend fitting measured effects first, checking residual structure and recording whether the rank ceiling binds. Compare at least one simpler predictor on the intended sampling unit. If observations are nested within people, a new cell and a new person require different validation splits. For confirmation, state which effects are free under the null. A deletion can be scientifically meaningful for a prespecified physical source but arbitrary for a freely rotated factorisation. For the latter, a rank or subspace question can be preferable.
+
+The strongest guarantees concern fixed designs with white Gaussian errors and properly specified validation laws. The Gaussian upper bound can be conservative. The general solver searches a restricted sequence of candidates, and the participation adjustment has no general finite-sample error guarantee. Unknown dependence among features, learned preprocessing and candidate-specific missingness are all reasons to examine calibration empirically. The next methodological challenge is to retain useful power for a composite low-rank null when the errors themselves have structured covariance.
+
+\subsection*{Software and reproducibility}
+
+The \href{https://github.com/tomwenseleers/autoGMF}{\pkg\ repository} provides the R package (version 0.3.0). Its \code{benchmarks} directory contains the study scripts, records of the input data and the results tables. For a worked example using independent measurements see the \href{https://tomwenseleers.github.io/autoGMF/}{online documentation}.
+
+\acks{OpenAI Codex and Google Gemini assisted with software development, benchmark scripts, documentation and preparation of the manuscript.}
+% The corresponding author should provide the funding and competing-interest
+% declarations at submission. No financial or editorial metadata are inferred.

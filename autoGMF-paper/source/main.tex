@@ -1,0 +1,51 @@
+\documentclass[twoside,11pt]{article}
+% Official JMLR style, with publication metadata suppressed for this preprint.
+\usepackage{amsmath}
+\usepackage[preprint]{jmlr2e}
+\usepackage{bm,booktabs,tabularx,array,microtype}
+\hypersetup{hidelinks,pdfauthor={Tom Wenseleers},pdftitle={Choosing the Rank of a Generalised Matrix Factorisation for Prediction and Component Detection}}
+\ShortHeadings{Rank Selection for Matrix Factorisation}{Wenseleers}
+\firstpageno{1}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Prob}{\mathbb P}
+\newcommand{\R}{\mathbb R}
+\newcommand{\ind}{\mathbf{1}}
+\newcommand{\op}{\mathrm{op}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\diag}{\operatorname{diag}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\tr}{\operatorname{tr}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\given}{\,\vert\,}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\pkg}{\texttt{autoGMF}}
+\newcommand{\Qp}{C_{\mathrm P}}
+\newcommand{\Qs}{C_{\mathrm S}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\dd}{\mathrm d}
+\newcommand{\fig}[2][0.98]{\includegraphics[width=#1\linewidth]{figures/#2}}
+\begin{document}
+\title{Choosing the Rank of a Generalised Matrix Factorisation for Prediction and Component Detection}
+\author{\name Tom Wenseleers \email tom.wenseleers@kuleuven.be\\
+        \addr Laboratory of Socioecology and Social Evolution, Department of Biology\\
+        KU Leuven, Naamsestraat 59, 3000 Leuven, Belgium}
+\maketitle
+\begin{abstract}%
+A gene expression matrix may contain reproducible variation that is too weak to estimate accurately. How many components should we keep? We develop separate criteria for reconstructing a mean matrix and detecting components above noise. Both compare an improvement in fit with a penalty based on the information available about the two factors and the number of possible locations of their nonzero entries. In the Gaussian model the prediction criterion reproduces the optimal asymptotic hard threshold for singular values. A second calibration bounds the probability of overestimating rank in finite samples with known noise variance. For counts and binary observations we distinguish approximations used during fitting from likelihood ratios evaluated on independent data. We show why deleting one component and testing a rank bound answer different questions. In a panel of 59 cancer cell lines, predicting unmeasured genes favoured more components than either automatic criterion selected. In sparse single-cell data, grouping genes changed the apparent dimension substantially. These examples identify which conclusions depend on the observation model and the prediction task. The accompanying R package \pkg\ implements dense, sparse and nonnegative fits.
+\end{abstract}
+\begin{keywords}
+matrix factorisation, rank selection, generalised linear models, sparsity, universal inference
+\end{keywords}
+\input{model}
+\input{algorithm}
+\input{inference}
+\input{experiments}
+\input{applications}
+\input{discussion}
+\bibliography{references}
+\appendix
+\input{theory}
+\input{extensions}
+\input{validation}
+\end{document}

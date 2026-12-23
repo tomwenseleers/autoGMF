@@ -1,4 +1,4 @@
-library(bestrankGMF)
+library(autoGMF)
 
 depth_fit <- function(x, model, cap = 16L, criterion = 'prediction', keep = NULL) {
   # Before subsetting genes, count all molecules in each library.
@@ -12,12 +12,12 @@ depth_fit <- function(x, model, cap = 16L, criterion = 'prediction', keep = NULL
   set.seed(8)
   if (mult) {
     O <- matrix(log(lib), nrow(y), ncol(y))
-    f <- bestrankGMF(y, family = fam, offset = O, center = TRUE,
+    f <- gmf(y, family = fam, offset = O, center = TRUE,
                      ic = criterion, max_rank = cap)
   } else {
     # With free nonnegative scores and no intercept, row exposure can
     # equivalently be absorbed into the scores. Fit in count units.
-    f <- bestrankGMF(y, family = fam, nonnegative = TRUE, intercept = FALSE,
+    f <- gmf(y, family = fam, nonnegative = TRUE, intercept = FALSE,
                      offset = 1e-10, ic = criterion, max_rank = cap)
   }
   theta <- if(is.null(f$theta)) Inf else f$theta

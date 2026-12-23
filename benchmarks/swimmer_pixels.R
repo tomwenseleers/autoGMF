@@ -8,7 +8,7 @@ swimmer_example <- function(flip = 1, seed = 1, file = "inputs/swimmer.tsv.gz") 
   set.seed(890000 + 101 * (100 + seed) + round(flip))
   y <- matrix(rbinom(length(a$y), 1, noise + (1 - 2*noise) * a$y), nrow(a$y))
   set.seed(120000 + seed)
-  fit <- bestrankGMF(y, binomial(), nonnegative = TRUE, sparse = "both",
+  fit <- gmf(y, binomial(), nonnegative = TRUE, sparse = "both",
                     dispersion = 1, max_rank = 22L, sweeps = 5L, cycles = 3L)
   # Everything below is for display and assessment, after the fit.
   masks <- fit$V > 0

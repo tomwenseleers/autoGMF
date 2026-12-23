@@ -1,4 +1,4 @@
-library(bestrankGMF)
+library(autoGMF)
 source("benchmarks/simulate.R")
 # Independent confirmation seeds. Each replicate evaluates population KL
 # and an independent response draw without re-estimating the nuisance terms.
@@ -24,7 +24,7 @@ confirm <- function(shard=1L,workers=1L,output="runs"){
     out <- list()
     for(ic in c("prediction","support","fgd","chen_li")){
       set.seed(193000+a$seed)
-      f <- bestrankGMF(d$train,d$family,X=d$X,Z=d$Z,offset=d$offset,trials=w[1],
+      f <- gmf(d$train,d$family,X=d$X,Z=d$Z,offset=d$offset,trials=w[1],
               max_rank=7L,ic=ic,blocks=if(ic%in%c("prediction","support"))blocks)
       out[[ic]] <- eval_mean(predict(f),f,ic)
       if(ic=="prediction")out$shrink <- eval_mean(predict(f,shrink=TRUE),f,"shrink")

@@ -1,0 +1,257 @@
+---
+title: "Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling"
+output: rmarkdown::html_document
+---
+
+We benchmark `autoGMF` across every regime unified by the framework—progressing from classical **Truncated SVD** and **High-Dimensional Sparse PCA** through **Single-Threaded Computational Scaling**, **Arbitrary Exponential Families & Ablations**, **94,655-Cell Single-Cell RNA-seq**, **Parts-Based Binary NMF**, and **Reproducible 8,000-Peak GC/MS Deconvolution**.
+
+Across every benchmark we evaluate three distinct metrics—**rank accuracy**, **mean reconstruction error**, and **individual component/support recovery**—because a single metric can obscure important trade-offs. All standalone scripts and verified output tables live in [`benchmarks/`](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks) and are checked automatically by [`benchmarks/check_results.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/check_results.R).
+
+---
+
+## Predicting gene expression in held-out cancer cell lines
+
+The [NCI expression analysis](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/cancer_lines.R) fits loadings on training cell lines and infers held-out scores using only half the genes. On the other half, the prediction and support rules reduced squared error by 24.2% and 28.6% relative to training means. All available training directions gave 32.1%. A change of prediction task can change the preferred dimension.
+
+The 59 labelled profiles comprise 6,830 gene measurements each. In each of ten repetitions we used five folds of profiles and split the genes into 3,415 anchors and 3,415 targets. The anchors let us estimate scores for the held-out profiles. No target gene from those profiles was used to compute their scores. A higher score here means a larger relative reduction in squared error.
+
+![Expression patterns, neighbourhood structure and held-out errors in the NCI panel](../reference/figures/cancer-lines.png)
+
+## Testing a rank cap on an independent assay
+
+For a single signal of size five in a 12 by 10 matrix with unit Gaussian noise, `gmf()` retained a component in 82 of 400 runs. On a new measurement of the same matrix the independent likelihood ratio rejected rank zero in 13 runs with known variance and eight with variance free under the null. Averaging sixteen independent training measurements raised these numbers to 400, 376 and 364. Each validation still used one new matrix. The family of nulls had rank caps zero and one with 5% family-wise error control. See [the experiment](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/split_validation.R) and [the validation guide](https://tomwenseleers.github.io/autoGMF/articles/validation.html).
+
+The remaining panels report the archived experiments. Timings depend on the machine and solver versions. The [reproduction guide](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks) explains how to rerun each comparison.
+
+## Truncated SVD
+
+We simulated 1,680 Gaussian matrices ($n = 96$, $p \in \{96, 384, 960\}$, signal strengths $c \in \{0, 0.8, 1.3, 1.8, 2.4, 4, 8\}$, 40 replicates per cell across both dense rank-3 SVD and 3-spike covariance models, known unit variance). Because all criteria operate on the exact same singular values, this isolates the trade-off between **prediction risk** and **exact-rank detection**. Loss is the normalised squared Frobenius error $\|\widehat{F} - F\|_F^2 / (n + p)$.
+
+| Criterion | Null Overestimates ($c=0$) | Exact Rank at $c=2.4$ | Frobenius Loss at $c=2.4$ | Exact Rank at $c=4$ |
+|---|---:|---:|---:|---:|
+| **Prediction / Fixed GD** | 0 / 240 | 0 / 240 | **2.90** | 86 / 240 |
+| **Support (analytic)** | 0 / 240 | 11 / 240 | 3.46 | 220 / 240 |
+| **Support (199 Wishart draws)** | 15 / 240 (6.25%) | **201 / 240** | 4.35 | **238 / 240** |
+| **Raw noise edge** | 34 / 240 | 213 / 240 | 4.43 | 230 / 240 |
+| **Chen–Li JIC** | 0 / 240 | 5 / 240 | 3.02 | 78 / 240 |
+
+At $c = 2.4$, 199-draw bidiagonal Wishart detection (`ic = "support"`, $\alpha = 0.05$) recovers the exact rank in **201/240** matrices while controlling null overestimates near nominal $\alpha$ (`6.25%` vs. `14.2%` for the raw edge). Yet `ic = "prediction"` achieves a substantially lower Frobenius loss (**2.90** vs. `4.35` Wishart and `4.48` for the oracle true-rank SVD), demonstrating why weakly aligned spikes should be retained for detection but truncated for mean estimation.
+
+![Phase transitions in truncated SVD and high-dimensional Sparse PCA](../reference/figures/signal.png)
+
+---
+
+## Sparse PCA
+
+In the 3-spike sparse covariance model, each of three orthogonal loadings has 12 nonzero entries of equal magnitude on disjoint variables, with row covariance $I_p + c\sqrt{p/n}\,VV^\top$ and fitted column means (`center = TRUE`, `sparse = "loadings"`, 20 replicates per level).
+
+### $n = 96, p = 960$ (36 Active Loadings)
+
+In centred coordinates ($m = 95$), the asymptotic dense BBP separation point sits at $c_{\mathrm{BBP}} = 1.005$ and the dense Gavish–Donoho hard threshold at $c_{\mathrm{GD}} = 4.229$ ([`benchmarks/cutoffs.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/cutoffs.R)).
+
+| Signal $c$ | Sparse prediction, mean $\hat{k}$ | Exact / 20 | Variable $F_1$ | Sparse support, exact | Dense Wishart, exact | Dense GD, exact |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.0 | 0.00 | 20 | — | 20 | 20 | 20 |
+| 0.5 | 0.00 | 0 | 0.000 | 0 | 0 | 0 |
+| 0.8 | 0.70 | 1 | 0.243 | 0 | 0 | 0 |
+| 1.0 | 1.65 | 4 | 0.535 | 0 | 0 | 0 |
+| 1.3 | 2.65 | **15** | 0.837 | 0 | 1 | 0 |
+| 1.8 | 3.00 | **20** | 0.971 | 3 | 4 | 0 |
+| 2.4 | 3.00 | **20** | 0.997 | 16 | 17 | 0 |
+| 4.0 | 3.00 | **20** | 0.999 | 20 | 20 | 0 |
+
+At $c = 1.3$ (above $c_{\mathrm{BBP}} = 1.005$, far below dense $c_{\mathrm{GD}} = 4.229$), Sparse PCA (`prediction`) reaches `15/20` exact rank (`0.837` $F_1$, loss `0.52` vs. `1.10` dense GD and `2.82` dense Wishart), reaching `20/20` at $c \ge 1.8$ and reducing Frobenius loss by **6.6×–12.5×** at $c = 2.4$ (`0.314` vs. `2.073` dense GD and `3.921` Wishart).
+
+### Sub-BBP Recovery at $p = 7{,}680$ ($n = 96$, 12 Active Variables / Factor)
+
+Because $\theta = c\sqrt{p/n}$ grows as $\sqrt{p}$ while the Kraft support code $L = \log p + \log \binom{p}{12}$ grows only logarithmically in $p$, repeating the benchmark at $p = 7{,}680$ (fresh seeds, 20 replicates per level) demonstrates **genuine recovery below the dense BBP barrier ($c < 1$)**:
+
+| Signal $c$ | Sparse prediction, exact / 20 | Mean $\hat{k}$ | Variable $F_1$ | Sparse support, exact | Dense Wishart, exact | Dense GD, exact |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.0 | **20** | 0.00 | — | 20 | 19 | 20 |
+| 0.5 | **5** | 1.95 | 0.645 | 0 | 0 | 0 |
+| 0.8 | **20** | 3.00 | **0.988** | **8** | 0 | 0 |
+
+At $c = 0.8 < 1$, both dense Wishart and dense GD score `0/20`, whereas Sparse PCA (`prediction`) recovers **20/20** exact rank with `0.982` mean matched loading cosine, `0.978` mean matched Jaccard, and `50/60` exact individual loading supports ([`loadings_7680.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/loadings_7680.csv)). Note that 0/20 null false detections has a two-sided exact 95% binomial CI of `[0%, 16.8%]`, and fixing $c$ while raising $p/n$ grows the population spike $\theta$ (distinct from appending noise columns at fixed $\theta$).
+
+---
+
+## Computing Time, Matrix-Free Sparse PCA & OpenMP Scaling
+
+![Single-threaded empirical runtime scaling across SVD, GMF, NMF, and Sparse PCA](../reference/figures/scaling.png)
+
+### Single-Threaded Baseline vs. Competitors
+
+All timings below are single-threaded post-warmup medians on Windows (R 4.5.0, 1 BLAS/OpenMP thread; [`benchmarks/scaling.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/scaling.R), [`scaling_repeat.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/scaling_repeat.csv)):
+
+| Regime & Size | `autoGMF` Time ($\hat{k}$ / $k_0$) | Competitor Time ($\hat{k}$) | Speedup |
+|---|---:|---:|---:|
+| **Dense SVD** ($1{,}000 \times 1{,}000$) | `40.9 ms` (`5 / 5`) | Full SVD + GD: `367 ms` (`5`) | **9.0×** |
+| **Dense SVD** ($3{,}000 \times 3{,}000$) | `1.16 s` (`5 / 5`) | Full SVD + GD: `12.09 s` (`5`) | **10.5×** |
+| **Sparse SVD** ($8{,}000 \times 8{,}000$, 0.5% nnz, 64M entries) | `94 ms` (`5 / 5`) | Full dense SVD: infeasible | — |
+| **Poisson GMF + $X, Z$** ($400 \times 300$, $K_{\max}=7$) | `2.09 s` (`3 / 3`) | `sgdGMF` Onatski+AIRWLS: `2.34 s` (`3`)<br>`sgdGMF` 3-fold CV: `23.21 s` (`4`) | **1.1×**<br>**11.1×** |
+| **Euclidean NMF** ($240 \times 180$, $K_{\max}=8$) | `0.163 s` (`4 / 4`) | `RcppML` 3-rep CV: `0.620 s` (`4`)<br>`NNLM` 3-fold CV: `6.34 s` (`4`)<br>`NMF` Lee survey: `24.64 s` (`2`) | **3.8×**<br>**39×**<br>**151×** |
+| **Poisson-KL NMF** ($400 \times 300$, $K_{\max}=8$) | `4.93 s` (`4 / 4`) | `NNLM` MKL 3-fold CV: `13.75 s` (`1`) | **2.8×** (`10.8×` at $120\times 90$) |
+| **Sparse PCA** ($n = 100, p = 100 \dots 2{,}000$) | `34 ms` $\to$ `275 ms` (`3 / 3` for $p \ge 250$) | — | Linear $O(np)$ |
+
+**Nuances to read alongside wall-clock times**:
+* On `0.5%`-nonzero sparse SVD, heavy-tailed sparse noise caused the smallest sizes ($n = 1{,}000, 2{,}500$) to select `15` (ceiling) and `6`, while $n = 5{,}000, 8{,}000$ recovered exact `5/5`.
+* On Euclidean NMF, clipping Gaussian noise at zero shifts the mean upward; `autoGMF` selected `5` on three of the four sizes while `RcppML` CV selected `4`.
+* On Poisson-KL NMF, `autoGMF` received the known positive baseline and recovered exact `4/4` across all four sizes (`0.44–12.3 s`), whereas `NNLM` does not accept an offset and selected `1`.
+
+### Matrix-Free Sparse Covariance & Correlation PCA (Zero Densification)
+
+Passing `center = TRUE` and `scale = TRUE` on a sparse `Matrix::dgCMatrix` evaluates centring and variable standardisation via matrix-free `RSpectra` operators and a zero-copy C++17 column sum-of-squares kernel (`sparse_col_ssq`), never forming a dense matrix ([`benchmarks/sparse_correlation.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/sparse_correlation.R), [`sparse_correlation.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/sparse_correlation.csv)):
+
+| Matrix Dimensions | Sparse vs. Dense Size | Uncentred Sparse SVD | Matrix-Free Centred PCA | Matrix-Free Correlation PCA | Dense `scale()` + Full SVD |
+|---|---:|---:|---:|---:|---:|
+| $1{,}000 \times 1{,}000$ (`0.5%` nnz) | `0.20 MB` vs. `7.6 MB` | `7.7 ms` | `13.2 ms` | **`8.0 ms`** (`k=5`) | `190 ms` (`23.7×` slower) |
+| $2{,}500 \times 2{,}500$ (`0.5%` nnz) | `0.73 MB` vs. `47.7 MB` | `13.0 ms` (`k=5`) | `19.7 ms` (`k=5`) | **`23.3 ms`** (`k=5`) | `2.65 s` (`114×` slower) |
+| $5{,}000 \times 5{,}000$ (`0.5%` nnz) | `1.81 MB` vs. `190.7 MB` | `39.4 ms` (`k=5`) | `61.1 ms` (`k=5`) | **`63.8 ms`** (`k=5`) | — |
+| $8{,}000 \times 8{,}000$ (`0.5%` nnz) | `4.05 MB` vs. `488.3 MB` | `148 ms` (`k=5`) | `220 ms` (`k=5`) | **`226 ms`** (`k=5`) | — |
+| $94{,}655 \times 32{,}738$ (`1.58M` nnz) | **`18.2 MB` vs. `23.6 GB`** | `0.36 s` (`k=5`) | **`0.49 s`** (`k=5`) | **`2.07 s`** (`k=5`) | Out of memory (`23.6 GB`) |
+
+Across 40 replicates with heterogeneous variable scales ($n = 150, p = 100, k_0 = 3$, with 10 pure-noise variables at $20\times$ larger SD; [`correlation_pca.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/correlation_pca.csv)), **correlation PCA** (`center = TRUE, scale = TRUE`) recovered **40/40 (100%)** exact rank on both `prediction` and `support` (mean subspace $R^2 = 0.857$), whereas unscaled **covariance PCA** (`scale = FALSE`) hit the search ceiling (`k = 12`) in **40/40** replicates ($0/40$ exact, subspace $R^2 = 0.618$).
+
+### OpenMP Multi-Core Scaling (`ncores`)
+
+All compiled C++17 kernels (`coordinate_sweep`, `ordered_fit`, `white_edges`, and `sparse_col_ssq`) parallelise across CPU cores via OpenMP while preserving exact single-thread summation order and deterministic ranks. By default, `ncores` uses `max(1L, round(parallel::detectCores() / 2))` (`8` cores on this 16-core Windows machine; [`openmp_scaling.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/openmp_scaling.csv)):
+
+| Model Regime | Dimensions | Selected $\hat{k}$ (1 vs. 8 cores) | `ncores = 1` | `ncores = 8` (default) | Speedup |
+|---|---:|---:|---:|---:|---:|
+| **Itakura–Saito (Gamma) NMF** | $400 \times 300$ | `5` (identical) | `9.43 s` | **`2.41 s`** | **3.91×** |
+| **Itakura–Saito (Gamma) NMF** | $600 \times 450$ | `5` (identical) | `21.20 s` | **`5.48 s`** | **3.87×** |
+| **Poisson-KL NMF** | $400 \times 300$ | `4 / 4` (identical) | `8.10 s` | **`2.12 s`** | **3.83×** |
+| **Poisson-KL NMF** | $600 \times 450$ | `4 / 4` (identical) | `19.22 s` | **`5.23 s`** | **3.67×** |
+| **NB2-NMF (10k cells × 64 metagenes)** | $10{,}000 \times 64$ | `7` (identical) | `15.07 s` | **`4.62 s`** | **3.26×** |
+| **Poisson GMF + $X, Z$** | $400 \times 300$ | `3 / 3` (identical) | `2.08 s` | **`0.78 s`** | **2.67×** |
+| **Poisson GMF + $X, Z$** | $600 \times 450$ | `3 / 3` (identical) | `5.42 s` | **`2.04 s`** | **2.66×** |
+| **Poisson GMF + $X, Z$** | $1{,}000 \times 600$ | `3 / 3` (identical) | `12.47 s` | **`4.51 s`** | **2.76×** |
+| **Euclidean NMF** | $600 \times 450$ | `5` (identical) | `1.24 s` | **`0.95 s`** | **1.30×** |
+| **GC/MS Ordered Poisson ($10{,}000 \times 550$)** | Sample 1 (515 peaks) | `517` (identical) | `11.33 s` | **`5.00 s`** (`5.45 s` at 16) | **2.27×** |
+
+---
+
+## Arbitrary Exponential Families, Information Weighting & Spectral Shrinkage
+
+![36 exponential-family/link combinations, information-weighting ablation, and spectral shrinkage KL reduction](../reference/figures/exponential_ablation.png)
+
+* **36 Exponential-Family / Link Combinations (360 fits)**: Across Gaussian, Poisson, quasi-Poisson, NB2 (fixed & estimated), Bernoulli, binomial, quasi-binomial, Gamma, and inverse-Gaussian models paired with 9 link functions (`132 × 104`, 2 nulls & 3 rank-3 alternatives each), both `prediction` and `support` recovered **72/72 (100%)** nulls and **107/108 (99.1%)** alternatives (one shared miss on quasi-binomial log link, $\hat{k} = 4$). Separately, the generalised ordered C++17 solver achieved **240/240 (100%)** exact recovery across all **8 additive variance families** with supplied baselines ([`ordered_families.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/ordered_families.R)).
+* **Weak signals and spectral shrinkage (90 matrices, $240 \times 180$)**: Simulating NB2 scRNA counts (depth offset, batch $X$, technical $Z$) and diploid genotypes ($w = 2$, independent or AR(1)-linked in 10-marker LD blocks), both adaptive criteria recovered `18/18` nulls and `36/36` strong signals. At weak signal, `support` outperformed fixed GD and Chen–Li on scRNA (`8/12` vs. `0/12`) and independent loci (`10/12` vs. `2/12` and `0/12`). Applying separable-metric spectral shrinkage (`predict(..., shrink = TRUE)`) strictly improved twice marginal KL divergence on **all 64/64 nonzero prediction fits** (the other 8 selected $\hat{k} = 0$). On strong-signal LD genotypes, 3 block-calibrated factors cut null GWAS false positives from `41.94%` (batch only) to `7.46%` (vs. `7.16%` for 3 PCs and `4.89%` for oracle ancestry).
+* **Information-Weighting Ablation (72 scRNA matrices, two library-depth spreads)**: Applying the participation adjustment at all signal levels ($\omega = 1$) caused `support` to overfit **all 24/24** nulls (`1/24` exact for `prediction`), whereas weighting by $\omega(S) = (1 - E_0/S)_+$ kept **24/24 exact nulls** and raised weak-signal `support` recovery from `10/24` (nominal $\omega = 0$) to **19/24** with minimal KL change (`0.0548` vs. `0.0532`).
+
+---
+
+## Scaling to 94,655 Human Blood Cells
+
+### Ten Purified Blood Populations (400-Cell Detailed Inspection)
+
+From the ten purified human PBMC populations of [Zheng et al. (2017)](https://doi.org/10.1038/ncomms14049) (including six partially overlapping T-cell subsets), we first drew a balanced 400-cell sample (40 per population, top 500 abundant genes = `74.7%` of `701,849` UMIs, search ceiling `20`, labels unused during fitting).
+
+![Dominant fitted component in a balanced 400-cell human PBMC sample](../reference/figures/pbmc.png)
+
+Negative-binomial NMF (`prediction`) selected `10` components (`9, 9, 10, 9` on four additional draws; `8` under `support`, `6` under Chen–Li, `12` under Poisson NMF). One-to-one matching of each cell's dominant component matched `196/400` cells—222 of 240 T cells shared one dominant component, reflecting shared T-cell transcriptional programmes while secondary components capture finer subtype variation.
+
+### Why Gene Filtering Matters
+
+Refitting the exact same 400 cells under different gene representations illustrates that the selected rank depends on the feature space supplied ([`pbmc_genes.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_genes.csv)):
+
+| Input to NB2-NMF | Molecules Retained | Components ($\hat{k}$) | Matched / 400 | Adjusted Rand Index |
+|---|---:|---:|---:|---:|
+| 500 most abundant genes | 74.7% | 10 | 196 | 0.259 |
+| 1,000 most abundant genes | 81.6% | 9 | 194 | 0.256 |
+| All 12,280 detected genes | 100% | 3 | 112 | 0.090 |
+| All 32,738 genes (20,458 empty) | 100% | 1 | 40 | 0.000 |
+| 64 KL-Bregman metagenes | 100% | 7 | 194 | 0.267 |
+| 64 shuffled gene groups | 100% | 6 | 116 | 0.092 |
+| 256 KL-Bregman metagenes | 100% | 8 | 197 | 0.274 |
+| 256 shuffled gene groups | 100% | 8 | 201 | 0.256 |
+
+Adding 20,458 completely empty gene columns leaves observed counts unchanged yet inflates nominal column dimension and alters dispersion estimation—demonstrating why sparse single-cell atlases benefit from structured compression rather than raw zero-padded matrices.
+
+### Scaling Across All 94,655 Cells (32,738 Genes, 163.4M UMIs)
+
+The full 10-library PBMC matrix contains `60,001,026` nonzeros (`723 MB` sparse vs. `24.8 GB` dense):
+
+* **Direct sparse SVD across all 32,738 genes**: taking square-root cell proportions (`1.69 s`) and running uncentred sparse `gmf()` completed in **29.58 s** (hitting ceiling `20`, as transformed counts violate white Gaussian noise; [`pbmc_sparse.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_sparse.csv)).
+* **KL-Bregman Metagenes + Full-Atlas NB2-NMF**: On a label-free 4,096-cell pilot, clustering genes into 64 KL-Bregman metagenes ([Banerjee et al., 2005](https://www.jmlr.org/papers/v6/banerjee05b.html)) took **3.57 s**, compressing `723 MB` sparse counts into a `48.5 MB` dense count matrix while preserving every cell's exact UMI total and additive representation $M S = U(S^\top V)^\top$ ([`benchmarks/metagenes.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/metagenes.R)).
+
+![10-nearest-neighbour population purity before and after metagene grouping and 11-component NB2-NMF](../reference/figures/metagenes.png)
+
+| Cells | NB2-NMF Time | NB2 $\hat{k}$ | Poisson NMF Time | Poisson $\hat{k}$ |
+|---:|---:|---:|---:|---:|
+| 1,000 | `3.23 s` | 8 | `3.06 s` | 14 |
+| 10,000 | `31.50 s` | 8 | `32.75 s` | 15 |
+| **94,655** | **`392.82 s`** | **11** | **`337.81 s`** | **16** |
+
+![Purity across five samples, before and after grouping genes](../reference/figures/blood-neighbours.png)
+
+Evaluated via 10-nearest-neighbour Hellinger purity on five balanced 400-cell held-out-from-pilot samples ([`pbmc_neighbours.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_neighbours.csv)):
+
+| Representation | All 10 Populations | 6 T-Cell Subsets Only |
+|---|---:|---:|
+| All 32,738 genes | 46.4% | 25.9% |
+| 500 most abundant genes | 54.2% | 33.2% |
+| 64 shuffled groups | 51.6% | 34.2% |
+| 64 KL-Bregman metagenes | 70.3% | 54.4% |
+| **11 NB2-NMF scores** | **70.8%** | **54.7%** |
+| 16 Poisson NMF scores | 70.5% | 54.5% |
+
+Most of the purity gain arises from KL-Bregman metagene grouping, and the 11-dimensional NB2-NMF retains all of that separation cleanly (e.g., memory T-cell 10-NN purity rises from `38%` to `69%`). Across three further converged pilots (up to 200 grouping updates, seeds `612–614`), NB2-NMF selected `9, 10, 10` components with near-identical 10-NN purity (`69.4%–70.3%`, [`pbmc_repeat.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_repeat.csv)).
+
+### Known-Rank Control on Four Tabula Muris Tissues
+
+Constructing four linearly independent gene-frequency profiles from [Tabula Muris](https://doi.org/10.1038/s41586-018-0590-4) bladder, liver, spleen, and tongue (100 simulated cells per tissue) gives an exact known-rank ($k_0 = 4$) benchmark:
+
+![Fitted contributions in a four-tissue known-rank simulation based on Tabula Muris](../reference/figures/tissues.png)
+
+* **Fixed depth (1,000 UMIs/cell)**: Poisson NMF recovered exact $k = 4$ in **13/13** draws, matching `400/400` cells in 11/13 draws (`399/400` in the other two).
+* **Variable depth (105–7,968 UMIs/cell) + NB2 overdispersion ($\theta = 5$)**: NB2-NMF estimated $\hat{\theta} = 4.74$ and recovered **exact $k = 4$** (`352/400` matched), whereas Poisson NMF overselected `k = 9`. On measured raw cells (which contain biological sub-structure beyond 4 tissue averages), NB2-NMF selected `15` components ([`tissue_models.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/tissue_models.csv)).
+
+---
+
+## Binary images
+
+For independently movable parts with distinct indicator pixels, each set of indicators sums to the same constant. This gives one shared constant and three free contrasts for each of the four limbs. The [paper](https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf) proves the general rank result and gives a separate lower bound for nonnegative representations. The ranks refer to the noiseless pattern or a specified contrast on the logit scale. A noisy binary matrix can have a much higher ordinary rank.
+
+The canonical $256 \times 1{,}024$ noiseless Swimmer matrix ($4^4$ limb poses plus constant torso) has ordinary matrix rank **13** and nonnegative rank **16**. Under independent `1%` pixel flips, sparse nonnegative logit-binomial `gmf()` recovered all **16/16** limb masks across all four replicates and reconstructed **all 256 images with 0 pixel errors** (correcting all 2,682 flipped pixels) in two of four replicates (`1` and `2` errors in the other two; [`swimmer_pixels.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/swimmer_pixels.csv)).
+
+![Observed and denoised Swimmer images alongside all 16 recovered limb masks](../reference/figures/swimmer.png)
+
+Across higher flip noise ($\epsilon \in [2\%, 15\%]$) on Swimmer (4 reps, $k_0 = 16$) and 7-segment LCD digits (`100 × 104`, 12 reps, $k_0 = 7$):
+
+![Noisy Swimmer frames, recovered masks, and Jaccard accuracy on Swimmer and 7-segment LCD](../reference/figures/parts_nmf.png)
+
+* **Swimmer**: `prediction`, `support`, and `chen_li` all recovered **4/4 exact rank and 1.000 mask Jaccard** up to `10%` flip noise (at `15%`, `prediction` retained `0.892` Jaccard vs. `0.004` for `support`).
+* **7-Segment LCD**: At `10%` flip noise, `chen_li`, `prediction`, and `support` recovered exact $k = 7$ in `11/12`, `6/12`, and `2/12` runs. Under `prediction`, exact Bernoulli logit deviance outperformed Gaussian-sigmoid Brier loss in both exact rank (`6/12` vs. `2/12`) and mask Jaccard (`0.838` vs. `0.578`), reversing at `15%` (`0.318` vs. `0.548`).
+
+---
+
+## Reproducible GC/MS Deconvolution
+
+To test high-order ordered additive mixtures ($K > p$) on public spectra, we simulated **16 separate replicate GC/MS chromatograms** ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$ per run) from 1,000 compounds drawn via `gcms_id_spectra()` from the [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads), each compound appearing in 8 samples (`479–517` peaks per chromatogram, `8,000` peak occurrences total across the 16 runs) with asymmetric exponentially modified Gaussian peaks, nonlinear drift, and varying background under two layouts: **evenly spaced** reference times and crowded **retention-index (RI)** times. Each chromatogram was fitted **individually** (not stacked) by identity-Poisson `gmf(ordered = TRUE)` with 81-scan windows and no peak-shape assumptions (ceiling `1,500`, never reached). On the default `ncores = 8` threads (16-core Windows machine), a single $10{,}000 \times 550$ chromatogram finishes in **`5.0 s`** (`regular_01`, global Chen–Li, vs. `11.3 s` on 1 core and `5.45 s` on 16 threads) and **`13.7 s`** under crowded RI spacing (`ri_01`, global prediction, vs. `24.7 s` on 1 core; [`atlas_threads.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/atlas_threads.csv)).
+
+![Fitted vs. planted peak counts and unmatched/missed peaks across 16 GC/MS samples](../reference/figures/chromatography.png)
+
+A fitted peak matched a planted peak only when **both** elution-profile and mass-spectrum cosines reached `0.70` under optimal one-to-one assignment ($F_1 = 2M/(8000 + K)$):
+
+| Layout | Criterion | Scope | Fitted $K$ | Matched $M$ | Extra | Missed | $F_1$ | Per-Sample MAE | Exact / 16 |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Even | **Chen–Li** | **global** | **8,027** | **7,995** | **32** | **5** | **0.9977** | **1.69** | **2** |
+| Even | prediction | global | 8,092 | 7,994 | 98 | 6 | 0.9935 | 5.75 | 0 |
+| Even | support | global | 8,099 | 7,995 | 104 | 5 | 0.9932 | 6.19 | 0 |
+| Even | Chen–Li | local | 8,143 | 7,995 | 148 | 5 | 0.9905 | 8.94 | 0 |
+| Even | prediction | local | 8,192 | 7,995 | 197 | 5 | 0.9875 | 12.00 | 0 |
+| Even | support | local | 8,188 | 7,995 | 193 | 5 | 0.9878 | 11.75 | 0 |
+| RI | Chen–Li | global | 6,902 | 6,632 | 270 | 1,368 | 0.8901 | 68.63 | 0 |
+| RI | **prediction** | **global** | **8,010** | **7,147** | **863** | **853** | **0.8928** | **6.63** | **2** |
+| RI | support | global | 8,150 | 7,193 | 957 | 807 | 0.8908 | 10.50 | 0 |
+| RI | Chen–Li | local | 8,660 | 7,383 | 1,277 | 617 | 0.8863 | 41.25 | 0 |
+| RI | prediction | local | 9,005 | 7,458 | 1,547 | 542 | 0.8772 | 62.81 | 0 |
+| RI | support | local | 8,978 | 7,454 | 1,524 | 546 | 0.8781 | 61.13 | 0 |
+
+With evenly spaced times, global Chen–Li matched **7,995/8,000** peaks (`MAE = 1.69` peaks/sample). Under crowded RI co-elution, global prediction fitted `8,010` peaks (`MAE = 6.63`), yet one-to-one matching revealed `863` extra and `853` missed peaks (`7,147` matched), showing why total count accuracy alone cannot substitute for spectral and profile matching when compounds co-elute tightly ([per-sample results in `atlas.csv`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/atlas.csv)).
+
+### Measured Hyperspectral & Fluorescence Spectra
+
+On noisy linear endmember reconstructions of Samson ($9{,}025 \times 156$, 3 endmembers) and Jasper Ridge ($10^4 \times 198$, 4 endmembers), signed criteria recovered exact nominal counts (`3` and `4`). On raw measured scenes, however, `prediction` selected `65` and `73` (`support`: `74` and `88`), and `9–10` on unfolded Dorrit fluorescence (`27 × 2,109`, 4 nominal fluorophores)—reflecting within-material spectral variability, nonlinear scattering, and correlated instrument noise.

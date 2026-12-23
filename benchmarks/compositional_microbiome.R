@@ -1,16 +1,16 @@
-﻿# Reproducible Compositional Data Analysis (CoDA) & Microbiome Benchmark for bestrankGMF
+# Reproducible Compositional Data Analysis (CoDA) & Microbiome Benchmark for autoGMF
 # Saves CSV results to benchmarks/results/ and publication figures to man/figures/ & paper/source/.
 
 suppressPackageStartupMessages({
-  library(bestrankGMF)
+  library(autoGMF)
   library(vegan)
   library(ggplot2)
   library(mixOmics)
 })
 
 dir.create("benchmarks/results", showWarnings = FALSE, recursive = TRUE)
-dir.create("bestrankGMF/man/figures", showWarnings = FALSE, recursive = TRUE)
-dir.create("bestrankGMF-paper/source", showWarnings = FALSE, recursive = TRUE)
+dir.create("autoGMF/man/figures", showWarnings = FALSE, recursive = TRUE)
+dir.create("autoGMF-paper/source", showWarnings = FALSE, recursive = TRUE)
 
 # Helper: Procrustes R^2 (squared canonical subspace alignment) between true U and fitted scores
 subspace_r2 <- function(U_true, U_hat) {
@@ -55,7 +55,7 @@ eval_clustering <- function(scores2, groups) {
   c(acc_5nn = acc, silhouette = mean(sil))
 }
 
-# Helper: extract top-k orthogonal scores from bestrankGMF
+# Helper: extract top-k orthogonal scores from autoGMF
 gmf_scores <- function(fit) {
   if (fit$k == 0L) return(matrix(0, nrow(fit$U), 0L))
   U <- as.matrix(fit$U); V <- as.matrix(fit$V)
@@ -96,17 +96,17 @@ for (rep_id in seq_len(n_reps)) {
   log_depth <- log(pmax(rowSums(Y), 1))
   zero_frac <- mean(Y == 0)
 
-  # 1. bestrankGMF NB2 compositional (row_intercept = TRUE, column_intercept = TRUE)
+  # 1. autoGMF NB2 compositional (row_intercept = TRUE, column_intercept = TRUE)
   t1 <- system.time(
-    f_nb <- bestrankGMF(Y, family = gmf_nb(link = "log"),
+    f_nb <- gmf(Y, family = gmf_nb(link = "log"),
                         row_intercept = TRUE, column_intercept = TRUE,
                         ic = "prediction", max_rank = 8L, ncores = 8L)
   )[["elapsed"]]
   sc_nb <- gmf_scores(f_nb)
 
-  # 2. bestrankGMF Poisson compositional (exact Multinomial MLE)
+  # 2. autoGMF Poisson compositional (exact Multinomial MLE)
   t2 <- system.time(
-    f_pois <- bestrankGMF(Y, family = poisson("log"),
+    f_pois <- gmf(Y, family = poisson("log"),
                           row_intercept = TRUE, column_intercept = TRUE,
                           ic = "prediction", max_rank = 8L, ncores = 8L)
   )[["elapsed"]]
@@ -115,28 +115,28 @@ for (rep_id in seq_len(n_reps)) {
   # 3. CLR-PCA (pseudocount = 1.0)
   t3 <- system.time({
     Y_clr1 <- coda_transform(Y, "clr", pseudocount = 1.0)
-    f_clr1 <- bestrankGMF(Y_clr1, family = gaussian(), column_intercept = TRUE, ncores = 8L)
+    f_clr1 <- gmf(Y_clr1, family = gaussian(), column_intercept = TRUE, ncores = 8L)
   })[["elapsed"]]
   sc_clr1 <- gmf_scores(f_clr1)
 
   # 4. CLR-PCA (pseudocount = 0.01)
   t4 <- system.time({
     Y_clr001 <- coda_transform(Y, "clr", pseudocount = 0.01)
-    f_clr001 <- bestrankGMF(Y_clr001, family = gaussian(), column_intercept = TRUE, ncores = 8L)
+    f_clr001 <- gmf(Y_clr001, family = gaussian(), column_intercept = TRUE, ncores = 8L)
   })[["elapsed"]]
   sc_clr001 <- gmf_scores(f_clr001)
 
   # 5. ILR-PCA (pseudocount = 0.5)
   t5 <- system.time({
     Y_ilr <- coda_transform(Y, "ilr", pseudocount = 0.5)
-    f_ilr <- bestrankGMF(Y_ilr, family = gaussian(), column_intercept = TRUE, ncores = 8L)
+    f_ilr <- gmf(Y_ilr, family = gaussian(), column_intercept = TRUE, ncores = 8L)
   })[["elapsed"]]
   sc_ilr <- gmf_scores(f_ilr)
 
   # 6. Centered Arcsine Contrast (CAC-PCA, Zhang et al. 2024)
   t6 <- system.time({
     Y_cac <- coda_transform(Y, "cac")
-    f_cac <- bestrankGMF(Y_cac, family = gaussian(), column_intercept = TRUE, ncores = 8L)
+    f_cac <- gmf(Y_cac, family = gaussian(), column_intercept = TRUE, ncores = 8L)
   })[["elapsed"]]
   sc_cac <- gmf_scores(f_cac)
 
@@ -205,9 +205,9 @@ run_microbiome_bench <- function(Y_raw, groups, dataset_name, min_prev = 5L) {
   cat(sprintf("%s: %d samples x %d OTUs (%.1f%% zeros)\n",
               dataset_name, nrow(Y), ncol(Y), zero_pct))
 
-  # 1. bestrankGMF NB2 Compositional (row_intercept = TRUE, column_intercept = TRUE)
+  # 1. autoGMF NB2 Compositional (row_intercept = TRUE, column_intercept = TRUE)
   t_nb <- system.time(
-    f_nb <- bestrankGMF(Y, family = gmf_nb(link = "log"),
+    f_nb <- gmf(Y, family = gmf_nb(link = "log"),
                         row_intercept = TRUE, column_intercept = TRUE,
                         ic = "prediction", max_rank = 10L, ncores = 8L)
   )[["elapsed"]]
@@ -215,21 +215,21 @@ run_microbiome_bench <- function(Y_raw, groups, dataset_name, min_prev = 5L) {
 
   # 2. CLR-PCA (delta = 1)
   t_c1 <- system.time({
-    f_c1 <- bestrankGMF(coda_transform(Y, "clr", 1.0), family = gaussian(),
+    f_c1 <- gmf(coda_transform(Y, "clr", 1.0), family = gaussian(),
                         column_intercept = TRUE, max_rank = 10L, ncores = 8L)
   })[["elapsed"]]
   sc_c1 <- gmf_scores(f_c1)
 
   # 3. CLR-PCA (delta = 0.01)
   t_c001 <- system.time({
-    f_c001 <- bestrankGMF(coda_transform(Y, "clr", 0.01), family = gaussian(),
+    f_c001 <- gmf(coda_transform(Y, "clr", 0.01), family = gaussian(),
                           column_intercept = TRUE, max_rank = 10L, ncores = 8L)
   })[["elapsed"]]
   sc_c001 <- gmf_scores(f_c001)
 
   # 4. CAC-PCA (Zhang et al. 2024)
   t_cac <- system.time({
-    f_cac <- bestrankGMF(coda_transform(Y, "cac"), family = gaussian(),
+    f_cac <- gmf(coda_transform(Y, "cac"), family = gaussian(),
                          column_intercept = TRUE, max_rank = 10L, ncores = 8L)
   })[["elapsed"]]
   sc_cac <- gmf_scores(f_cac)
@@ -296,7 +296,7 @@ write.csv(real_df, "benchmarks/results/coda_microbiome_real.csv", row.names = FA
 print(real_df)
 
 # ==============================================================================
-# PART 3: Publication Figure (Website PNG + IEEE TSP Vector PDF)
+# PART 3: Publication Figure (Website PNG + manuscript Vector PDF)
 # ==============================================================================
 cat("\n=== Part 3: Generating Compositional Microbiome Figures ===\n")
 p_ord_nb <- ordplot(
@@ -315,14 +315,14 @@ p_ord_clr <- ordplot(
   groups = gsub("_", " ", as.character(diverse.16S$bodysite)),
   top_loadings = 8L, ellipse = TRUE, clr = FALSE, repel = TRUE,
   title = "(c) HMP 16S: CLR-PCA (pseudocount = 0.01)",
-  subtitle = sprintf("k = %d | 5-NN = %.1f%%, sil = %.3f | depth RÂ² = %.3f",
+  subtitle = sprintf("k = %d | 5-NN = %.1f%%, sil = %.3f | depth R² = %.3f",
                      hmp_res$fit_c001$k,
                      hmp_res$table$acc_5nn_2d[3], hmp_res$table$silhouette_2d[3],
                      hmp_res$table$depth_confound_r2[3])
 ) + ggplot2::theme(legend.position = "bottom")
 
 # Save clean standalone ordplot for website vignette
-ggplot2::ggsave("bestrankGMF/man/figures/hmp_nb2_ordplot.png", p_ord_nb,
+ggplot2::ggsave("autoGMF/man/figures/hmp_nb2_ordplot.png", p_ord_nb,
                 width = 7.4, height = 5.4, dpi = 180, bg = "white")
 
 # Save 2-panel simulation summary figure (vector PDF for paper + PNG for README/website)
@@ -335,8 +335,8 @@ draw_coda_summary <- function() {
   bp1 <- barplot(rev(sim_sum$mean_subspace_r2), horiz = TRUE, xlim = c(0, 1.48),
                  names.arg = rev(sim_sum$method), cex.names = 0.78,
                  col = rev(cols_bar), border = NA, xaxt = "n",
-                 xlab = "Latent CLR subspace RÂ² (true k = 3)",
-                 main = "(a) Latent CLR recovery (20Ã— depth shift)", cex.main = 0.92)
+                 xlab = "Latent CLR subspace R² (true k = 3)",
+                 main = "(a) Latent CLR recovery (20× depth shift)", cex.main = 0.92)
   axis(1, at = seq(0, 1, by = 0.2))
   abline(v = seq(0, 1, by = 0.2), col = "#E6E9EF", lwd = 0.6)
   barplot(rev(sim_sum$mean_subspace_r2), horiz = TRUE, add = TRUE, axes = FALSE, axisnames = FALSE,
@@ -354,7 +354,7 @@ draw_coda_summary <- function() {
   bp2 <- barplot(rev(sim_sum$mean_depth_r2), horiz = TRUE, xlim = c(0, xmax_d),
                  names.arg = rep("", nrow(sim_sum)),
                  col = rev(cols_bar), border = NA,
-                 xlab = "Spurious depth RÂ² (Axes 1â€“2 vs log N)",
+                 xlab = "Spurious depth R² (Axes 1–2 vs log N)",
                  main = "(b) Depth leakage (lower = better)", cex.main = 0.92)
   abline(v = pretty(c(0, xmax_d)), col = "#E6E9EF", lwd = 0.6)
   barplot(rev(sim_sum$mean_depth_r2), horiz = TRUE, add = TRUE, axes = FALSE, axisnames = FALSE,
@@ -365,7 +365,7 @@ draw_coda_summary <- function() {
   box(col = "#333333", lwd = 0.7)
 }
 
-png("bestrankGMF/man/figures/coda_benchmark.png", width = 1850, height = 740, res = 190)
+png("autoGMF/man/figures/coda_benchmark.png", width = 1850, height = 740, res = 190)
 draw_coda_summary()
 dev.off()
 

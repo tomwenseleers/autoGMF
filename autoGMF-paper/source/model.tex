@@ -1,0 +1,97 @@
+\section{How many expression patterns should we keep?}\label{sec:start}
+
+Consider a laboratory that has measured several thousand genes in a collection of cancer cell lines. It wants to measure a smaller panel in a new line and predict the remaining genes. A set of genes that tend to rise and fall together may be useful for that purpose. One can summarise the pattern by a list of weights on genes, called \emph{loadings}, and one number per line, called a \emph{score}. The contribution to one measurement is the score of its line times the loading of its gene. This is a rank-one matrix. Several such patterns can contribute to the same measurement.
+
+Suppose that a second laboratory wants to identify expression programmes worth studying experimentally. A weak pattern, spread over many genes, can be distinguishable from noise even when its individual loadings are poorly estimated. Including the fitted pattern can then make a reconstruction worse. Conversely, several correlated patterns can be useful jointly even if no one of them is essential. The two laboratories should specify what they want to learn before deciding how many patterns to retain.
+
+We use \emph{rank} in its ordinary linear algebra sense for a matrix, the number of linearly independent columns. We use \emph{component count} for the number of terms in a fit. The distinction matters when all loadings and scores must be nonnegative or when only a few can be nonzero. We call the set of nonzero entries of a vector its \emph{support}. A model with ten components and ten genes per component poses at least three questions. Does the signal require ten dimensions? Does it require ten additive components? Have we found the right ten genes in each? A procedure that answers one of these questions need not answer either of the others.
+
+\subsection{The statistical problem}
+
+Principal component analysis (PCA) orders directions by decreasing variation. For centred measurements with equal error variance it gives a particularly useful starting point. At any prescribed rank the singular value decomposition (SVD) gives the best least-squares approximation \citep{ey}. The approximation improves on the measured data with every extra term. The expected error on a second measurement need not. In fact, fitting even a single direction to pure noise can produce a large apparent improvement.
+
+A second difficulty arises when observations are counts. A difference of five molecules is large at an expected count of one and small at an expected count of a thousand. One response is to transform the counts. Another is to specify their sampling distribution, then ask how much more probable the observations become under an extra component. Generalised linear models (GLMs) supply precisely this construction for measured predictors \citep{glm}. In a generalised matrix factorisation (GMF), both the scores and the loadings can be unknown. This gives a statistical interpretation to an extensive family of matrix approximations \citep{udell,kid,cast}.
+
+Finally, estimating a short list of genes requires searching for the list. A pattern on ten named genes and the most striking ten-gene pattern among thousands have the same number of coefficients. Their opportunity to fit noise is different. We borrow a device from model selection and information theory \citep{bm}. Assign each possible list a probability before examining the data. A rarely specified list costs more to select. Section~\ref{sec:price} shows how such probabilities also allocate a bound on false detections across all lists.
+
+\subsection{Connections and contribution}
+
+The number of factors has been studied through penalties for large panels \citep{bai}, high-dimensional generalised latent factor models \citep{chen} and thresholds on singular values in Gaussian noise \citep{gd}. Recent computational methods make large generalised models practical when a dimension is specified \citep{kid,cast}. Nonnegative matrix factorisation (NMF) makes additive parts explicit \citep{nmf} and has long been used to find metagenes \citep{brunet}. Its rank is often investigated by fitting a grid of component counts and checking stability over repeated fits. Stability, prediction and evidence against a noise model are different criteria for choosing among these fits.
+
+Our contribution is a way to make that choice explicit during estimation. We derive a charge for an additional component from the prediction error of a noisy singular direction, and a second charge from the largest improvement available to a search over noise. Both use a common description of which entries the component affects and how precisely they are measured. We establish where the resulting rules are exact, then give an approximation for uneven information. We use an independent likelihood calculation to test proposed explanations, including composite hypotheses under which unspecified parameters remain free.
+
+This separation makes failures informative. Section~\ref{sec:nci} returns to the first laboratory and shows why a rule for denoising a complete matrix can select too few components for predicting a different gene panel. Section~\ref{sec:parts} gives a family in which the number of additive parts exceeds the ordinary rank even with noiseless data. The proofs, including bounds for searches over counts, appear in the appendices.
+
+\section{What is being factorised?}\label{sec:model}
+
+\subsection{A baseline and a departure from it}
+
+Write $Y$ for the matrix of observations, with $n$ rows and $p$ columns, and $\mu_{ij}$ for the expected value of entry $Y_{ij}$. A \emph{link function} $g$ puts this mean on a scale where contributions can be added. For continuous expression measurements the identity link leaves the scale unchanged. For positive means the logarithm makes an additive change of $\log 2$ a doubling. For a probability the logit, $\log\{\mu/(1-\mu)\}$, gives log odds. We write $\eta_{ij}=g(\mu_{ij})$ for the linear predictor and $h=g^{-1}$ for the inverse link.
+
+For a first example take counts of molecules and a known exposure $s_i>0$ for sample $i$. With one pattern the log link gives
+\[
+  \log\mu_{ij}=\log s_i+\alpha_j+u_i v_j,\qquad
+  \mu_{ij}=s_i\exp(\alpha_j)\exp(u_i v_j).
+\]
+Here $\log s_i$ is an \emph{offset}, a known contribution whose coefficient is fixed at one. The gene-specific intercept $\alpha_j$ sets a baseline. A score $u_i=2$ and loading $v_j=(\log 2)/2$ predict twice the baseline count at this exposure. The outer product $uv^\top$ has rank at most one. Exponentiating it entry by entry can produce a matrix of much higher rank. A rank claim therefore needs a scale and a baseline.
+
+In the general model
+\begin{equation}\label{eq:model}
+  g(\mu)=\eta=O+X A^\top+B Z^\top+F,\qquad
+  F=U V^\top=\sum_{d=1}^k u_d v_d^\top .
+\end{equation}
+All functions of entries act separately unless indicated otherwise. $O$ is an $n$ by $p$ offset. The $q$ columns of $X$ describe samples, for example a constant and batch indicators. The $r$ columns of $Z$ describe features, for example a constant or assay characteristics. Their estimated coefficients form the $p$ by $q$ matrix $A$ and the $n$ by $r$ matrix $B$. We call these measured effects \emph{nuisance terms} when the focus is on residual structure. Empty designs contribute zero. A single overall intercept, when used, adds one scalar to every entry. The $n$ by $k$ matrix $U$ contains scores, the $p$ by $k$ matrix $V$ loadings. Their columns are $u_d$ and $v_d$. We allow $k=0$.
+
+For dense signed factors we separate the spaces occupied by measured covariates and residual patterns. If $P_X$ projects orthogonally onto the columns of $X$, put $M_X=I_n-P_X$, where $I_n$ is the identity matrix. Define $P_Z,M_Z$ likewise. In ordinary least squares the residual after fitting the two measured blocks is $M_X(Y-O)M_Z$. This removes $q$ row and $r$ column directions when the designs have full column rank. Projecting a sparse vector generally fills its zeros, and projecting a nonnegative vector may introduce negative entries. We only impose this convention where it preserves the model. Appendix~\ref{app:geometry} gives the algebra and describes the remaining ambiguity.
+
+\begin{table}[t]
+\centering
+\caption{How the observation model and the factor constraints change the interpretation of a component. An intercept for every feature is obtained with \code{center=TRUE}. Rank refers to $F$ in Equation~\eqref{eq:model}.}
+\label{tab:models}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}p{.27\linewidth}X@{}}
+\toprule
+Measurements & Model and constraints & Interpretation of $u_i v_j$\\
+\midrule
+Normalised intensities & Gaussian, identity, signed & Additive residual intensity. With column centring this is PCA.\\
+Expression modules & Gaussian, sparse loadings & Only selected genes respond to a score. Sparse scores also restrict the responding samples.\\
+Molecule counts & Poisson or negative binomial, log & Log fold change at the same exposure. Overdispersion changes the influence of large counts.\\
+Allele counts & Binomial, logit, known trials & Change in log odds at a locus. Trial totals are required when the input consists of proportions.\\
+Mixtures of spectra & Nonnegative factors, identity & Additive contribution of a source to a channel. Each predicted mean must be admissible.\\
+Relative abundances & Poisson, log, free row effects & Change in a feature's log weight relative to the other features in the row.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{From likelihood to a common measure of fit}
+
+A likelihood is a probability mass or density for the measurements evaluated as a function of model parameters. Its logarithm $\ell$ adds over independent entries. Let $\phi>0$ denote a common dispersion, a multiplier of sampling variance, and $w_{ij}>0$ a known precision weight. For grouped binomial observations $Y_{ij}$ is a proportion and $w_{ij}$ the trial total. Most examples have unit weights. In an exponential dispersion family,
+\begin{equation}\label{eq:edf}
+ \ell(Y;\mu,\phi)=\sum_{ij}
+ \left[\frac{w_{ij}}{\phi}\{Y_{ij}\theta_{ij}-b(\theta_{ij})\}
+       +c(Y_{ij},w_{ij},\phi)\right].
+\end{equation}
+The natural parameter $\theta_{ij}$ determines the mean through $b'(\theta_{ij})=\mu_{ij}$. The function $b$ normalises the density and $c$ collects terms independent of the mean. Differentiating the normalising identity gives $\Var(Y_{ij})=\phi\,\mathcal V(\mu_{ij})/w_{ij}$, where $\mathcal V(\mu)=b''(\theta)$ is the variance function. We reserve the ordinary letter $V$ for the loading matrix.
+
+A saturated fit gives every entry its own mean. The \emph{deviance} measures lost fit relative to that reference. At fixed dispersion it is
+\begin{equation}\label{eq:dev}
+ D(Y,\mu)=2\sum_{ij}w_{ij}\int_{\mu_{ij}}^{Y_{ij}}
+                      \frac{Y_{ij}-z}{\mathcal V(z)}\,\dd z .
+\end{equation}
+Limits at the boundary are understood. Dividing by $\phi$ gives twice the difference between the saturated and fitted log likelihoods. One can therefore compare two fits by subtracting their scaled deviances, even when the saturated fit itself has no scientific meaning. When only a mean--variance relationship is specified, the same integral defines a quasi-likelihood loss. That alone supplies no probability density for a likelihood-ratio test.
+
+For Gaussian data $\mathcal V(\mu)=1$ and the contribution is $w(y-\mu)^2$. For Poisson counts $\mathcal V(\mu)=\mu$ and it is $2w\{y\log(y/\mu)-y+\mu\}$, with $0\log 0=0$. A zero is informative. It contributes $2w\mu$ and needs no pseudocount. A negative binomial model with size $\xi>0$ uses $\mathcal V(\mu)=\mu+\mu^2/\xi$ and reduces the influence of large, variable counts. The binomial, Gamma and inverse Gaussian variance functions are respectively $\mu(1-\mu)$, $\mu^2$ and $\mu^3$. For example, the Gamma loss depends on the ratio $y/\mu$ and is useful when relative errors dominate. Table~\ref{tab:models} describes several choices.
+
+There is a direct prediction interpretation. Let $\mu_*$ be the true mean matrix and let $Y'$ be an independent measurement. For any prediction $\widehat\mu$ fixed before observing $Y'$,
+\begin{equation}\label{eq:risk}
+ \E\{D(Y',\widehat\mu)-D(Y',\mu_*)\mid\widehat\mu\}=D(\mu_*,\widehat\mu).
+\end{equation}
+The difference of the two integrals has fixed endpoints and is linear in $Y'$, so one can simply substitute $\mu_*$ for $Y'$. This identity explains the link with Bregman losses \citep{bregman}. With a correct density and a common dispersion, dividing the right side by $2\phi$ gives the Kullback--Leibler divergence, the expected log likelihood lost by using the prediction. The underlying idea also appears in the loss comparisons of \citet[Section~19.3]{feng}. No arithmetic condition on the entries is required.
+
+\subsection{A useful distinction for sequencing data}\label{sec:comp}
+
+For independent Poisson counts put $\log\mu_{ij}=b_i+t_{ij}$ and $N_i=\sum_j Y_{ij}$. At fixed $t$, maximising over the free row intercept $b_i$ gives $\exp(b_i)=N_i/\sum_j\exp(t_{ij})$ for $N_i>0$. Substitution leaves the multinomial log likelihood for probabilities
+\[
+ \pi_{ij}=\frac{\exp(t_{ij})}{\sum_l\exp(t_{il})}
+\]
+up to a term independent of $t$ \citep{baker,townes}. A row with no counts contributes no conditional information. Adding a constant to all $t_{ij}$ in a row changes no probability. Multiplying the observed counts in one row by ten, however, multiplies that row's weight in the conditional log likelihood by ten. This distinction matters when comparing libraries of different depths. Independent negative binomial observations generally lose this exact equivalence.

@@ -32,7 +32,7 @@ simulate_panel <- function(panel=c("scRNA","GWAS","GWAS_LD"),seed=1L,
     B <- qr.resid(qr(X),matrix(rnorm(n,sd=.14),n))
     offset <- matrix(rep(rnorm(n,-.08,.46),p),n)
     scale <- .39*amplitude
-    fam <- bestrankGMF::gmf_nb(8)
+    fam <- autoGMF::gmf_nb(8)
     trials <- 1
   }else{
     # Minor allele frequencies, population structure and genotyping batch.

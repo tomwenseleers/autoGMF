@@ -1,0 +1,243 @@
+---
+title: "Unified Workflow: From Truncated SVD and Sparse PCA to Exponential-Family GMF, NMF, and Ordered Mixtures"
+output: rmarkdown::html_document
+---
+
+`gmf()` integrates classical spectral factorisations, sparse PCA, exponential-family generalised matrix factorisation (GMF), nonnegative matrix factorisation (NMF) across Bregman divergences, and multi-family ordered additive mixtures under one penalised-deviance interface. Moving from one factorisation to another requires changing only the exponential family, link function, or structural constraints (`center`, `sparse`, `nonnegative`, `ordered`), while the optimal rank (or active component count) is inferred automatically in a single adaptive pass.
+
+Choose `ic = "prediction"` (default) to minimise mean-matrix reconstruction risk, or `ic = "support"` to detect latent components and account for support-search complexity. See [Theory & Complexity](calibration.html) for formal derivations and [Benchmarks](benchmarks.html) for large-scale empirical comparisons.
+
+| Factorisation Family | Representative Special Cases & Arguments | Worked Section |
+|---|---|---|
+| **Truncated SVD & Classical PCA** | SVD, covariance PCA (`center = "columns"` / `TRUE`), correlation PCA (`scale = TRUE`), row-centred (`"rows"`), double-centred PCA / AMMI (`"both"`) — matrix-free on sparse `dgCMatrix` | [1. Truncated SVD & PCA](#truncated-svd-and-principal-component-analysis) |
+| **Sparse PCA, Sparse SVD & Biclustering** | `sparse = "loadings"` (covariance or correlation Sparse PCA), `"scores"`, or `"both"` | [2. High-Dimensional Sparse PCA](#high-dimensional-sparse-pca) |
+| **Exponential-Family PCA (EPCA / GLM-PCA), Fixed-Effects GLFMs & Sparse GMF** | Poisson, Bernoulli/binomial (MIRT), NB2, Gamma, inverse-Gaussian & quasi-likelihood PCA/GMF with `X`, `Z`, `offset`, `trials`, `blocks`, `center`, and optional `sparse` | [3. Exponential-Family GMF](#exponential-family-gmf-with-covariates-and-offsets) |
+| **Nonnegative & Sparse NMF Across Bregman Divergences** | `nonnegative = TRUE` under `gaussian`, `poisson("identity")`, `Gamma("identity")`, `gmf_nb(link = "identity")`, `binomial("logit")`, with optional `sparse` | [4. NMF Across Bregman Divergences](#nonnegative-matrix-factorisation-across-bregman-divergences) |
+| **Ordered Additive Mixtures** | `ordered = TRUE, nonnegative = TRUE` (8 native families on identity link) | [5. Ordered Additive Mixtures](#ordered-additive-mixtures) |
+
+We begin with a clean rank-2 signal matrix to illustrate how the same call adapts across all five regimes.
+
+```{r setup, message=FALSE}
+library(autoGMF)
+set.seed(196)
+n <- 120
+p <- 80
+U <- matrix(rnorm(n * 2), n)
+V <- matrix(rnorm(p * 2), p)
+M <- tcrossprod(U, V)
+```
+
+## 1. Truncated SVD and Principal Component Analysis
+
+With `family = gaussian("identity")` and unconstrained signed factors, `gmf()` uses adaptive doubling Krylov partial SVD (`RSpectra`, falling back to full SVD on small matrices) to recover the globally optimal rank without computing the full spectrum. Set `center = TRUE` (`"columns"`, equivalent to an intercept-only row design `X = matrix(1, n, 1)`) for covariance PCA, `center = "rows"` for row-centred PCA (`Z = matrix(1, p, 1)`), `center = "both"` (`"double"`) for double-centred PCA / AMMI, and add `scale = TRUE` with column centring for correlation PCA. On sparse `Matrix::dgCMatrix` inputs, all centring modes, standardisation, and `X`/`Z` projections are evaluated through matrix-free linear operators and zero-copy C++17 column sums of squares, so sparse matrices are never densified. Control OpenMP threads for compiled C++17 updates via `ncores` (defaulting to `max(1L, round(parallel::detectCores() / 2))`).
+
+```{r gaussian}
+draw <- function() M + matrix(rnorm(n * p), n)
+Y <- draw()
+
+# Prediction-optimal covariance PCA (exact Gavish–Donoho hard threshold)
+f <- gmf(Y, dispersion = 1, center = TRUE)
+f
+head(f$trace)
+
+# Correlation PCA under heterogeneous column scales (10x noise columns)
+col_sd <- c(rep(10, 5), rep(1, p - 5))
+Y_het <- sweep(Y, 2, col_sd, "*")
+f_cor <- gmf(Y_het, center = TRUE, scale = TRUE)
+c(correlation_pca_k = f_cor$k, orig_scale_mse = mean((predict(f_cor) - sweep(M, 2, col_sd, "*"))^2))
+
+# Finite-sample Wishart support detection (499 bidiagonal draws, known variance)
+g <- gmf(Y, dispersion = 1, center = TRUE,
+                 ic = "support", null_draws = 499)
+g
+
+# Split-sample conditional deletion test on an independent replicate
+validate_terms(g, draw())
+
+# Optimal singular-value shrinkage strictly improves mean reconstruction
+c(raw_mse    = mean((predict(f) - M)^2),
+  shrunk_mse = mean((predict(f, shrink = TRUE) - M)^2))
+```
+
+## 2. High-Dimensional Sparse PCA
+
+When each latent component loads onto only a small subset of variables, passing `sparse = "loadings"` applies Kraft-coded $\ell_0$ support pricing ($L = \log p + \log \binom{p}{t}$) with exact closed-form C++17 cyclic updates and diagonal screening, leaving scores dense and centred. Unlike classical PCA, sparse loadings need not be mutually orthogonal.
+
+```{r sparse-pca}
+set.seed(2026)
+ns <- 96; ps <- 360
+V0 <- matrix(0, ps, 3)
+for (h in 1:3) V0[(1:12) + (h - 1) * 12, h] <- rep(c(1, -1), 6) / sqrt(12)
+U0 <- matrix(rnorm(ns * 3), ns, 3)
+F_true <- sqrt(2.0 * sqrt(ps / ns)) * tcrossprod(U0, V0)
+Y_spca <- rep(rnorm(ps, sd = 1.5), each = ns) + F_true + matrix(rnorm(ns * ps), ns, ps)
+
+dense_fit <- gmf(Y_spca, center = TRUE, dispersion = 1, max_rank = 6)
+spca_fit  <- gmf(Y_spca, sparse = "loadings", center = TRUE, dispersion = 1, max_rank = 6)
+
+active_vars <- which(rowSums(spca_fit$V != 0) > 0)
+c(
+  dense_k         = dense_fit$k,
+  spca_k          = spca_fit$k,
+  true_positives  = length(intersect(active_vars, 1:36)),
+  false_positives = length(setdiff(active_vars, 1:36))
+)
+```
+
+Passing `sparse = "both"` performs two-sided sparse SVD / biclustering; passing `sparse = "scores"` sparsifies row scores while preserving optional column intercepts (`center = TRUE`) without projecting away zeros. Notice that rank recovery and exact individual variable recovery are distinct targets—in [Benchmarks](benchmarks.html#sparse-pca), we report both rank accuracy and individual loading cosines/Jaccards up to $p = 7{,}680$.
+
+## 3. Exponential-Family GMF with Covariates and Offsets
+
+Replacing `gaussian()` with any exponential dispersion family or quasi-likelihood (`poisson()`, `binomial()`, `gmf_nb()`, `Gamma()`, `inverse.gaussian()`, `quasipoisson()`, `quasibinomial()`, or custom scalar GLM families) uses the compiled linear-in-rank $O(np(k+q+r))$ cyclic scoring solver with one-step monotone Newton updates.
+
+### Negative-Binomial Single-Cell Counts (Log-Link GMF vs. Additive NMF)
+
+In single-cell RNA sequencing, rows are cells, columns are genes, and total UMI counts $L_i$ measure sequencing depth. Always compute $L_i$ **before** subsetting genes. In a log-link GMF (`gmf_nb(link = "log")`), $\log L_i$ enters as a fixed offset while `center = TRUE` absorbs baseline gene expression:
+
+```r
+# counts: full cell-by-gene UMI matrix
+L <- rowSums(counts)
+keep <- head(order(colSums(counts), decreasing = TRUE), 500)
+y <- counts[, keep, drop = FALSE]
+O <- matrix(log(L), nrow(y), ncol(y))
+fit_gmf <- gmf(y, gmf_nb(link = "log"), offset = O, center = TRUE)
+```
+
+In an **additive** negative-binomial NMF (`gmf_nb(link = "identity")`), $\mu_{ij} = L_i \sum_d a_{id} v_{jd}$ is exact via $u_{id} = L_i a_{id}$ without a log offset—dividing fitted scores by $L_i$ converts them to per-molecule contributions:
+
+```r
+fit_nmf <- gmf(y, gmf_nb(link = "identity"), offset = 1e-10,
+                       nonnegative = TRUE, intercept = FALSE)
+scores_per_umi <- fit_nmf$U / L
+```
+
+### Scaling to 94,655 Cells Without Dense 24.8 GB Copies
+
+To retain every molecule across all 32,738 genes without densifying a 24.8 GB matrix, genes with proportional expression profiles can be compressed into 64 KL-Bregman metagenes on a label-free pilot, preserving exact cell UMI totals and additive structure $M S = U(S^\top V)^\top$. Run from the repository root with `Matrix` and `RSpectra` installed ([script](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/metagenes.R)):
+
+```r
+source("benchmarks/metagenes.R")
+blocks <- read_pbmc()
+x <- do.call(cbind, unname(blocks))  # sparse genes x cells (60M nonzeros)
+z <- kl_metagenes(x, groups = 64L)   # 3.57 s; 723 MB sparse -> 48.5 MB dense
+stopifnot(all(rowSums(z$y) == Matrix::colSums(x)))
+set.seed(8)
+fit <- gmf(z$y, gmf_nb(link = "identity"),
+                   nonnegative = TRUE, intercept = FALSE, offset = 1e-10,
+                   max_rank = 20, sweeps = 2, cycles = 1, anchors = 0,
+                   materialize = FALSE)
+```
+
+See [Scaling to 94,655 Human Blood Cells](benchmarks.html#scaling-to-94655-human-blood-cells) for full timings, 10-NN purity benchmarks, and grouping sensitivity analyses.
+
+### Negative-Binomial GMF with Row/Column Covariates & Spectral Shrinkage
+
+Here we simulate overdispersed counts with cell-level batch indicators (`X`), gene-level technical covariates (`Z`), and sequencing-depth offsets (`O`), then apply separable-metric spectral shrinkage (`predict(..., shrink = TRUE)`):
+
+```{r genes}
+set.seed(107)
+X <- cbind(one = 1, batch = rep(0:1, length.out = n))
+Z <- matrix(scale(rnorm(p)), p, 1)
+O <- matrix(rnorm(n, sd = .3), n, p)
+A <- cbind(rnorm(p, .6, .35), rnorm(p, sd = .18))
+B <- matrix(rnorm(n, sd = .16))
+link <- O + tcrossprod(X, A) + tcrossprod(B, Z) + .42 * M
+Y_nb <- matrix(rnbinom(n * p, mu = exp(link), size = 8), n)
+
+f_nb <- gmf(Y_nb, gmf_nb(8), X = X, Z = Z, offset = O, max_rank = 6)
+f_nb
+f_nb$calibration
+
+# Separable-metric spectral shrinkage on the link scale
+mu_raw    <- predict(f_nb)
+mu_shrunk <- predict(f_nb, shrink = TRUE)
+c(raw_rmse    = sqrt(mean((mu_raw - exp(link))^2)),
+  shrunk_rmse = sqrt(mean((mu_shrunk - exp(link))^2)))
+```
+
+Omit `theta` (`gmf_nb()`) to estimate a common NB2 dispersion parameter from the provisional pilot fit, or use `quasipoisson()` for linear mean–variance overdispersion.
+
+### Diploid Genotypes and Block Dependence
+
+For diploid allele dosages $G_{ij} \in \{0, 1, 2\}$, supply proportions $G/2$ with `family = binomial("logit")` and `trials = 2`. When loci exhibit linkage-disequilibrium (LD) block correlation, supply `blocks = ...` to apply row-by-block Rademacher sign-randomisation inflation:
+
+```{r genotypes}
+set.seed(41)
+pr <- plogis(-1 + .6 * M)
+G <- matrix(rbinom(n * p, 2, pr), n)
+fit_g <- gmf(G / 2, binomial(), trials = 2, ic = "support", max_rank = 6)
+fit_g
+```
+
+## 4. Nonnegative Matrix Factorisation Across Bregman Divergences
+
+Setting `nonnegative = TRUE` recovers Euclidean NMF (`gaussian()`), Kullback–Leibler / I-divergence NMF (`poisson("identity")`), Itakura–Saito NMF (`Gamma("identity")`), negative-binomial NMF (`gmf_nb(link = "identity")`), and parts-based logistic binary NMF (`binomial("logit")`) with automatic order selection—eliminating multi-start cophenetic surveys and $\lambda$-grid sweeps. Note that additive NMF uses the **identity** link (`Gamma("identity")` for Itakura–Saito divergence on additive positive means; `Gamma("log")` instead factorises $\log \mu$).
+
+```{r nmf-families}
+set.seed(11)
+L <- matrix(0, n, 3); R <- matrix(0, p, 3)
+for (h in 1:3) {
+  L[(1:25) + (h - 1) * 35, h] <- runif(25, 4, 8)
+  R[(1:20) + (h - 1) * 25, h] <- runif(20, 1, 3)
+}
+
+# Sparse Poisson Kullback–Leibler NMF with automatic rank selection
+Y_kl <- matrix(rpois(n * p, 0.5 + tcrossprod(L, R)), n)
+fit_kl <- gmf(Y_kl, poisson("identity"), nonnegative = TRUE,
+                      sparse = TRUE, offset = 0.5, max_rank = 7)
+fit_kl
+colSums(fit_kl$V > 0)
+
+# Additive Itakura–Saito NMF (Gamma variance V(mu) = mu^2 on identity link)
+mu_is <- 0.4 + tcrossprod(L, R)
+Y_is <- matrix(rgamma(n * p, shape = 25, scale = mu_is / 25), n)
+fit_is <- gmf(Y_is, Gamma("identity"), nonnegative = TRUE,
+                       offset = 0.4, dispersion = 0.04, max_rank = 6)
+fit_is
+```
+
+## 5. Ordered Additive Mixtures
+
+When rows index a 1-D ordered grid (time, retention scans, spatial coordinates) and columns index channels, setting `ordered = TRUE, nonnegative = TRUE` with an identity link fits localised, possibly overlapping, shape-free profiles supported on at most $w = \min(n, 2R + 1)$ consecutive rows times unit-sum channel loadings ($\mu = O + \sum_d u_d v_d^\top$), enabling component counts $K > p$.
+
+The compiled C++17 ordered solver natively supports **eight additive variance families**: Gaussian, Poisson, quasi-Poisson, NB2, Gamma, inverse Gaussian, binomial, and quasi-binomial. Below we deconvolve two overlapping profiles under constant-variance Gaussian noise and constant-CV Gamma noise using the same call:
+
+```{r ordered-example}
+i <- seq_len(120)
+profile <- cbind(dnorm(i, 30, 3), dnorm(i, 45, 4))
+loadings <- rbind(c(12, 9, 0, 0, 0, 1), c(0, 0, 0, 9, 12, 2))
+mu <- 0.25 + profile %*% loadings
+set.seed(612)
+y1 <- mu + matrix(rnorm(length(mu), sd = 0.03), nrow(mu))
+y2 <- matrix(rgamma(length(mu), shape = 100, scale = mu / 100), nrow(mu))
+
+fit_ordered <- function(y, family, phi) {
+  gmf(y, family, nonnegative = TRUE, ordered = TRUE,
+              offset = 0.25, dispersion = phi, radius = 15L, max_rank = 8L)
+}
+c(Gaussian = fit_ordered(y1, gaussian(), 0.03^2)$k,
+  Gamma    = fit_ordered(y2, Gamma("identity"), 0.01)$k)
+```
+
+### Reproducible 16-Sample, 8,000-Peak GC/MS Deconvolution
+
+Our public GC/MS benchmark simulates 16 chromatograms ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$) from 1,000 compounds drawn via `gcms_id_spectra()` from the [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads). To fit Sample 1 or reproduce all 16 samples from the repository root (with `digest` and `clue` installed):
+
+```r
+library(autoGMF)
+source("benchmarks/atlas.R")
+
+# Single-sample fit (10,000 scans x 550 channels, no peak-shape assumptions)
+design <- atlas_design()
+d <- atlas_sample(design, 1, "regular")
+fit <- gmf(d$y, poisson("identity"), nonnegative = TRUE,
+                   ordered = TRUE, scope = "global", radius = 40L,
+                   max_rank = 1500L, ic = "chen_li")
+fit$k
+
+# Full 16-sample benchmark (regular + crowded retention-index layouts)
+run_atlas()
+collect_atlas()
+```
+
+See [Benchmarks](benchmarks.html#reproducible-gcms-deconvolution) for per-sample peak counts, one-to-one spectral/elution matching, and crowding diagnostics.

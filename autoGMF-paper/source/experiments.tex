@@ -1,0 +1,118 @@
+\section{Predicting expression across cancer cell lines}\label{sec:nci}
+
+\subsection{A partially observed new sample}
+
+We analysed the NCI cancer cell line microarrays of \citet{ross} as distributed in the \code{NCI60} object of the R package \code{ISLR} \citep{islr}. Of 64 expression profiles, we excluded four labelled reproducibility controls and one profile without a tissue label. The remaining 59 profiles cover nine tissue groups and 6,830 expression features. We retained the supplied intensity scale and centred each feature. No tissue label entered a fit. The small number of profiles relative to the number of genes makes this a useful case for distinguishing the behaviour of rank criteria from their intended use.
+
+On all 59 lines, the prediction criterion selected 12 directions and the analytical detection criterion selected 23 (Figure~\ref{fig:nci}). They account for 54.7\% and 72.2\% of the centred sum of squares. A two-dimensional plot shows some tissue structure, but it discards variation useful for comparing lines. In Euclidean score distance, 30 of 59 lines had a nearest neighbour with the same tissue label using two directions. This rose to 42 with 12 directions and was 40 with 23. Using all centred genes gave 42. A randomly chosen other profile would share the label with probability 0.107, conditional on the observed group counts. These are descriptive neighbourhoods in the fitted collection.
+
+\begin{figure}[t]
+\centering
+\fig{cancer-lines}
+\caption{Reconstruction in a new cancer cell line. (A) The first two principal components (PCs) of the 59 expression profiles. CNS denotes central nervous system and NSCLC non-small-cell lung cancer. (B) Singular values with the two cutoffs estimated from all lines. (C) Predictive performance on unmeasured genes. Each repetition uses a new five-fold split of lines and a new random half of the genes as anchors. Ranks for the two automatic rules are recomputed on the training lines. Variation over splits measures sensitivity to the partition of this data set.}
+\label{fig:nci}
+\end{figure}
+
+For a prospective prediction task we divided lines into five folds. Within each repetition we also chose a set $A$ of 3,415 anchor genes at random. The remaining set $B$ of 3,415 genes contained the targets. In each fold we estimated all gene means and loadings using the other four folds. A new line supplied only its anchor measurements to the predictor. Let $y_A$ be their column vector, $\bar y_A$ the training means and $V_A$ the relevant rows of the loading matrix. The line's estimated scores and predicted targets were
+\[
+  \widehat u=\arg\min_u\norm{y_A-\bar y_A-V_Au}_2^2,\qquad
+  \widehat y_B=\bar y_B+V_B\widehat u .
+\]
+This construction allows a new row without using its target entries to estimate its own scores. It also exposes a separate source of error. A nearly singular $V_A^\top V_A$ can magnify anchor noise even if $V$ is well estimated.
+
+We repeated the two splits ten times. Within each repetition we added the squared errors across folds and divided by those of the training-mean predictor, then subtracted that ratio from one to obtain predictive $R^2$. The prediction criterion selected a median of eight directions across the 50 fits (range 7--10). Detection selected 18 (15--19). The distinction between these ranks and the full-data ranks matters in such a small panel.
+
+\begin{table}[t]
+\centering
+\caption{Prediction of the complementary gene panel. The interval gives the minimum and maximum of the ten repeated-split $R^2$ values. Root mean squared error (RMSE) pools all target observations on the supplied scale. Rows with a fixed PC count were specified as comparisons.}
+\label{tab:nci}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Estimator & Mean $R^2$ & Split range & RMSE\\
+\midrule
+Training gene means & 0.000 & 0.000--0.000 & 0.795\\
+Two PCs & 0.154 & 0.146--0.163 & 0.731\\
+Prediction criterion & 0.242 & 0.227--0.251 & 0.692\\
+Prediction, attenuated scores & 0.233 & 0.221--0.242 & 0.696\\
+Detection criterion & 0.286 & 0.269--0.300 & 0.672\\
+Twenty PCs & 0.292 & 0.277--0.306 & 0.669\\
+Forty PCs & 0.317 & 0.311--0.330 & 0.657\\
+All training directions & 0.321 & 0.303--0.334 & 0.656\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why did the larger models help?}
+
+The least compressed predictor used all 46 or 47 nonconstant training directions. It had the lowest mean squared error in this comparison (Table~\ref{tab:nci}). Attenuating the new scores using the training singular-value shrinkage factors slightly worsened performance. The outcome is quite consistent with the distinction between two risks. On a complete noisy training matrix the singular vectors and their amplitudes were chosen to fit the same noise. Here a line's scores are estimated afresh from thousands of anchors. The features are also correlated and have unequal variances. Neither white noise nor a small collection of isolated spikes is a compelling description of these microarrays.
+
+For a concrete calculation, suppose the loadings were exact and the anchor errors were independent with variance $\sigma^2$. The conditional contribution of score estimation to expected target squared error would be
+\begin{equation}\label{eq:anchor}
+ \sigma^2\,\tr\{V_B^\top V_B(V_A^\top V_A)^{-1}\}.
+\end{equation}
+This follows by propagating the covariance of the least-squares estimator through $V_B$. Training singular values alone do not determine this trace. A designed assay panel containing many copies of one expression pattern could do worse than a random panel of the same size. If panel completion is the scientific goal, we recommend validating that design directly. The repeated splits reuse the same lines and do not supply ten independent biological experiments. A clinical interpretation would require a separate population and endpoint.
+
+\section{Experiments with known signal}\label{sec:experiments}
+
+We next varied one difficulty at a time. Simulations permit comparison with a known mean, which is unavailable for the cancer lines. They also allow us to identify a pressure towards overfitting that is hidden by a good reconstruction score.
+
+\subsection{When rank recovery and denoising disagree}
+
+We used 96 rows, $p=96,384,960$ columns and independent unit Gaussian errors. In a dense model three orthonormal pairs had squared singular values $c\sqrt{np}$. In a sparse covariance model the three loading vectors had disjoint supports of 12 coordinates, unit norm and random signs. Independent normal scores had variance $c\sqrt{p/n}$. At $c=0$ the true rank was zero. We used 40 replicates per shape and design, reusing signal directions and noise across seven strength levels. There were 240 matrices per level. All procedures in Table~\ref{tab:spikes} use dense singular vectors and known noise variance. Loss is squared Frobenius error of the fitted signal divided by $n+p$.
+
+\begin{table}[t]
+\centering
+\caption{Recovering rank and estimating the mean in white Gaussian noise. Counts are out of 240. A false positive at $c=0$ means any retained direction. The last row uses the true number of components but estimates the singular directions and amplitudes from the noisy matrix.}
+\label{tab:spikes}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & $c=0$ & \multicolumn{2}{c}{$c=2.4$} & $c=4$\\
+\cmidrule(lr){3-4}
+Rule & False positives & Correct rank & Loss & Correct rank\\
+\midrule
+Prediction & 0 & 0 & 2.900 & 86\\
+Analytical detection & 0 & 11 & 3.458 & 220\\
+Simulated detection & 15 & 201 & 4.348 & 238\\
+Asymptotic noise edge & 34 & 213 & 4.433 & 230\\
+Dimension penalty & 0 & 5 & 3.021 & 78\\
+Known rank & 0 & 240 & 4.477 & 240\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The simulation-based detection threshold used 199 independent Wishart draws per matrix at $\alpha=0.05$. The dimension penalty was $\max(n,p)\log\{\min(n,p)\}$, a reference motivated by \citet{chen}. At $c=2.4$ the prediction rule never returned exactly three yet had the smallest mean loss in the table. The uncalibrated edge recovered rank more often than simulated detection, but it also retained noise in 34 of 240 null matrices. The simulated cutoff gave 15 such outcomes. The analytical cutoff was conservative at these dimensions. The finite-sample error bound concerns the generating probability, so individual simulation frequencies can exceed the nominal value.
+
+In a separate experiment we increased $p$ to 7,680, retained the same number of active variables per spike, added random feature means and used column centring. At $c=0.8$ the sparse prediction rule recovered the count in all 20 replicates. The dense prediction and simulated detection rules did so in none. The harmonic mean of precision and recall for the union of active features averaged 0.988 for the sparse prediction fit. After matching individual loading vectors, 50 of the 60 supports were exactly correct. A correct count can coexist with misplaced features. In this experiment raising $p$ at fixed $c$ also raises the signal variance. It would be misleading to attribute the change solely to having more candidate genes.
+
+\subsection{Unequal depths, count noise and linkage}
+
+We generated matrices of 240 samples by 180 features with an intercept, a batch effect and a measured feature covariate. Cell counts followed a negative binomial distribution of size eight with log exposure offsets. The diploid marker example used binomial counts out of two with three directions of population structure, an application of logistic factor models \citep{hao}. In one version adjacent markers shared latent normal variation within blocks of ten. Correlation between those latent variables decreased as $0.65^h$ at separation $h$. The block version tests the consequences of violating independence.
+
+\begin{table}[t]
+\centering
+\caption{Weak signals in simulated counts and genotypes. Each entry gives the number of correct component counts out of 12, followed by mean twice marginal Kullback--Leibler divergence per observation in parentheses. The two adaptive rules use block inflation for the linked markers. Smaller loss is better.}
+\label{tab:confirm}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Rule & Cell counts & Independent loci & Linked loci\\
+\midrule
+Prediction & 4 (0.0537) & 6 (0.0577) & 0 (0.0626)\\
+Prediction with shrinkage & 4 (0.0419) & 6 (0.0432) & 0 (0.0589)\\
+Detection & 8 (0.0553) & 10 (0.0588) & 0 (0.0690)\\
+Fixed Gaussian charge & 0 (0.0525) & 2 (0.0567) & 4 (0.1028)\\
+Dimension penalty & 0 (0.0526) & 0 (0.0578) & 1 (0.0757)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The independent confirmation series comprised 18 null, 36 weak and 36 strong matrices, with a second response drawn for each. Table~\ref{tab:confirm} reports the weak setting, at 0.55 times the loading scale of the strong setting. The fixed Gaussian charge uses Equation~\eqref{eq:gd} per component, without adapting to heterogeneous information. Shrinkage reduced marginal loss in each panel. For the linked markers both adaptive rules missed the count on every weak replicate. Marginal divergence remains meaningful for individual markers but does not measure the fit of their joint law.
+
+To isolate the role of the information adjustment we generated a separate 72 count matrices, with ordinary or 2.5-fold wider log-depth variation. We used 24 matrices at each strength. Always replacing nominal dimensions by participation dimensions yielded the correct null count only once under the prediction rule and never under detection. Both the nominal and signal-weighted versions recovered all 24 nulls. On weak signals the adjustment increased rank recovery from 6 to 10 for prediction and from 10 to 19 for detection. Mean loss in the latter contrast increased slightly, from 0.0532 to 0.0548. This result supports delaying the adjustment, while illustrating the difference between the two goals.
+
+We also checked 36 response-family and link combinations on matrices of size $132$ by $104$, with two null and three rank-three examples for each. Both criteria retained no components in all 72 null examples and recovered the count in 107 of 108 alternatives. The common error was a quasi-binomial example with a log link. Such small panels check implementation across models. They have little power to distinguish rare error probabilities.
+
+\subsection{Checking rank evidence with a noisy numerator}\label{sec:power}
+
+We simulated a $12$ by $10$ matrix with unit error variance and rank-one mean of Frobenius norm $a$. The direction was the outer product of normalised vectors with entries $\sin i$ and $\cos j$. Training used either one measurement or an average of 16, with its corresponding known noise variance. We fitted at most one term using the prediction criterion. A single independent matrix was used to test the two rank caps zero and one with equal allocation of a 5\% family-wise budget. The numerator used the trained mean and unit validation variance. We compared a known variance denominator with one maximised over all positive variances. We repeated each design 400 times, coupling random draws across strengths to isolate their effects.
+
+At $a=5$ a single training measurement gave a fitted term in 82 of 400 runs. The rank-zero null was rejected in 13 runs with known variance and eight with profiled variance. With 16 training measurements those numbers rose to 376 and 364. At $a=8$ the corresponding counts for one training measurement were 353 and 315. Neither rule rejected the true rank-one cap in any setting. In a paired check in which the validation signal was absent even if present during training, at most one of 400 trials per setting rejected a true cap. This conservatism has a direct explanation. The numerator spends predictive accuracy estimating a direction, whereas the denominator for a rank cap can choose its most favourable direction on the validation data. The guarantee in Theorem~\ref{th:ev} does not imply good power with an inaccurate training model.

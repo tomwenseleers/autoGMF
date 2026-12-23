@@ -20,7 +20,7 @@ lcd <- function(file="cache/lcd-digits.csv",output="runs"){
     for(law in c("bernoulli","gaussian"))for(ic in c("prediction","support","chen_li")){
       set.seed(seed+870000)
       f <- if(law=="bernoulli")binomial() else gaussian(make.link("logit"))
-      tm <- system.time(z <- bestrankGMF(Y,f,ic=ic,nonnegative=TRUE,sparse=TRUE,
+      tm <- system.time(z <- gmf(Y,f,ic=ic,nonnegative=TRUE,sparse=TRUE,
                      max_rank=10L,sweeps=5L,cycles=3L))
       metric <- match_masks(ref,z$V>0)
       ans[[length(ans)+1L]] <- data.frame(law,seed,noise,ic,truth=7L,k=z$k,hit=z$k==7L,as.list(metric),

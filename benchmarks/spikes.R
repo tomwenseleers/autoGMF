@@ -1,6 +1,6 @@
 # Fixed signal and sparse-spiked covariance with a known white-noise scale.
 # An aspect ratio changes the threshold, so report normalized strength.
-library(bestrankGMF)
+library(autoGMF)
 run_spikes <- function(reps=40L){
  ans <- list()
  for(type in c("rectangular","covariance"))for(p in c(96L,384L,960L)){
@@ -31,10 +31,10 @@ run_spikes <- function(reps=40L){
           support=sum(s>component_price(n,p,s,"support")$component),
           chen_li=sum(s>max(n,p)*log(min(n,p))),
           edge=sum(s>(sqrt(n)+sqrt(p))^2))
-      z <- bestrankGMF(Y,ic="support",dispersion=1,max_rank=10L,null_draws=199L,materialize=FALSE)
+      z <- gmf(Y,ic="support",dispersion=1,max_rank=10L,null_draws=199L,materialize=FALSE)
       keep <- c(keep,simulated=z$k,known_rank=k)
       if(seed==1)for(m in c("prediction","support","chen_li")){
-         f <- bestrankGMF(Y,ic=m,dispersion=1,max_rank=10L,materialize=FALSE)
+         f <- gmf(Y,ic=m,dispersion=1,max_rank=10L,materialize=FALSE)
          stopifnot(f$k==keep[m])
       }
       stopifnot(all(keep<=10L))

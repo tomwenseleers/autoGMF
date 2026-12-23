@@ -1,0 +1,7 @@
+set.seed(329)
+mu <- outer(seq(-2,2,length.out=50),c(-3,-2,-1,1,2,3))
+train <- mu + rnorm(length(mu))
+test <- mu + rnorm(length(mu))
+fit <- gmf(train, dispersion=1)
+validate_terms(fit,test)
+validate_terms(fit,test,control="FDR",null="subspace")

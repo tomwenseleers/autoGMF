@@ -1,6 +1,6 @@
 "package","version"
 "R","4.5.0"
-"bestrankGMF","0.1.0.9000"
+"autoGMF","0.1.0.9000"
 "Rcpp","1.1.2"
 "Matrix","1.7.6"
 "MASS","7.3.66"

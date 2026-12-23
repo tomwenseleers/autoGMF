@@ -1,10 +1,22 @@
 # Reproducing the benchmarks
 
-Run the scripts from the repository root with `bestrankGMF` installed. See [the data notes](DATA.md) for attribution and availability. To verify the numerical summaries without fitting any models, run
+Run the scripts from the repository root with `autoGMF` installed. See [the data notes](DATA.md) for attribution and availability. To verify the numerical summaries without fitting any models, run
 
 ```sh
 Rscript --vanilla benchmarks/check_results.R
 ```
+
+## Predicting gene expression in the NCI panel
+
+```sh
+Rscript --vanilla benchmarks/cancer_lines.R
+Rscript --vanilla benchmarks/plot_matrix_diagnostics.R
+Rscript --vanilla benchmarks/split_validation.R
+```
+
+The first command checks the source data, fits the cancer cell line models and draws the study figure. An optional first argument specifies a persistent input directory. Use `plot_cancer_lines.R` to redraw it from the supplied tables without downloading data. Predictions for a withheld profile use one half of its genes as anchors and are evaluated only on the other half. The diagnostic plots use the package thresholds and the archived cell-neighbour tables.
+
+The final script fits a single component on one or sixteen simulated 12 by 10 training matrices and compares rank caps on a further independent replicate. The rows of `results/split_validation.csv` distinguish a nonzero fitted count from a rejection for known or unknown noise variance. They are separate from the historical `confirmation` benchmark below.
 
 ## Swimmer and single-cell counts
 
@@ -70,7 +82,7 @@ Rscript --vanilla benchmarks/run.R panels blocks parts lcd spectra svd
 Rscript --vanilla benchmarks/figures.R
 ```
 
-The runner writes to `runs/results`. `run.R all` also includes the full `atlas.R` experiment. The additional stand-alone scripts listed above run separately. The figure script reads the archived `benchmarks/results` tables and re-fits the first 10% Swimmer replicate from the public input. It writes the PNGs for the package and local manuscript. The original simulation grid, panels, confirmation, ablations, images, spectral data and SVD package comparisons use the initial archived results. See the scripts for the exact options and the [benchmark article](https://tomwenseleers.github.io/bestrankGMF/articles/benchmarks.html) for interpretation.
+The runner writes to `runs/results`. `run.R all` also includes the full `atlas.R` experiment. The additional stand-alone scripts listed above run separately. The figure script reads the archived `benchmarks/results` tables and re-fits the first 10% Swimmer replicate from the public input. It writes the PNGs for the package and local manuscript. The original simulation grid, panels, confirmation, ablations, images, spectral data and SVD package comparisons use the initial archived results. See the scripts for the exact options and the [benchmark article](https://tomwenseleers.github.io/autoGMF/articles/benchmarks.html) for interpretation.
 
 | Task | Design | Primary endpoint |
 |---|---|---|
@@ -90,3 +102,7 @@ The two nonzero signal intensities share latent factors within each seed. The tw
 
 The `sgdGMF` comparisons use `sgdgmf.rank` with `type.reg = "glm"`, then `sgdgmf.fit` with AIRWLS and at most 50 iterations when the selected count lies in 1–7. Outside this interval the selected number is reported unchanged and model risk is missing. All 60 OHT ranks were outside the interval. Its risks are absent. An estimated common size and an omission of both nuisance designs are separate controls. For negative-binomial risk use the exact mean-to-mean formula in `simulate.R`. All log scores use natural logarithms.
 
+
+## Building the documentation
+
+Use `Rscript --vanilla tools/build_site.R` from the repository root with `pkgdown` and the current package installed. This regenerates `docs/`, including the validation vignette, repository links and reference redirects.

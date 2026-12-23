@@ -1,8 +1,8 @@
 # Sparse PCA vs. dense SVD phase-transition benchmark under the sparse spiked
 # covariance model (n = 96, p = 960, k0 = 3 disjoint 12-variable spikes).
 # Compare both sides of the asymptotic dense separation point (c = 1) using
-# bestrankGMF(..., sparse = "loadings", center = TRUE).
-library(bestrankGMF)
+# gmf(..., sparse = "loadings", center = TRUE).
+library(autoGMF)
 
 run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L,
                             levels = c(0, 0.5, 0.8, 1.0, 1.3, 1.8, 2.4, 4.0),
@@ -67,13 +67,13 @@ run_sparse_pca <- function(reps = 20L, n = 96L, p = 960L,
       }
 
       out[[length(out) + 1L]] <- eval_fit("svd_prediction",
-        quote(bestrankGMF(Y, center = TRUE, dispersion = 1, ic = "prediction", max_rank = 8L)))
+        quote(gmf(Y, center = TRUE, dispersion = 1, ic = "prediction", max_rank = 8L)))
       out[[length(out) + 1L]] <- eval_fit("svd_simulated",
-        quote(bestrankGMF(Y, center = TRUE, dispersion = 1, ic = "support", null_draws = 199L, max_rank = 8L)))
+        quote(gmf(Y, center = TRUE, dispersion = 1, ic = "support", null_draws = 199L, max_rank = 8L)))
       out[[length(out) + 1L]] <- eval_fit("spca_prediction",
-        quote(bestrankGMF(Y, sparse = "loadings", center = TRUE, dispersion = 1, ic = "prediction", max_rank = 8L)))
+        quote(gmf(Y, sparse = "loadings", center = TRUE, dispersion = 1, ic = "prediction", max_rank = 8L)))
       out[[length(out) + 1L]] <- eval_fit("spca_support",
-        quote(bestrankGMF(Y, sparse = "loadings", center = TRUE, dispersion = 1, ic = "support", max_rank = 8L)))
+        quote(gmf(Y, sparse = "loadings", center = TRUE, dispersion = 1, ic = "support", max_rank = 8L)))
     }
   }
   if (loading_check) out <- Filter(function(x) 'cosine' %in% names(x),out)

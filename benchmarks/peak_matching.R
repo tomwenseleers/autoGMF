@@ -1,6 +1,6 @@
 # Shared one-to-one assignment for elution profiles and spectra.
 # The historical 'acid' flag labels the broad-peak subset in the Atlas study.
-library(bestrankGMF)
+library(autoGMF)
 library(Matrix)
 score_case <- function(id,d,f,sec,algorithm="ordered") {
   H <- d$H

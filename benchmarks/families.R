@@ -1,4 +1,4 @@
-library(bestrankGMF)
+library(autoGMF)
 cases <- list(gaussian=c("identity","log","inverse"),
               poisson=c("identity","log","sqrt"),
               binomial=c("logit","probit","cloglog","cauchit","log"),
@@ -67,7 +67,7 @@ generate <- function(s,seed,k=3L,n=132L,p=104L){
 fit_draw <- function(s,seed,k=3L,ic="fgd",native=TRUE){
   d <- generate(s,seed,k)
   set.seed(8121+seed)
-  tm <- system.time(z <- bestrankGMF(d$y,d$family,d$nn,offset=d$offset,trials=d$trials,
+  tm <- system.time(z <- gmf(d$y,d$family,d$nn,offset=d$offset,trials=d$trials,
                        max_rank=6L,ic=ic,compiled=native))
   mu <- predict(z)
   Q <- sum(z$family$dev.resids(c(d$y),c(mu),rep(d$trials,length(mu))))/z$dispersion+z$penalty

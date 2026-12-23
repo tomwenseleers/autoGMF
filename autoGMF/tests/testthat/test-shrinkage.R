@@ -1,0 +1,27 @@
+test_that("optional shrinkage respects scale, fit and domains",{
+  set.seed(92)
+  y <- outer(rnorm(40),rnorm(30))+matrix(rnorm(1200),40)
+  f <- gmf(y,dispersion=1)
+  s <- svd(y)
+  r <- s$d[1]
+  expect_equal(predict(f,shrink=TRUE),tcrossprod(s$u[,1],s$v[,1])*
+       sqrt((r^2-70)^2-4*40*30)/r,tolerance=1e-6)
+  expect_error(predict(gmf(y,dispersion=1,ic="support"),shrink=TRUE))
+  b <- matrix(rpois(1200,exp(.5+.32*y)),40)
+  f <- gmf(b,poisson(),max_rank=3)
+  expect_true(all(is.finite(predict(f,shrink=TRUE))))
+  expect_equal(predict(f,1:4,3:5,shrink=TRUE),predict(f,shrink=TRUE)[1:4,3:5])
+  expect_equal(predict(f),f$mu,tolerance=1e-7)
+  expect_true(all(f$shrunken$weights<=1))
+  expect_lt(max(abs(predict(f)-exp(predict(f,type="link")))),1e-6)
+})
+test_that("the component LR is calibrated only for fixed families and scales",{
+  set.seed(43)
+  y <- outer(rnorm(50),rnorm(35))
+  a <- gmf(y,dispersion=1)
+  b <- gmf(y)
+  test <- matrix(rnorm(length(y)),50)
+  expect_equal(validate_terms(a,test)$logLR,sum(test*y-y^2/2),tolerance=1e-8)
+  expect_true(all(is.na(validate_terms(b,test)$logLR)))
+  expect_error(validate_terms(a,test,weights=-1))
+})

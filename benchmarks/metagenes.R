@@ -65,7 +65,7 @@ metagene_fit <- function(z, labels, n = nrow(z$y), model = "NB") {
   fam <- switch(model, NB=gmf_nb(link="identity"), P=poisson("identity"))
   set.seed(8)
   elapsed <- system.time({
-    f <- bestrankGMF(y, family=fam, nonnegative=TRUE, intercept=FALSE,
+    f <- gmf(y, family=fam, nonnegative=TRUE, intercept=FALSE,
                      offset=1e-10, ic="prediction", max_rank=20L,
                      sweeps=2L, cycles=1L, anchors=0L, materialize=FALSE)
   })[["elapsed"]]
@@ -127,7 +127,7 @@ sparse_pbmc <- function(x, cap=20L) {
     v@x <- sqrt(v@x)
   })[["elapsed"]]
   set.seed(8)
-  t2 <- system.time(f <- bestrankGMF(v,ic="prediction",max_rank=cap,
+  t2 <- system.time(f <- gmf(v,ic="prediction",max_rank=cap,
                                      materialize=FALSE))[["elapsed"]]
   stopifnot(is.null(f$mu), all(is.finite(f$shrunken$weights)),
             is.finite(f$dispersion), is.finite(f$threshold))

@@ -1,6 +1,6 @@
 # Aspect ratios in sparse_pca.R. The input coefficient c multiplies sqrt(p/n)
 # even after we centre the columns. The Gaussian residual has m independent rows.
-library(bestrankGMF)
+library(autoGMF)
 cutoffs <- function(n=96L, p=960L, centred=TRUE, t=12L, alpha=.05) {
   m <- n-as.integer(centred)
   stopifnot(m>=1L,p>=m,t>=1L,t<=p)

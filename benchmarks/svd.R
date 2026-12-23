@@ -1,6 +1,6 @@
 # Wall times compare eight triplets against the adaptive selection path.
 # Run this script without concurrent workers.
-library(bestrankGMF)
+library(autoGMF)
 library(Matrix)
 speed <- function(reps=5L){
   out <- list()
@@ -25,7 +25,7 @@ speed <- function(reps=5L){
               svdr=function()irlba::svdr(y,k=k)$d,
               RcppML=function()RcppML::svd(y,k=k,resource="cpu")@d,
               automatic=function() {
-                z <- bestrankGMF(y,dispersion=1,max_rank=20,materialize=FALSE)
+                z <- gmf(y,dispersion=1,max_rank=20,materialize=FALSE)
                 z$d[seq_len(z$k)]
               })
     if(kind=="dense"){

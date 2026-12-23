@@ -1,0 +1,63 @@
+\section{How preprocessing changes the biological question}\label{sec:biology}
+
+\subsection{Single-cell expression in purified blood populations}
+
+The ten purified peripheral blood populations of \citet{zheng} contain 94,655 cells measured on 32,738 genes. The sparse matrix contains 60,001,026 nonzero entries and 163,414,475 unique molecular identifiers (UMIs), counts of captured molecules after deduplication. A zero in this matrix is an observed count. Many genes were detected too rarely to estimate a detailed expression profile in every population. We compared retaining all genes, restricting attention to abundant genes and pooling genes with similar expression profiles.
+
+We sampled 4,096 cells without using their labels. We normalised each cell's counts to proportions, took square roots and used 12 singular directions to obtain 64 preliminary groups of cells by $k$-means clustering. For each gene we then tabulated how its molecules were distributed among these groups. Genes with similar distributions were assigned to the same \emph{metagene} by clustering those profiles with Kullback--Leibler divergence \citep{bregman}. Genes absent in the pilot occupied a separate group. Summing counts within groups preserves the total number of molecules in every cell. In a control analysis we shuffled the assignments among genes observed in the pilot, preserving group sizes. Shuffling breaks the connection between expression pattern and membership while retaining the benefit of pooling sparse counts.
+
+We fitted nonnegative Poisson and negative binomial models with an identity link to the 64 metagene counts. To compare cells using their component contributions, we multiplied each score by the sum of its loadings and divided by the library size. In five balanced draws we selected 40 nonpilot cells from each population. We calculated the ten nearest neighbours of each cell using Euclidean distance between square roots of normalised profiles. This distance is proportional to Hellinger distance. We repeated the calculation within the six T-cell populations, where the differences are more subtle.
+
+\begin{figure}[t]
+\centering
+\fig{blood-neighbours}
+\caption{How much structure does gene grouping preserve? Each open circle is the fraction of ten nearest neighbours with the same sample label, averaged over one balanced draw. Filled circles are means across five draws. Shaded rows show component contributions after fitting 64 learned groups with negative binomial (NB) or Poisson sampling. Cells used to learn the groups were excluded from the neighbourhood draws. They participated in fitting the factors.}
+\label{fig:pbmc}
+\end{figure}
+
+Across all populations, mean agreement was 46.4\% for all genes, 54.2\% for the 500 abundant genes, 51.6\% for 64 shuffled groups and 70.3\% for 64 learned groups (Figure~\ref{fig:pbmc}). The negative binomial fit gave 70.8\%. Within T cells, learned grouping alone increased agreement from 25.9\% to 54.4\%, with a further change to 54.7\% after factorisation. The main improvement in this comparison came from learning which genes to pool. The factorisation summarised the resulting profiles in fewer dimensions with little change in neighbourhood agreement.
+
+The distinction affects the estimated dimension. In a balanced 400-cell comparison, the negative binomial procedure selected one component on all genes, ten on the 500 abundant genes and seven on 64 learned groups. For all 94,655 cells it selected eleven on 64 groups after 30 grouping iterations. Allowing up to 200 iterations with three pilot seeds gave nine, ten and ten. Poisson sampling on the original 64 groups gave sixteen. A direct sparse Gaussian decomposition of transformed proportions reached its cap of twenty. Reporting twenty as the estimated biological dimension would conceal that the search stopped at the cap.
+
+Sample identities are useful reference labels but imperfect cell-type labels. Purified populations overlap and each preparation can contribute its own technical effects. These calculations describe neighbourhoods in this collection. They do not measure prediction for an independent donor. The metagenes were estimated from data and some fine-scale variation is lost by construction. A rare programme of interest should also be checked at the gene level.
+
+\subsection{Compositional counts and depth variation}
+
+In a relative abundance table, the total number of reads affects precision even when the target is composition \citep{lin}. We used ten simulated microbial count tables of size $120$ by $250$ with three underlying directions, negative binomial size 3.5 and a twentyfold depth range. Approximately 64\% of the entries were zero. A negative binomial log-link fit with row and column effects recovered three directions in nine tables. The corresponding Poisson fit had a median count of eight, and PCA of centred log ratios after adding one to each count had a median of 8.5. Changing that pseudocount to 0.01 changed the median to four.
+
+The median count is only one part of this comparison. Even with too many directions the Poisson fit reproduced much of the true three-dimensional variation. This is plausible when extra terms explain overdispersion while the leading directions remain useful. The negative binomial model changes the mean--variance relationship as well as the criterion. It has no exact conditional multinomial interpretation of the kind proved in Section~\ref{sec:comp}.
+
+\subsection{Ancestry adjustment in a simulated association study}
+
+We examined the consequences of a rank choice in a separate panel of genetic markers. We simulated ancestry-related differences in genotype frequencies, and a quantitative trait that depended on the same latent ancestry variables. This creates associations without direct marker effects. In each of eight strong-signal replicates the training panel contained 180 markers in 18 linked blocks. A separate set of 500 markers provided the tests. With 20 independent trait noise draws per replicate we measured the fraction of ordinary regression tests below 0.05 after each adjustment. We used the same markers and trait draws for comparing the adjustments.
+
+Batch adjustment alone gave 41.94\% positive tests. Adding three block-calibrated directions gave 7.46\%. Three ordinary principal components gave 7.16\%, and access to the three generating directions gave 4.89\%. The first two fitted adjustments removed much of the confounding but left measurable inflation. Correctly counting three directions did not amount to knowing the directions. These are marginal rejection frequencies for simulated marker tests. Neither error guarantee for component validation applies to the subsequent association analysis. A real study would need to address relatedness, ancestry and test multiplicity in its own design.
+
+\section{When the components represent physical parts}\label{sec:parts}
+
+\subsection{Why can the answer be both thirteen and sixteen?}
+
+Each image in the Swimmer example of \citet{donoho} records a torso and four limbs. Each limb has four possible positions. The 256 rows enumerate all $4^4$ poses, and the 1,024 columns represent pixels. Pixels that always change together can be represented by one indicator. After this reduction there are 16 distinct limb-position indicators. The four indicators of each limb sum to one. Ordinary linear algebra therefore needs only a constant and three contrasts per limb, or 13 dimensions.
+
+A nonnegative decomposition cannot use subtraction to recover the fourth position from the other three. A part must add light only where the image has foreground. Appendix~\ref{app:swimmer} proves that 16 additive components are necessary and sufficient, as a special case of a result for any full factorial collection of categorical parts. Independent bit flips turn the deterministic image into probabilities. After subtracting the background log odds the matrix of true log odds is a positive multiple of the clean image, and has exactly the same two ranks. This explains which matrix is being decomposed.
+
+\begin{figure}[t]
+\centering
+\fig[.94]{parts_nmf}
+\caption{Nonnegative factors in binary images. The first rows illustrate corruption and the recovered limb masks from a Swimmer fit at 10\% independent flips. The curves compare overlap of estimated and reference masks for Swimmer and for seven-segment digit displays. A Jaccard score of one means exact agreement. Matching is one-to-one and uses the reference only after fitting. Different noise rates correspond to different draws.}
+\label{fig:parts}
+\end{figure}
+
+We fitted sparse nonnegative factors to the binary responses with a logit link. Each inferred mask is the set of positive loadings, after removing constant torso pixels for scoring. We matched masks one-to-one by maximising total Jaccard similarity, the size of the intersection divided by the size of the union. Unmatched reference masks score zero. At each of 2\%, 5\% and 10\% flips, the prediction criterion recovered all 16 masks in each of four runs. At 15\% it returned 16, 17, 15 and 17 components, with only 15, 14, 5 and 11 exact masks respectively. The intermediate counts in Figure~\ref{fig:parts} are empirical results, not a phase transition.
+
+The number of mistakes in reconstructed pixels is another endpoint. In the first of four runs at 1\% flips, thresholding fitted probabilities at one half corrected all 2,682 corrupted entries. The other three runs left two, one and zero errors. One run with a single residual pixel error recovered only 15 of 16 masks exactly. Reconstruction error can conceal a wrong decomposition.
+
+\subsection{Ordering and overlap in simulated chromatography}
+
+A chromatogram is a matrix of successive scans by mass channels. A clean eluting source contributes one time profile times one spectrum. We placed 1,000 distinct compounds in eight of sixteen samples each, giving 8,000 source occurrences in total. The simulation used publicly distributed spectra and generated counts with Poisson noise. The solver saw neither identities nor templates. We compared regular placements with placements based on retention indices, which can bring similar compounds close together. A match required both time-profile and spectral cosines of at least 0.70. Assignment first maximised the number of eligible pairs, then their combined agreement.
+
+With regular spacing the global prediction charge returned 8,092 components and matched 7,994. With retention-index spacing it returned 8,010 and matched only 7,147, leaving 863 extras and 853 missed sources. The near-correct total in the second case hides two large, compensating errors. The contrast is useful well beyond chromatograms. Whenever components are meant to represent identifiable sources, count error should be accompanied by a matching diagnostic.
+
+\subsection{Computational scale}
+
+In the archived single-threaded timing comparison, a $3{,}000$ by $3{,}000$ dense matrix with five strong components took 1.16 seconds on the expanding spectral path and 12.09 seconds with a full SVD followed by the same cutoff. Both returned five. A sparse $8{,}000$ by $8{,}000$ example with 0.5\% stored entries took 0.094 seconds on the partial path. In the blood data the capped sparse decomposition took 29.6 seconds. A two-sweep negative binomial fit on the 64 groups took 393 seconds. The latter figures refer to different inputs and losses. They describe resource requirements, without establishing an ordering of algorithms for a common objective.

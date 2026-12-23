@@ -5,11 +5,11 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling • bestrankGMF</title>
+<title>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling • autoGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
+<link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling">
@@ -20,9 +20,9 @@
 
     <nav class="navbar navbar-expand-lg fixed-top bg-dark" data-bs-theme="dark" aria-label="Site navigation"><div class="container">
 
-    <a class="navbar-brand me-2" href="../index.html">bestrankGMF</a>
+    <a class="navbar-brand me-2" href="../index.html">autoGMF</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.2.3</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -35,6 +35,7 @@
 <li class="nav-item"><a class="nav-link" href="../articles/compositional-ordination.html">CoDA &amp; Ordination</a></li>
 <li class="nav-item"><a class="nav-link" href="../articles/calibration.html">Theory &amp; Complexity</a></li>
 <li class="active nav-item"><a class="nav-link" href="../articles/benchmarks.html">Benchmarks</a></li>
+<li class="nav-item"><a class="nav-link" href="../articles/validation.html">Inference</a></li>
 <li class="nav-item"><a class="nav-link" href="../reference/index.html">Reference</a></li>
 <li class="nav-item"><a class="nav-link" href="../news/index.html">Changelog</a></li>
       </ul>
@@ -42,7 +43,7 @@
 <li class="nav-item"><form class="form-inline" role="search">
  <input class="form-control" type="search" name="search-input" id="search-input" autocomplete="off" aria-label="Search site" placeholder="Search for" data-search-index="../search.json">
 </form></li>
-<li class="nav-item"><a class="external-link nav-link" href="https://github.com/tomwenseleers/bestrankGMF/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
+<li class="nav-item"><a class="external-link nav-link" href="https://github.com/tomwenseleers/autoGMF/" aria-label="GitHub"><span class="fa fab fa-github fa-lg"></span></a></li>
       </ul>
 </div>
 
@@ -57,17 +58,17 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling</h1>
-            
-      
-      <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/bestrankGMF/vignettes/articles/benchmarks.Rmd" class="external-link"><code>vignettes/articles/benchmarks.Rmd</code></a></small>
+
+
+      <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF/vignettes/articles/benchmarks.Rmd" class="external-link"><code>vignettes/articles/benchmarks.Rmd</code></a></small>
       <div class="d-none name"><code>benchmarks.Rmd</code></div>
     </div>
 
-    
-    
-<p>We benchmark <code>bestrankGMF</code> across every regime unified by
-the framework—progressing from classical <strong>Truncated SVD</strong>
-and <strong>High-Dimensional Sparse PCA</strong> through
+
+
+<p>We benchmark <code>autoGMF</code> across every regime unified by the
+framework—progressing from classical <strong>Truncated SVD</strong> and
+<strong>High-Dimensional Sparse PCA</strong> through
 <strong>Single-Threaded Computational Scaling</strong>,
 <strong>Arbitrary Exponential Families &amp; Ablations</strong>,
 <strong>94,655-Cell Single-Cell RNA-seq</strong>, <strong>Parts-Based
@@ -77,9 +78,47 @@ Deconvolution</strong>.</p>
 metrics—<strong>rank accuracy</strong>, <strong>mean reconstruction
 error</strong>, and <strong>individual component/support
 recovery</strong>—because a single metric can obscure important
-trade-offs. All standalone scripts and verified output tables live in <a href="https://github.com/tomwenseleers/bestrankGMF/tree/main/benchmarks" class="external-link"><code>benchmarks/</code></a>
-and are checked automatically by <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/check_results.R" class="external-link"><code>benchmarks/check_results.R</code></a>.</p>
+trade-offs. All standalone scripts and verified output tables live in <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks" class="external-link"><code>benchmarks/</code></a>
+and are checked automatically by <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/check_results.R" class="external-link"><code>benchmarks/check_results.R</code></a>.</p>
 <hr>
+<div class="section level2">
+<h2 id="predicting-gene-expression-in-held-out-cancer-cell-lines">Predicting gene expression in held-out cancer cell lines<a class="anchor" aria-label="anchor" href="#predicting-gene-expression-in-held-out-cancer-cell-lines"></a>
+</h2>
+<p>The <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/cancer_lines.R" class="external-link">NCI
+expression analysis</a> fits loadings on training cell lines and infers
+held-out scores using only half the genes. On the other half, the
+prediction and support rules reduced squared error by 24.2% and 28.6%
+relative to training means. All available training directions gave
+32.1%. A change of prediction task can change the preferred
+dimension.</p>
+<p>The 59 labelled profiles comprise 6,830 gene measurements each. In
+each of ten repetitions we used five folds of profiles and split the
+genes into 3,415 anchors and 3,415 targets. The anchors let us estimate
+scores for the held-out profiles. No target gene from those profiles was
+used to compute their scores. A higher score here means a larger
+relative reduction in squared error.</p>
+<div class="float">
+<img src="../reference/figures/cancer-lines.png" alt="Expression patterns, neighbourhood structure and held-out errors in the NCI panel"><div class="figcaption">Expression patterns, neighbourhood structure and
+held-out errors in the NCI panel</div>
+</div>
+</div>
+<div class="section level2">
+<h2 id="testing-a-rank-cap-on-an-independent-assay">Testing a rank cap on an independent assay<a class="anchor" aria-label="anchor" href="#testing-a-rank-cap-on-an-independent-assay"></a>
+</h2>
+<p>For a single signal of size five in a 12 by 10 matrix with unit
+Gaussian noise, <code><a href="../reference/gmf.html">gmf()</a></code> retained a component in 82 of 400
+runs. On a new measurement of the same matrix the independent likelihood
+ratio rejected rank zero in 13 runs with known variance and eight with
+variance free under the null. Averaging sixteen independent training
+measurements raised these numbers to 400, 376 and 364. Each validation
+still used one new matrix. The family of nulls had rank caps zero and
+one with 5% family-wise error control. See <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/split_validation.R" class="external-link">the
+experiment</a> and <a href="https://tomwenseleers.github.io/autoGMF/articles/validation.html">the
+validation guide</a>.</p>
+<p>The remaining panels report the archived experiments. Timings depend
+on the machine and solver versions. The <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks" class="external-link">reproduction
+guide</a> explains how to rerun each comparison.</p>
+</div>
 <div class="section level2">
 <h2 id="truncated-svd">Truncated SVD<a class="anchor" aria-label="anchor" href="#truncated-svd"></a>
 </h2>
@@ -181,7 +220,7 @@ Loadings)<a class="anchor" aria-label="anchor" href="#n-96-p-960-36-active-loadi
 </h3>
 <p>In centred coordinates (<span class="math inline">m = 95</span>), the
 asymptotic dense BBP separation point sits at <span class="math inline">c_{\mathrm{BBP}} = 1.005</span> and the dense
-Gavish–Donoho hard threshold at <span class="math inline">c_{\mathrm{GD}} = 4.229</span> (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/cutoffs.R" class="external-link"><code>benchmarks/cutoffs.R</code></a>).</p>
+Gavish–Donoho hard threshold at <span class="math inline">c_{\mathrm{GD}} = 4.229</span> (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/cutoffs.R" class="external-link"><code>benchmarks/cutoffs.R</code></a>).</p>
 <table style="width:100%;" class="table">
 <colgroup>
 <col width="14%">
@@ -359,7 +398,7 @@ Wishart and dense GD score <code>0/20</code>, whereas Sparse PCA
 (<code>prediction</code>) recovers <strong>20/20</strong> exact rank
 with <code>0.982</code> mean matched loading cosine, <code>0.978</code>
 mean matched Jaccard, and <code>50/60</code> exact individual loading
-supports (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/loadings_7680.csv" class="external-link"><code>loadings_7680.csv</code></a>).
+supports (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/loadings_7680.csv" class="external-link"><code>loadings_7680.csv</code></a>).
 Note that 0/20 null false detections has a two-sided exact 95% binomial
 CI of <code>[0%, 16.8%]</code>, and fixing <span class="math inline">c</span> while raising <span class="math inline">p/n</span> grows the population spike <span class="math inline">\theta</span> (distinct from appending noise columns
 at fixed <span class="math inline">\theta</span>).</p>
@@ -377,8 +416,8 @@ SVD, GMF, NMF, and Sparse PCA</div>
 <h3 id="single-threaded-baseline-vs--competitors">Single-Threaded Baseline vs. Competitors<a class="anchor" aria-label="anchor" href="#single-threaded-baseline-vs--competitors"></a>
 </h3>
 <p>All timings below are single-threaded post-warmup medians on Windows
-(R 4.5.0, 1 BLAS/OpenMP thread; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/scaling.R" class="external-link"><code>benchmarks/scaling.R</code></a>,
-<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/scaling_repeat.csv" class="external-link"><code>scaling_repeat.csv</code></a>):</p>
+(R 4.5.0, 1 BLAS/OpenMP thread; <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/scaling.R" class="external-link"><code>benchmarks/scaling.R</code></a>,
+<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/scaling_repeat.csv" class="external-link"><code>scaling_repeat.csv</code></a>):</p>
 <table class="table">
 <colgroup>
 <col width="20%">
@@ -389,7 +428,7 @@ SVD, GMF, NMF, and Sparse PCA</div>
 <thead><tr class="header">
 <th>Regime &amp; Size</th>
 <th align="right">
-<code>bestrankGMF</code> Time (<span class="math inline">\hat{k}</span> / <span class="math inline">k_0</span>)</th>
+<code>autoGMF</code> Time (<span class="math inline">\hat{k}</span> / <span class="math inline">k_0</span>)</th>
 <th align="right">Competitor Time (<span class="math inline">\hat{k}</span>)</th>
 <th align="right">Speedup</th>
 </tr></thead>
@@ -483,9 +522,9 @@ the smallest sizes (<span class="math inline">n = 1{,}000,
 2{,}500</span>) to select <code>15</code> (ceiling) and <code>6</code>,
 while <span class="math inline">n = 5{,}000, 8{,}000</span> recovered
 exact <code>5/5</code>. * On Euclidean NMF, clipping Gaussian noise at
-zero shifts the mean upward; <code>bestrankGMF</code> selected
+zero shifts the mean upward; <code>autoGMF</code> selected
 <code>5</code> on three of the four sizes while <code>RcppML</code> CV
-selected <code>4</code>. * On Poisson-KL NMF, <code>bestrankGMF</code>
+selected <code>4</code>. * On Poisson-KL NMF, <code>autoGMF</code>
 received the known positive baseline and recovered exact
 <code>4/4</code> across all four sizes (<code>0.44–12.3 s</code>),
 whereas <code>NNLM</code> does not accept an offset and selected
@@ -499,8 +538,8 @@ Densification)<a class="anchor" aria-label="anchor" href="#matrix-free-sparse-co
 sparse <code>Matrix::dgCMatrix</code> evaluates centring and variable
 standardisation via matrix-free <code>RSpectra</code> operators and a
 zero-copy C++17 column sum-of-squares kernel
-(<code>sparse_col_ssq</code>), never forming a dense matrix (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/sparse_correlation.R" class="external-link"><code>benchmarks/sparse_correlation.R</code></a>,
-<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/sparse_correlation.csv" class="external-link"><code>sparse_correlation.csv</code></a>):</p>
+(<code>sparse_col_ssq</code>), never forming a dense matrix (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/sparse_correlation.R" class="external-link"><code>benchmarks/sparse_correlation.R</code></a>,
+<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/sparse_correlation.csv" class="external-link"><code>sparse_correlation.csv</code></a>):</p>
 <table class="table">
 <colgroup>
 <col width="13%">
@@ -602,7 +641,7 @@ vs. <code>23.6 GB</code></strong></td>
 </tbody>
 </table>
 <p>Across 40 replicates with heterogeneous variable scales (<span class="math inline">n = 150, p = 100, k_0 = 3</span>, with 10 pure-noise
-variables at <span class="math inline">20\times</span> larger SD; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/correlation_pca.csv" class="external-link"><code>correlation_pca.csv</code></a>),
+variables at <span class="math inline">20\times</span> larger SD; <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/correlation_pca.csv" class="external-link"><code>correlation_pca.csv</code></a>),
 <strong>correlation PCA</strong>
 (<code>center = TRUE, scale = TRUE</code>) recovered <strong>40/40
 (100%)</strong> exact rank on both <code>prediction</code> and
@@ -620,7 +659,7 @@ variables at <span class="math inline">20\times</span> larger SD; <a href="https
 while preserving exact single-thread summation order and deterministic
 ranks. By default, <code>ncores</code> uses
 <code>max(1L, round(parallel::detectCores() / 2))</code> (<code>8</code>
-cores on this 16-core Windows machine; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/openmp_scaling.csv" class="external-link"><code>openmp_scaling.csv</code></a>):</p>
+cores on this 16-core Windows machine; <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/openmp_scaling.csv" class="external-link"><code>openmp_scaling.csv</code></a>):</p>
 <table class="table">
 <colgroup>
 <col width="13%">
@@ -765,11 +804,12 @@ inverse-Gaussian models paired with 9 link functions
 (one shared miss on quasi-binomial log link, <span class="math inline">\hat{k} = 4</span>). Separately, the generalised
 ordered C++17 solver achieved <strong>240/240 (100%)</strong> exact
 recovery across all <strong>8 additive variance families</strong> with
-supplied baselines (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/ordered_families.R" class="external-link"><code>ordered_families.R</code></a>).</li>
+supplied baselines (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/ordered_families.R" class="external-link"><code>ordered_families.R</code></a>).</li>
 <li>
-<strong>Weak-Signal Confirmation &amp; Spectral Shrinkage (90
-matrices, <span class="math inline">240 \times 180</span>)</strong>:
-Simulating NB2 scRNA counts (depth offset, batch <span class="math inline">X</span>, technical <span class="math inline">Z</span>) and diploid genotypes (<span class="math inline">w = 2</span>, independent or AR(1)-linked in
+<strong>Weak signals and spectral shrinkage (90 matrices, <span class="math inline">240 \times 180</span>)</strong>: Simulating NB2
+scRNA counts (depth offset, batch <span class="math inline">X</span>,
+technical <span class="math inline">Z</span>) and diploid genotypes
+(<span class="math inline">w = 2</span>, independent or AR(1)-linked in
 10-marker LD blocks), both adaptive criteria recovered
 <code>18/18</code> nulls and <code>36/36</code> strong signals. At weak
 signal, <code>support</code> outperformed fixed GD and Chen–Li on scRNA
@@ -825,7 +865,7 @@ subtype variation.</p>
 </h3>
 <p>Refitting the exact same 400 cells under different gene
 representations illustrates that the selected rank depends on the
-feature space supplied (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_genes.csv" class="external-link"><code>pbmc_genes.csv</code></a>):</p>
+feature space supplied (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_genes.csv" class="external-link"><code>pbmc_genes.csv</code></a>):</p>
 <table class="table">
 <colgroup>
 <col width="15%">
@@ -915,9 +955,9 @@ dense):</p>
 <li>
 <strong>Direct sparse SVD across all 32,738 genes</strong>: taking
 square-root cell proportions (<code>1.69 s</code>) and running uncentred
-sparse <code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> completed in <strong>29.58 s</strong>
-(hitting ceiling <code>20</code>, as transformed counts violate white
-Gaussian noise; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_sparse.csv" class="external-link"><code>pbmc_sparse.csv</code></a>).</li>
+sparse <code><a href="../reference/gmf.html">gmf()</a></code> completed in <strong>29.58 s</strong> (hitting
+ceiling <code>20</code>, as transformed counts violate white Gaussian
+noise; <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_sparse.csv" class="external-link"><code>pbmc_sparse.csv</code></a>).</li>
 <li>
 <strong>KL-Bregman Metagenes + Full-Atlas NB2-NMF</strong>: On a
 label-free 4,096-cell pilot, clustering genes into 64 KL-Bregman
@@ -925,7 +965,7 @@ metagenes (<a href="https://www.jmlr.org/papers/v6/banerjee05b.html" class="exte
 2005</a>) took <strong>3.57 s</strong>, compressing <code>723 MB</code>
 sparse counts into a <code>48.5 MB</code> dense count matrix while
 preserving every cell’s exact UMI total and additive representation
-<span class="math inline">M S = U(S^\top V)^\top</span> (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/metagenes.R" class="external-link"><code>benchmarks/metagenes.R</code></a>).</li>
+<span class="math inline">M S = U(S^\top V)^\top</span> (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/metagenes.R" class="external-link"><code>benchmarks/metagenes.R</code></a>).</li>
 </ul>
 <div class="float">
 <img src="../reference/figures/metagenes.png" alt="10-nearest-neighbour population purity before and after metagene grouping and 11-component NB2-NMF"><div class="figcaption">10-nearest-neighbour population purity before
@@ -972,8 +1012,12 @@ and after metagene grouping and 11-component NB2-NMF</div>
 </tr>
 </tbody>
 </table>
+<div class="float">
+<img src="../reference/figures/blood-neighbours.png" alt="Purity across five samples, before and after grouping genes"><div class="figcaption">Purity across five samples, before and after
+grouping genes</div>
+</div>
 <p>Evaluated via 10-nearest-neighbour Hellinger purity on five balanced
-400-cell held-out-from-pilot samples (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_neighbours.csv" class="external-link"><code>pbmc_neighbours.csv</code></a>):</p>
+400-cell held-out-from-pilot samples (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_neighbours.csv" class="external-link"><code>pbmc_neighbours.csv</code></a>):</p>
 <table class="table">
 <thead><tr class="header">
 <th>Representation</th>
@@ -1019,7 +1063,7 @@ memory T-cell 10-NN purity rises from <code>38%</code> to
 <code>69%</code>). Across three further converged pilots (up to 200
 grouping updates, seeds <code>612–614</code>), NB2-NMF selected
 <code>9, 10, 10</code> components with near-identical 10-NN purity
-(<code>69.4%–70.3%</code>, <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/pbmc_repeat.csv" class="external-link"><code>pbmc_repeat.csv</code></a>).</p>
+(<code>69.4%–70.3%</code>, <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/pbmc_repeat.csv" class="external-link"><code>pbmc_repeat.csv</code></a>).</p>
 </div>
 <div class="section level3">
 <h3 id="known-rank-control-on-four-tabula-muris-tissues">Known-Rank Control on Four Tabula Muris Tissues<a class="anchor" aria-label="anchor" href="#known-rank-control-on-four-tabula-muris-tissues"></a>
@@ -1047,24 +1091,31 @@ recovered <strong>exact <span class="math inline">k = 4</span></strong>
 (<code>352/400</code> matched), whereas Poisson NMF overselected
 <code>k = 9</code>. On measured raw cells (which contain biological
 sub-structure beyond 4 tissue averages), NB2-NMF selected
-<code>15</code> components (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/tissue_models.csv" class="external-link"><code>tissue_models.csv</code></a>).</li>
+<code>15</code> components (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/tissue_models.csv" class="external-link"><code>tissue_models.csv</code></a>).</li>
 </ul>
 <hr>
 </div>
 </div>
 <div class="section level2">
-<h2 id="binary-images">Binary Images<a class="anchor" aria-label="anchor" href="#binary-images"></a>
+<h2 id="binary-images">Binary images<a class="anchor" aria-label="anchor" href="#binary-images"></a>
 </h2>
+<p>For independently movable parts with distinct indicator pixels, each
+set of indicators sums to the same constant. This gives one shared
+constant and three free contrasts for each of the four limbs. The <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf" class="external-link">paper</a>
+proves the general rank result and gives a separate lower bound for
+nonnegative representations. The ranks refer to the noiseless pattern or
+a specified contrast on the logit scale. A noisy binary matrix can have
+a much higher ordinary rank.</p>
 <p>The canonical <span class="math inline">256 \times 1{,}024</span>
 noiseless Swimmer matrix (<span class="math inline">4^4</span> limb
 poses plus constant torso) has ordinary matrix rank <strong>13</strong>
 and nonnegative rank <strong>16</strong>. Under independent
 <code>1%</code> pixel flips, sparse nonnegative logit-binomial
-<code><a href="../reference/bestrankGMF.html">bestrankGMF()</a></code> recovered all <strong>16/16</strong> limb
-masks across all four replicates and reconstructed <strong>all 256
-images with 0 pixel errors</strong> (correcting all 2,682 flipped
-pixels) in two of four replicates (<code>1</code> and <code>2</code>
-errors in the other two; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/swimmer_pixels.csv" class="external-link"><code>swimmer_pixels.csv</code></a>).</p>
+<code><a href="../reference/gmf.html">gmf()</a></code> recovered all <strong>16/16</strong> limb masks
+across all four replicates and reconstructed <strong>all 256 images with
+0 pixel errors</strong> (correcting all 2,682 flipped pixels) in two of
+four replicates (<code>1</code> and <code>2</code> errors in the other
+two; <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/swimmer_pixels.csv" class="external-link"><code>swimmer_pixels.csv</code></a>).</p>
 <div class="float">
 <img src="../reference/figures/swimmer.png" alt="Observed and denoised Swimmer images alongside all 16 recovered limb masks"><div class="figcaption">Observed and denoised Swimmer images alongside
 all 16 recovered limb masks</div>
@@ -1112,16 +1163,16 @@ drift, and varying background under two layouts: <strong>evenly
 spaced</strong> reference times and crowded <strong>retention-index
 (RI)</strong> times. Each chromatogram was fitted
 <strong>individually</strong> (not stacked) by identity-Poisson
-<code>bestrankGMF(ordered = TRUE)</code> with 81-scan windows and no
-peak-shape assumptions (ceiling <code>1,500</code>, never reached). On
-the default <code>ncores = 8</code> threads (16-core Windows machine), a
-single <span class="math inline">10{,}000 \times 550</span> chromatogram
+<code>gmf(ordered = TRUE)</code> with 81-scan windows and no peak-shape
+assumptions (ceiling <code>1,500</code>, never reached). On the default
+<code>ncores = 8</code> threads (16-core Windows machine), a single
+<span class="math inline">10{,}000 \times 550</span> chromatogram
 finishes in <strong><code>5.0 s</code></strong>
 (<code>regular_01</code>, global Chen–Li, vs. <code>11.3 s</code> on 1
 core and <code>5.45 s</code> on 16 threads) and
 <strong><code>13.7 s</code></strong> under crowded RI spacing
 (<code>ri_01</code>, global prediction, vs. <code>24.7 s</code> on 1
-core; <a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/atlas_threads.csv" class="external-link"><code>atlas_threads.csv</code></a>).</p>
+core; <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/atlas_threads.csv" class="external-link"><code>atlas_threads.csv</code></a>).</p>
 <div class="float">
 <img src="../reference/figures/chromatography.png" alt="Fitted vs. planted peak counts and unmatched/missed peaks across 16 GC/MS samples"><div class="figcaption">Fitted vs. planted peak counts and
 unmatched/missed peaks across 16 GC/MS samples</div>
@@ -1311,7 +1362,7 @@ peaks/sample). Under crowded RI co-elution, global prediction fitted
 matching revealed <code>863</code> extra and <code>853</code> missed
 peaks (<code>7,147</code> matched), showing why total count accuracy
 alone cannot substitute for spectral and profile matching when compounds
-co-elute tightly (<a href="https://github.com/tomwenseleers/bestrankGMF/blob/main/benchmarks/results/atlas.csv" class="external-link">per-sample
+co-elute tightly (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/results/atlas.csv" class="external-link">per-sample
 results in <code>atlas.csv</code></a>).</p>
 <div class="section level3">
 <h3 id="measured-hyperspectral-fluorescence-spectra">Measured Hyperspectral &amp; Fluorescence Spectra<a class="anchor" aria-label="anchor" href="#measured-hyperspectral-fluorescence-spectra"></a>

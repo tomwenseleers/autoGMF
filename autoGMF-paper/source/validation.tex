@@ -1,0 +1,55 @@
+\section{Validity and computation of split likelihood ratios}\label{app:evidence}
+
+\begin{theorem}\label{th:ev}
+Condition on training and on a design and mask that preserve the validation law. Fix a predictive density $p_1$ and finitely many measurable bounds as in Equation~\eqref{eq:e} on the same measure space. Under each member of $\mathcal H_d$, $E_d$ has conditional expectation at most one. The rules in Section~\ref{sec:validation} control their respective error rates at $\alpha$ conditionally and hence unconditionally.
+\end{theorem}
+\begin{proof}
+For any $p_0\in\mathcal H_d$ we have
+\[
+  \E_0 E_d=\int_{\{p_0>0\}}p_1(y)\frac{p_0(y)}{U_d(y)}\,\dd y
+           \leq\int p_1(y)\,\dd y=1 .
+\]
+Set $0/0=0$ and use zero evidence for an infinite bound. Markov's inequality gives $\Prob_0(E_d\geq1/x)\leq x$ for $0<x<1$, hence a conservative p-value $\min(1,1/E_d)$. Sum with $x=\alpha\pi_d$ over true nulls for FWER control.
+
+For the step-up rule let $R$ be the rejection count. Every rejected $d$ satisfies $1/(R\vee1)\leq\alpha\pi_d E_d$. The false discovery proportion is therefore bounded by $\alpha\sum_{d\ {\rm true}}\pi_d E_d$. Taking expectations proves the FDR claim. Unavailable tests retain their allocation and cannot reject. No independence across tests is needed.
+\end{proof}
+
+If $p_1$ is true, applying Markov's inequality to $E_d^{-1/2}$ bounds the chance of missing a simple deletion under FWER control by $\int\sqrt{p_1p_{-d}}/\sqrt{\alpha\pi_d}$. For equal-variance Gaussian observations the numerator is $\exp\{-\norm{u_dv_d^\top}_F^2/(8\sigma^2)\}$. Only this power calculation assumes a correct full predictor.
+
+\subsection{Gaussian models and free linear effects}\label{app:profile}
+
+Let $N$ be the number of observed coordinates. For homoscedastic Gaussian data write $R_1$ for the squared residual norm of the frozen prediction, $v_1$ for its variance, and $R_0$ for the minimum residual sum of squares under the allowed null means. With known common variance $v_1$, $\log E=(R_0-R_1)/(2v_1)$. For unrestricted positive null variance, the maximiser is $R_0/N$. Thus
+\begin{equation}\label{eq:profile}
+ \log E=\tfrac12\left[N\{1+\log(R_0/N)-\log v_1\}-R_1/v_1\right].
+\end{equation}
+For $N>0$ the limit at $R_0=0$ is $-\infty$. Any lower bound on $R_0$ is conservative. Known relative standard deviations can be divided out of both densities. Empirical column standard deviations need not measure relative error. After training-based standardisation we therefore allow each column its own variance and, in subspace tests, its own amplitudes.
+
+For a subspace null, project the deletion residual away from the span of the vectorised surviving terms and any allowed nuisance directions. A numerically singular solve can use the saturated bound $R_0=0$. Row conditioning instead changes the sample space. Project both residuals and any free columns away from whitened row constants, subtracting one dimension per observed row from $N$. With no contrasts left, $E=1$. Maximising over coefficients does not reduce $N$.
+
+For a rank cap $r$, subtract the specified baseline and project out any free nuisance covariates. If $d_i$ are the remaining singular values in decreasing order, $R_0=\sum_{i>r}d_i^2$ by \citet{ey}. The numerator remains a density for all observations. Freezing unknown nuisance effects instead would test a narrower hypothesis.
+
+\subsection{Allowing the noise law to vary}
+
+For an inverse Gaussian observation of positive mean $\mu$ and dispersion $\phi$, put $d=(y/\mu-1)^2/y$. Its log density is $-\{\log(2\pi\phi)+3\log y+d/\phi\}/2$. At the deleted means, summing over observations and optimising gives $\widehat\phi=\sum_i d_i/N$. For a Gamma observation put $a=1/\phi$, $z=y/\mu$ and $d=2(z-1-\log z)$. The inequality
+$\log\Gamma(a)\geq(a-\tfrac12)\log a-a+\tfrac12\log(2\pi)$ gives
+\[
+ \log p(y\given\mu,a)\leq \tfrac12\log(a/(2\pi))-\log y-ad/2.
+\]
+Use the maximum of the summed upper bound at $a=N/\sum_i d_i$. In both cases an unbounded supremum is permitted. The alternative uses the normalised density, including constants, at the trained parameters.
+
+For negative binomial counts with size $t>0$, denote by $s_y(t)$ the log probability of $y$ at mean $y$, and put $h_y(t)=s_y(t)-\log p_t(y\given\mu)$. Both functions increase weakly with size. For $\mu>0$ differentiation gives
+\[
+ s_y'(t)=\sum_{j=0}^{y-1}\frac{1}{t+j}-\log(1+y/t)\geq0,\qquad
+ h_y'(t)=u-1-\log u\geq0,\quad u=\frac{t+y}{t+\mu}.
+\]
+The first inequality compares a left Riemann sum with the integral of a decreasing function. The second follows from concavity of the logarithm. Hence for $a\leq t\leq b$ the log probability is at most $s_y(b)-h_y(a)$. Sum this bound within each common-size group before maximising over intervals. The implementation uses endpoints $0,2^{-12},2^{-11.5},\ldots,2^{18},\infty$, with $h_y(0)=0$ by limit for positive means and the saturated Poisson log probability at infinity. A zero mean has the point-mass interpretation. Maximising only at the finite endpoints would miss possible interior maxima. The bound can be loose, particularly in the tails. All claims concern the specified probability models and exact mathematical bounds, subject to the usual floating-point accuracy of their implementation.
+
+\subsection{Free amplitudes for counts}
+
+For log-Poisson, logit-binomial and log-negative-binomial models at fixed size, let $Q$ have orthonormal columns spanning the allowed changes of linear predictor, including any nuisance directions. At a candidate fit let $\ell$ be the log likelihood and $g$ its gradient in those coordinates. A displacement $Qh$ with $\|h\|_2\leq1$ changes every predictor by at most one. The negative second derivatives per cell are respectively $\mu$, $w p(1-p)$ and $(y+t)p(1-p)$, using $p=\mu/(\mu+t)$ in the last expression. Each log curvature has derivative bounded in absolute value by one. Thus $m$, half the smallest current curvature divided by $\exp(1)$, lower-bounds the negative Hessian eigenvalues throughout the ball. Taylor's inequality gives
+\[
+  \ell(h)-\ell(0)\leq g^\top h-m\|h\|_2^2/2 .
+\]
+When $\|g\|_2<m/2$, the whole boundary is worse than the centre. Concavity excludes a better point outside. The maximum is bounded by $\ell(0)+\|g\|_2^2/(2m)$. Without a certificate we use the saturated density.
+
+For unknown size, $h_y''(t)=-(y-\mu)^2/[(t+y)(t+\mu)^2]\leq0$. Thus $h_y(t)\geq\min(1,t/a)h_y(a)$ for any $a>0$. Subtracting the certified bound at the anchor from the saturated log likelihood gives a lower bound on loss for every allowed mean. Use the strongest of these lower bounds at the left endpoint of each size interval and the saturated log likelihood at the right.

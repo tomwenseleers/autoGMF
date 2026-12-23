@@ -1,5 +1,5 @@
 # Run from the repository root with the installed package.
-library(bestrankGMF)
+library(autoGMF)
 source("benchmarks/simulate.R")
 panel_run <- function(d,method,cap=7L) {
   set.seed(319386+d$seed)
@@ -23,7 +23,7 @@ panel_run <- function(d,method,cap=7L) {
     }else{
       adjusted <- method!="no_design"
       F <- if(method=="estimate_nb")gmf_nb() else d$family
-      z <- bestrankGMF(Y,F,X=if(adjusted)d$X,Z=if(adjusted)d$Z,offset=d$offset,
+      z <- gmf(Y,F,X=if(adjusted)d$X,Z=if(adjusted)d$Z,offset=d$offset,
            trials=w,max_rank=cap,ic=if(method%in%c("no_design","estimate_nb"))"prediction" else method)
       mu <- predict(z)
       U <- z$U;k <- z$k

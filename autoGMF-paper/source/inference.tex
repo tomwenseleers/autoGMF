@@ -1,0 +1,64 @@
+\section{Independent evidence for a component or a rank}\label{sec:validation}
+
+A laboratory can choose a candidate set of patterns using all the methods above, then ask a narrower question on a second assay. Before looking at it, freeze the fitted model, the preprocessing, the decision rule and the family of hypotheses. For \code{validate\_terms()} the rows and columns of the two matrices must refer to the same units. Predicting a new cell line by estimating its scores on an anchor panel is a different experiment, discussed in Section~\ref{sec:nci}. Data splitting is useful only when the validation observations have the claimed conditional law given everything used for selection.
+
+\subsection{Deletion and its limitations}
+
+Let $p_1$ be the fitted predictive density for a replicate $Y'$, and $p_{-d}$ the density obtained by deleting $u_dv_d^\top$ on the link scale and holding everything else fixed. When nuisance parameters are specified, the signed gain
+\[
+  G_d^{\rm val}=2\{\log p_1(Y')-\log p_{-d}(Y')\}
+\]
+compares two fixed predictions. A negative value means that removing the component improved prediction. A positive value by itself may be quite unexceptional. The two predictions are fixed before validation, so the usual argument for a chi-squared likelihood-ratio reference after fitting nested models on the same observations does not apply.
+
+For example, consider one affected binary observation. The deletion predicts a success probability of $0.10$, the full fit $0.99$. On success the gain is $2\log(9.9)=4.585$, beyond the usual 5\% cutoff of $3.841$ for a chi-squared variable with one degree of freedom. On failure it is negative. The resulting rule rejects a true deletion with probability $0.10$. In contrast, the likelihood ratio is $9.9$ on success and $0.01/0.90$ on failure. Its mean under the deletion is exactly one. This simple calculation motivates the following procedure.
+
+\subsection{Allowing the null model to adapt}
+
+A \emph{simple null} specifies one probability law. A \emph{composite null} $\mathcal H_d$ allows a set of laws. For each possible validation outcome $y$, let $U_d(y)$ be an upper bound on the largest density any member of that set can assign to $y$. Define
+\begin{equation}\label{eq:e}
+ E_d=\frac{p_1(Y')}{U_d(Y')},\qquad
+ U_d(y)\geq\sup_{p\in\mathcal H_d}p(y).
+\end{equation}
+This split likelihood ratio is an \emph{e-value}, a nonnegative random variable with expectation at most one under every law in the null \citep{universal}. The numerator can come from an elaborate, imperfectly optimised training fit. It only has to specify a probability law. The denominator has the opposite computational requirement. A local fit supplies a feasible likelihood and can underestimate the supremum. Such an underestimate can make evidence spuriously large. A verified upper bound is safe, at the price of power.
+
+\begin{table}[t]
+\centering
+\caption{Examples of distinct nulls on a second measurement. Except where explicitly freed, all measured effects, offsets and parameters are held fixed. The same full fit can face all four questions.}
+\label{tab:nulls}
+\small
+\begin{tabularx}{\linewidth}{@{}p{.225\linewidth}p{.36\linewidth}X@{}}
+\toprule
+Null & Freedom under the deletion or cap & Denominator\\
+\midrule
+Fixed deletion & No re-estimation & Density at the trained prediction with one term removed\\
+Unknown scale & Keep the deleted mean but allow a different dispersion & Maximum density or a bound over the dispersion family\\
+Trained subspace & Change the amplitudes of surviving directions and any specified nuisance columns & Gaussian projection or a likelihood bound for counts\\
+Gaussian rank cap & Replace all directions and scores subject to a rank limit & Tail sum of squared singular values about the specified baseline\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Consider two nearly parallel components. Removing one while freezing the other can spoil a prediction, yet a small rescaling of the survivor may compensate fully. The subspace null in Table~\ref{tab:nulls} allows this rescaling. It can also accommodate a common change in exposure in a count experiment by adding a constant nuisance column on the log scale. An even broader question asks whether \emph{any} matrix of rank at most $r$ could explain the validation data. The function \code{validate\_rank()} answers this under complete independent Gaussian sampling with common variance, around a specified baseline. It allows all directions to change. Rejection rules out that cap under the model. A failed rejection provides no upper bound on rank.
+
+For continuous families the automatic option allows an estimated dispersion to vary in the null. For an estimated negative binomial size it bounds the likelihood over all positive sizes. The deletion mean still remains fixed. For independent Poisson observations with unknown row totals, one can explicitly condition on those totals using \code{null="conditional"}. For an identity-link Gaussian model the corresponding option projects away each unknown row intercept. Appendix~\ref{app:evidence} gives the likelihood calculations. Users can supply certified log likelihood bounds for other nulls. Quasi-likelihood fits without a probability model return descriptive gains. A null that implies an impossible mean receives no decision.
+
+\subsection{Allocating error across hypotheses}
+
+A family-wise error rate (FWER) of $\alpha$ limits the probability of even one false rejection. A false discovery rate (FDR) of $\alpha$ limits the expected proportion of false rejections among the rejections, with proportion zero for an empty list. Write $\pi_d>0$ for weights fixed using training data alone and summing to one. The default \code{control="FWER"} rejects when $\pi_d E_d\geq1/\alpha$. With \code{control="FDR"}, order the products $\pi_d E_d$ from largest to smallest. Reject through the last position $j$ at which the product reaches $1/(\alpha j)$, or reject none if there is no such position. This is weighted e-BH \citep{ebh}. The proof in Appendix~\ref{app:evidence} permits dependence between tests evaluated on the same replicate. It does require a valid likelihood for each test. Gene correlations omitted from a product likelihood can invalidate it.
+
+Here is a complete example with independent Gaussian measurement errors. We fix the candidate rank caps before seeing the second matrix.
+\begin{verbatim}
+library(autoGMF)
+set.seed(15)
+signal <- outer(rnorm(40), rnorm(12))
+train <- signal + rnorm(length(signal))
+test  <- signal + rnorm(length(signal))
+fit <- gmf(train, dispersion = 1)
+e <- validate_terms(fit, test, null = "subspace",
+                    control = "FWER")
+e[, c("term", "gain", "log_e", "adjusted", "confirmed")]
+caps <- validate_rank(test, predict(fit, type = "response"),
+                      ranks = 0:2, dispersion = 1,
+                      unknown_scale = FALSE)
+\end{verbatim}
+The two calls illustrate separate families of questions. To make one joint family-wise claim, split the error budget between them or combine all valid e-values in a single rule. The returned \code{gain} compares the original predictions. In a composite test \code{log\_e} can be smaller than half that gain because the null is allowed to fit better. In the FDR output \code{adjusted} is the smallest nominal e-BH level at which the hypothesis enters the list.

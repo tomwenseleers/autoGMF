@@ -1,10 +1,10 @@
-# Empirical time-complexity scaling benchmark comparing bestrankGMF automatic
+# Empirical time-complexity scaling benchmark comparing autoGMF automatic
 # rank selection against competing automatic-rank methods across four regimes:
 #   (A) Dense & sparse truncated SVD (adaptive Krylov vs. full SVD + GD)
-#   (B) Exponential-family GMF (bestrankGMF vs. sgdGMF Onatski+AIRWLS & 3-fold CV)
-#   (C) Nonnegative matrix factorisation (bestrankGMF vs. RcppML CV & NNLM CV)
+#   (B) Exponential-family GMF (autoGMF vs. sgdGMF Onatski+AIRWLS & 3-fold CV)
+#   (C) Nonnegative matrix factorisation (autoGMF vs. RcppML CV & NNLM CV)
 #   (D) High-dimensional Sparse PCA (n = 100, p = 100..2000)
-library(bestrankGMF)
+library(autoGMF)
 library(Matrix)
 suppressPackageStartupMessages(library(NMF))
 
@@ -52,14 +52,14 @@ run_scaling <- function() {
     reps <- if (n <= 1000L) 3L else 2L
 
     r1 <- time_one(function() {
-      f <- bestrankGMF(Y, dispersion = 1, max_rank = 15L, materialize = FALSE)
+      f <- gmf(Y, dispersion = 1, max_rank = 15L, materialize = FALSE)
       f$k
     }, reps = reps)
-    add("SVD_dense", n, n, "bestrankGMF", k0, r1$res, r1$seconds)
+    add("SVD_dense", n, n, "autoGMF", k0, r1$res, r1$seconds)
 
     r2 <- time_one(function() {
       s <- svd(Y)
-      th <- sqrt(bestrankGMF:::gmf_gd_penalty(n, n))
+      th <- sqrt(autoGMF:::gmf_gd_penalty(n, n))
       sum(s$d > th)
     }, reps = if (n <= 2000L) reps else 1L)
     add("SVD_dense", n, n, "Full_SVD_GD", k0, r2$res, r2$seconds)
@@ -74,10 +74,10 @@ run_scaling <- function() {
     Y <- rsparsematrix(n, n, density = 0.005) / sqrt(0.005)
     for (i in seq_len(k0)) Y[i, i] <- Y[i, i] + 4.5 * sqrt(n)
     r1 <- time_one(function() {
-      f <- bestrankGMF(Y, dispersion = 1, max_rank = 15L, materialize = FALSE)
+      f <- gmf(Y, dispersion = 1, max_rank = 15L, materialize = FALSE)
       f$k
     }, reps = 3L)
-    add("SVD_sparse", n, n, "bestrankGMF_sparse", k0, r1$res, r1$seconds)
+    add("SVD_sparse", n, n, "autoGMF_sparse", k0, r1$res, r1$seconds)
   }
 
   # ------------------------------------------------------------------
@@ -95,12 +95,12 @@ run_scaling <- function() {
     Y <- matrix(rpois(n * p, exp(eta)), n, p)
     reps <- if (n <= 240L) 2L else 1L
 
-    # 1. bestrankGMF (automatic rank with checked Newton proposals)
+    # 1. gmf (automatic rank with checked Newton proposals)
     r1 <- time_one(function() {
-      f <- bestrankGMF(Y, poisson(), X = X, Z = Z, max_rank = cap, ic = "prediction")
+      f <- gmf(Y, poisson(), X = X, Z = Z, max_rank = cap, ic = "prediction")
       f$k
     }, reps = reps)
-    add("GMF_Poisson", n, p, "bestrankGMF", k0, r1$res, r1$seconds)
+    add("GMF_Poisson", n, p, "autoGMF", k0, r1$res, r1$seconds)
 
     # 2. sgdGMF: Onatski rank + AIRWLS fit
     r2 <- time_one(function() {
@@ -139,13 +139,13 @@ run_scaling <- function() {
     Y_p <- matrix(rpois(n * p, 0.5 + 20 * tcrossprod(U, V)), n, p)
     reps <- if (n <= 240L) 2L else 1L
 
-    # Euclidean NMF: bestrankGMF vs RcppML speckled CV (k=1..8, 3 reps) vs NNLM 3-fold CV
+    # Euclidean NMF: autoGMF vs RcppML speckled CV (k=1..8, 3 reps) vs NNLM 3-fold CV
     rg1 <- time_one(function() {
-      f <- bestrankGMF(Y_g, gaussian(), nonnegative = TRUE, dispersion = 0.25,
+      f <- gmf(Y_g, gaussian(), nonnegative = TRUE, dispersion = 0.25,
                        max_rank = cap, ic = "prediction")
       f$k
     }, reps = reps)
-    add("NMF_Euclidean", n, p, "bestrankGMF", k0, rg1$res, rg1$seconds)
+    add("NMF_Euclidean", n, p, "autoGMF", k0, rg1$res, rg1$seconds)
 
     rg2 <- time_one(function() {
       cv_list <- lapply(1:3, function(s) {
@@ -192,13 +192,13 @@ run_scaling <- function() {
       add("NMF_Euclidean", n, p, "NNLM_CV3", k0, rg3$res, rg3$seconds)
     }
 
-    # Poisson-KL NMF: bestrankGMF vs NNLM MKL 3-fold CV
+    # Poisson-KL NMF: autoGMF vs NNLM MKL 3-fold CV
     rp1 <- time_one(function() {
-      f <- bestrankGMF(Y_p, poisson("identity"), nonnegative = TRUE, offset = 0.5,
+      f <- gmf(Y_p, poisson("identity"), nonnegative = TRUE, offset = 0.5,
                        max_rank = cap, ic = "prediction")
       f$k
     }, reps = reps)
-    add("NMF_PoissonKL", n, p, "bestrankGMF", k0, rp1$res, rp1$seconds)
+    add("NMF_PoissonKL", n, p, "autoGMF", k0, rp1$res, rp1$seconds)
 
     if (n <= 400L) {
       rp2 <- time_one(function() {
@@ -233,11 +233,11 @@ run_scaling <- function() {
     U0 <- matrix(rnorm(n * k0), n, k0)
     Y <- sqrt(2.5 * sqrt(p / n)) * tcrossprod(U0, V0) + matrix(rnorm(n * p), n, p)
     r1 <- time_one(function() {
-      f <- bestrankGMF(Y, sparse = "loadings", center = TRUE, dispersion = 1,
+      f <- gmf(Y, sparse = "loadings", center = TRUE, dispersion = 1,
                        max_rank = 6L, ic = "prediction")
       f$k
     }, reps = 2L)
-    add("Sparse_PCA", n, p, "bestrankGMF_SparsePCA", k0, r1$res, r1$seconds)
+    add("Sparse_PCA", n, p, "autoGMF_SparsePCA", k0, r1$res, r1$seconds)
   }
 
   do.call(rbind, rows)

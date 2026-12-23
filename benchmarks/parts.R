@@ -1,4 +1,4 @@
-library(bestrankGMF)
+library(autoGMF)
 # Jaccard matching is evaluated with unseen reference supports.
 match_masks <- function(T,V){
   k <- ncol(T); h <- ncol(V)
@@ -60,7 +60,7 @@ run_parts <- function(file,shard=1L,workers=1L,output="runs"){
       }
       ans <- lapply(c("prediction","support","chen_li"),function(ic){
         set.seed(120000+seed)
-        t <- system.time(z <- bestrankGMF(Y,f,ic=ic,nonnegative=TRUE,sparse=TRUE,
+        t <- system.time(z <- gmf(Y,f,ic=ic,nonnegative=TRUE,sparse=TRUE,
                  dispersion=phi,max_rank=cap,sweeps=if(data=="swimmer")5L else 12L,cycles=3L))
         V <- z$V>0
         if(data=="swimmer")V[a$trunk,] <- FALSE

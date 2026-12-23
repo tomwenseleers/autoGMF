@@ -1,0 +1,103 @@
+\section{Linear and nonnegative rank}\label{app:geometry}
+
+\subsection{Measured effects and residual directions}
+
+For $T=Y-O$ the identity
+\begin{equation}\label{eq:project}
+ T=P_X T+M_X T P_Z+M_X T M_Z
+\end{equation}
+is an orthogonal decomposition in the Frobenius inner product. The first two terms lie in the two measured blocks of Equation~\eqref{eq:model}. The last is orthogonal to both. In unrestricted Gaussian least squares, approximating the last block by a truncated SVD and retaining the first two blocks is therefore optimal at fixed rank. If $X$ and $Z$ have common representable effects, the first two terms select the convention $X^\top B=0$.
+
+For other losses this decomposition still describes an algebraic freedom. For full-column-rank $X$, put $X^+=(X^\top X)^{-1}X^\top$. Replacing $U$ by $M_XU$ and $A$ by $A+V(X^+U)^\top$ leaves the predictor unchanged. With this updated $U$, replace $V$ by $M_ZV$ and $B$ by $B+U(Z^+V)^\top$ when admissible. Any $P_X BZ^\top$ can be absorbed in the first block. These operations do not justify fitting a non-Gaussian model by a single SVD. Even after projection, $U H$ and $V H^{-\top}$ generate the same matrix for any nonsingular $k$ by $k$ matrix $H$ if both factors are unrestricted. A deletion refers to a particular representation.
+
+\subsection{A general result for parts with mutually exclusive states}\label{app:swimmer}
+
+For a nonnegative matrix $H$, its nonnegative rank $\rank_+(H)$ is the least number of outer products of two nonnegative vectors that sum to $H$. Consider $b$ categorical parts. Part $j$ can occupy one of $q_j\geq2$ states. Record every possible configuration once, giving $N=\prod_{j=1}^b q_j$ rows. Use one column for each state of each part. For a configuration $x$ and a column $(j,a)$ let
+\[
+  H_{x,(j,a)}=\ind\{x_j=a\}.
+\]
+This matrix also has a geometric interpretation. A simplex of probabilities on $q_j$ states has one vertex per pure state. The nonnegativity inequalities for its coordinates have slacks equal to those coordinates. For the Cartesian product of the simplices, the matrix of slacks at vertices is $H$ up to transposition. This connects the calculation to extended formulations and rectangle bounds \citep{yann,rect,twz}. We give a direct proof to cover unequal numbers of states.
+
+\begin{proposition}\label{prop:parts}
+For the full collection of configurations,
+\[
+ \rank(H)=1+\sum_{j=1}^b(q_j-1),\qquad
+ \rank_+(H)=\sum_{j=1}^b q_j .
+\]
+Both ranks are unchanged by adding duplicate columns, zero columns or nonnegative constant columns.
+\end{proposition}
+\begin{proof}
+Each block of indicators sums to the all-ones vector. A spanning set consists of this vector and all but one indicator per block. In a linear relation evaluate first at the all-reference configuration and then change one part at a time. Every coefficient must vanish, which proves the first equality.
+
+Assign weight $q_j/N$ to each one in column $(j,a)$. Every column receives total weight one. A nonzero nonnegative rank-one summand is positive on a rectangle, the Cartesian product of its positive row and column supports. Because there is no cancellation, this rectangle contains only ones of $H$. It can require at most one state per part. If $J$ is the nonempty set of required parts, at most $N/\prod_{j\in J}q_j$ rows have all those states. Its covered weight is at most
+\[
+ \frac{\sum_{j\in J}q_j}{\prod_{j\in J}q_j}
+ =\sum_{j\in J}\frac{1}{\prod_{i\in J\setminus\{j\}}q_i}
+ \leq\frac{|J|}{2^{|J|-1}}\leq1 .
+\]
+The rectangles must cover every positive entry. At least $\sum_j q_j$ summands are necessary, and assigning one per column suffices. The added columns in the statement are nonnegative linear combinations of the original columns, which gives the same upper bound. Restricting to the original submatrix gives the lower bound.
+\end{proof}
+
+For the four limbs with four positions in Section~\ref{sec:parts}, the ranks are consequently 13 and 16. Let $Y_0$ denote the noiseless image matrix and $\epsilon\in(0,1/2)$ the common probability of flipping a bit. The true foreground probability at an entry is $\epsilon+(1-2\epsilon)Y_{0,ij}$. Its \emph{logit contrast} is the matrix of log odds after subtracting the log odds at a background pixel,
+\[
+ F_*=\operatorname{logit}\{\epsilon+(1-2\epsilon)Y_0\}
+      -\operatorname{logit}(\epsilon)\ind_n\ind_p^\top
+    =2\log\{(1-\epsilon)/\epsilon\}\,Y_0 .
+\]
+A positive common scale changes neither rank. This is a population statement about the specified contrast. It makes no claim that a noisy binary sample has rank 13, that the factors are unique or that a fitting algorithm must recover the parts. If configurations are missing, the rectangle weights in the proof need not work.
+
+\subsection{Which discrete optimisation problem?}
+
+The indicator vectors of all $t$-gene lists are the vertices of the hypersimplex
+$\{z\in[0,1]^p:\sum_j z_j=t\}$. A point with a fractional entry has at least two such entries since $t$ is integral. Small opposite changes to them give a nontrivial line segment through the point. Every binary point is extreme. Equation~\eqref{eq:code} thus counts vertices. It does not impose a probability law on a selected coefficient conditional on a selection event.
+
+With a fixed dictionary of vectorised outer products as design columns, Gaussian subset selection of their coefficients is a mixed-integer quadratic programme under valid coefficient bounds \citep{bertsimas}. Learning both sides of each term leaves a bilinear dependence even with the support fixed. There is a related exact counting identity for unconstrained component number in nonnegative Gaussian fits \citep{he}. If each active pair has constant charge $C$, multiply $Q$ by $\sigma^2/2$ and discard columns whose partner is zero. Then
+\[
+ \tfrac12\norm{Y-UV^\top}_F^2+\tfrac{\sigma^2 C}{2}k
+  =\tfrac12\norm{Y-UV^\top}_F^2+
+     \tfrac{\sigma^2 C}{4}\big(\norm U_{2,0}+\norm V_{2,0}\big),
+\]
+where $\norm U_{2,0}$ counts nonzero columns. The equality needs neither ridge regularisation nor entrywise sparsity. It does not hold with one constant for components having different charges.
+
+\section{Prediction and Gaussian detection}\label{app:gd}
+
+\begin{proposition}\label{prop:gd}
+Let $M=\max(m,l)$, $\beta=\min(m,l)/M$ and fix both residual dimensions. On the projected SVD path with known variance $\sigma^2$, Equation~\eqref{eq:cp} at $L=0$ retains exactly the singular values whose squares exceed
+\begin{equation}\label{eq:gd}
+ \sigma^2\lambda_{\rm GD}=\sigma^2 M\left[
+ 2(1+\beta)+\frac{8\beta}{1+\beta+\sqrt{1+14\beta+\beta^2}}\right].
+\end{equation}
+Ties go to the smaller model.
+\end{proposition}
+\begin{proof}
+The decrease in $Q$ on adding a singular term is $S-\Qp$. For $S\leq E_0$ the charge is $2E_0$. Above the edge, with $x_0$ from Equation~\eqref{eq:cp},
+\[
+ S-\Qp=\{x_0^2-(m+l)x_0-3ml\}/x_0 .
+\]
+The positive root is $x_*=(m+l+\sqrt{(m+l)^2+12ml})/2>\sqrt{ml}$. Substituting it into $x_*+m+l+ml/x_*$ gives Equation~\eqref{eq:gd}. Since $x_0$ increases with $S$ above the edge and the gain increases with $x_0$, the accepted terms form an initial segment.
+\end{proof}
+
+For fixed rectangle dimensions and fixed search cost $L$, replace $m+l$ in the quadratic coefficient by $m+l+2L$. Keep $S_*=x_*+m+l+ml/x_*$ unchanged in form. For a fitted nonorthogonal term the actual gain can differ from $S$, so this is a scalar comparison. On the dense path the asymptotic amplitude shrinkage factor for an accepted term is $\sqrt{(S-m-l)^2-4ml}/S$ \citep{shrink}. The same formula in a separable working metric for non-Gaussian data is a heuristic.
+
+\subsection{Simultaneous Gaussian comparisons}\label{app:scan}
+
+\begin{lemma}\label{lem:scan}
+Let $Z$ have independent standard normal entries. For a prespecified family of rectangles $R$ of dimensions $s_R,t_R$ with $\sum_R\exp(-L_R)\leq1$, with probability at least $1-\alpha$,
+\[
+ \norm{Z_R}_{\op}\leq\sqrt{s_R}+\sqrt{t_R}+
+       \sqrt{2\{L_R+\log(1/\alpha)\}}\quad\text{for all }R .
+\]
+Here the operator norm is the largest singular value.
+\end{lemma}
+\begin{proof}
+For unit vectors $x,y$ the increment variance of $x^\top Z_R y$ between two index pairs is $2(1-ab)$, with $a,b$ their respective inner products. Since $(1-a)(1-b)\geq0$, this is at most $2(2-a-b)$, the increment variance of $g^\top x+h^\top y$ for independent standard normal vectors $g,h$. Gaussian comparison bounds the expected supremum by $\E(\norm g_2+\norm h_2)\leq\sqrt{s_R}+\sqrt{t_R}$. The operator norm is 1-Lipschitz in Frobenius norm. Gaussian concentration gives an upper tail at most $\exp(-z^2/2)$ above the expectation by $z$ \citep{ds}. Substitute the stated excess and sum over rectangles.
+\end{proof}
+
+\begin{theorem}\label{th:rank}
+In the residual coordinates of Equation~\eqref{eq:project} let the signal have rank $k_0$ and the noise be independent $N(0,\sigma^2)$ with known $\sigma>0$. Put $t_\gamma=\sqrt m+\sqrt l+\sqrt{2\log(1/\gamma)}$. Let $\widehat k$ count singular values exceeding $\sigma t_\alpha$. Then $\Prob(\widehat k>k_0)\leq\alpha$. If $k_0>0$ and the smallest nonzero signal singular value exceeds $\sigma(t_\alpha+t_\delta)$, the probability of exact recovery is at least $1-\alpha-\delta$.
+\end{theorem}
+\begin{proof}
+Multiplication by fixed orthonormal complement bases preserves the white Gaussian noise law by its covariance and joint normality. The $(k_0+1)$st observed singular value, when present, is at most the noise operator norm by the singular-value perturbation inequality. The $k_0$th is at least the corresponding signal singular value minus that norm. Apply Lemma~\ref{lem:scan} to the single full rectangle at the two stated levels.
+\end{proof}
+
+For a simulated cutoff let $B$ independent noise draws give largest squared singular values $\Lambda_1,\ldots,\Lambda_B$ in unit noise. Set $j=\lceil(1-\alpha)(B+1)\rceil$ and require $j\leq B$. The observed noise norm squared and the draws are exchangeable, so its probability of exceeding the $j$th ordered draw is at most $(B+1-j)/(B+1)$ \citep{dufour}. This probability includes the simulation randomness. The same perturbation argument applies. With $b=\min(m,l)$ and $M=\max(m,l)$ the bidiagonal representation uses independent chi variates of degrees $M,M-1,\ldots,M-b+1$ on the diagonal and $b-1,\ldots,1$ on the subdiagonal. Its Gram matrix is tridiagonal. Counting pivots in a shifted tridiagonal factorisation costs order $b$ per bisection. Thus a relative interval reduction to $\varepsilon$ costs order $Bb\log(1/\varepsilon)$ plus initialisation and quantile selection. The implementation uses finite precision. The distributional argument is for exact draws and eigenvalues.

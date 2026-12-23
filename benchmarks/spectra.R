@@ -1,6 +1,6 @@
 # Measured spectra used for external checks. Only derived summaries are saved.
 # See DATA.md for attribution. No raw measurements are included in the repository.
-library(bestrankGMF)
+library(autoGMF)
 get_spectra <- function(cache){
   base <- "https://raw.githubusercontent.com/gaetanosettembre/data_unmixing/29774c39f00d385b1d7898a8b1f26b3710aa036b/Datasets/"
   urls <- c(paste0(base,c("Samson/Samson.mat","Samson/Samson_GT.mat","Jasper/jasperRidge2_R198.mat","Jasper/Jasper_GT.mat")),
@@ -41,7 +41,7 @@ run_spectra <- function(cache){
         y <- Y[take,,drop=FALSE]
         for(ic in c("prediction","support","chen_li")){
           set.seed(1550)
-          tm <- system.time(f <- bestrankGMF(y,nonnegative=nn,ic=ic,
+          tm <- system.time(f <- gmf(y,nonnegative=nn,ic=ic,
                     max_rank=if(nn)10L else min(dim(y)),sweeps=10L))
           A <- a$A[take,,drop=FALSE]
           denom <- sum(A*A)

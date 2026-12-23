@@ -24,3 +24,7 @@ The 16-sample simulation uses [GCMS-ID](https://gcms-id.ca/downloads), [Wakoli e
 
 To work offline set `GMF_ATLAS` to the path of a verified archive. The other input to the simulation is the R code itself. No additional chromatographic files are required. The old `chromatography*.csv` files are historical outputs and are not used in the paper or site. Some of those old runs had external inputs that cannot be reproduced from the repository alone.
 
+
+## Cancer cell line expression
+
+The NCI60 expression object is retrieved from the [ISLR archive](https://github.com/cran/ISLR/blob/a59ca667e0f5ca5c6d4e26e6ace4bcfd0b41b03a/data/NCI60.rda). The script checks the file identifier `b6a242fabf6d95b7552fd8e3bed32d20` (MD5) before loading it. This is the microarray panel of Ross and colleagues described in the [paper](../autoGMF-paper/autoGMF.pdf). Of the 64 profiles, the analysis retains 59 labelled cancer profiles across 6,830 measurements. Profiles can include related lines. They do not represent 59 independent patients. Only results are included here. The archive is retrieved separately by `cancer_lines.R`.

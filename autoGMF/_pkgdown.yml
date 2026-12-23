@@ -1,0 +1,78 @@
+url: https://tomwenseleers.github.io/autoGMF/
+title: autoGMF
+llm-docs: false
+repo:
+  url:
+    home: https://github.com/tomwenseleers/autoGMF/
+    source: https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF/
+    issue: https://github.com/tomwenseleers/autoGMF/issues
+    user: https://github.com/
+destination: ../docs
+home:
+  title: "autoGMF — Generalised matrix factorisation with automatic rank selection"
+  description: >-
+    Generalised matrix factorisation with automatic rank selection. Examples, model assumptions and independent validation in R.
+template:
+  bootstrap: 5
+  math-rendering: katex
+  theme: github-dark
+  bslib:
+    bg: "#fcfdfe"
+    fg: "#0f2537"
+    primary: "#00798c"
+    secondary: "#e6eff3"
+    base_font: "system-ui"
+    heading_font: "system-ui"
+    code_font: "Consolas"
+    border-radius: 0.55rem
+    navbar-bg: "#0b1d2e"
+    navbar-dark-color: "#e2f1f6"
+navbar:
+  bg: dark
+  type: dark
+  structure:
+    left: [examples, compositional, calibration, benchmarks, validation, reference, news]
+    right: [search, github]
+  components:
+    validation:
+      text: Inference
+      href: articles/validation.html
+    examples:
+      text: Examples
+      href: articles/examples.html
+    compositional:
+      text: CoDA & Ordination
+      href: articles/compositional-ordination.html
+    calibration:
+      text: Theory & Complexity
+      href: articles/calibration.html
+    benchmarks:
+      text: Benchmarks
+      href: articles/benchmarks.html
+reference:
+- title: Core Unified Matrix Factorisation Engine
+  desc: Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank selection.
+  contents:
+  - gmf
+  - gmf_nb
+  - gcms_id_spectra
+  - predict.autoGMF
+  - print.autoGMF
+- title: Compositional Data Utilities & Ordination Visualisation
+  desc: Extract CLR log-ratio loadings and fitted simplex compositions, apply CoDA transformations, and generate ggplot2 ordination biplots and scree plots.
+  contents:
+  - ordplot
+  - ordplot.autoGMF
+  - plot.autoGMF
+  - clr_loadings
+  - fitted_compositions
+  - coda_transform
+- title: Fisher-Information Penalties & Independent Validation
+  desc: Evaluate adaptive component penalties directly and test fitted components on independent replicates.
+  contents:
+  - component_price
+  - validate_terms
+  - validate_rank
+- title: Package Overview
+  contents:
+  - autoGMF-package

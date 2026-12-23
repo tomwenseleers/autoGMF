@@ -5,14 +5,14 @@
 #   3. OpenMP multi-core scaling (ncores = 1 vs default ncores) across
 #      Poisson GMF, Euclidean NMF, Poisson-KL NMF, NB2-NMF (metagene shape),
 #      and Sparse PCA, including multi-threaded competitor comparisons.
-# Run from the repository root with bestrankGMF, Matrix, RSpectra installed.
+# Run from the repository root with autoGMF, Matrix, RSpectra installed.
 
 suppressPackageStartupMessages({
-  library(bestrankGMF)
+  library(autoGMF)
   library(Matrix)
 })
 
-nc_def <- bestrankGMF:::.default_ncores()
+nc_def <- autoGMF:::.default_ncores()
 cat(sprintf("Machine cores: %d | default ncores: %d\n", parallel::detectCores(), nc_def))
 
 time_one <- function(fn, reps = 3L) {
@@ -76,9 +76,9 @@ for (idx in seq_along(sizes)) {
   sp_mb <- as.numeric(object.size(Y)) / 1024^2
   dn_mb <- as.double(n) * p * 8 / 1024^2
 
-  r_unc <- time_one(function() bestrankGMF(Y, dispersion = 1, max_rank = 15L, ncores = nc_def)$k, reps = reps)
-  r_cen <- time_one(function() bestrankGMF(Y, center = TRUE, dispersion = 1, max_rank = 15L, ncores = nc_def)$k, reps = reps)
-  r_cor <- time_one(function() bestrankGMF(Y, center = TRUE, scale = TRUE, dispersion = 1, max_rank = 15L, ncores = nc_def)$k, reps = reps)
+  r_unc <- time_one(function() gmf(Y, dispersion = 1, max_rank = 15L, ncores = nc_def)$k, reps = reps)
+  r_cen <- time_one(function() gmf(Y, center = TRUE, dispersion = 1, max_rank = 15L, ncores = nc_def)$k, reps = reps)
+  r_cor <- time_one(function() gmf(Y, center = TRUE, scale = TRUE, dispersion = 1, max_rank = 15L, ncores = nc_def)$k, reps = reps)
 
   rows_a[[length(rows_a) + 1L]] <- data.frame(
     n = n, p = p, nnz = length(Y@x), sparse_mb = round(sp_mb, 2), dense_mb = round(dn_mb, 1),
@@ -94,7 +94,7 @@ for (idx in seq_along(sizes)) {
       Yd <- base::scale(as.matrix(Y), center = TRUE, scale = TRUE)
       Yd[!is.finite(Yd)] <- 0
       s <- svd(Yd, nu = 0, nv = 0)$d
-      sum(s^2 > bestrankGMF:::gmf_gd_penalty(n - 1L, p))
+      sum(s^2 > autoGMF:::gmf_gd_penalty(n - 1L, p))
     }, reps = if (n <= 1000L) reps else 1L)
     rows_a[[length(rows_a) + 1L]] <- data.frame(
       n = n, p = p, nnz = length(Y@x), sparse_mb = round(sp_mb, 2), dense_mb = round(dn_mb, 1),
@@ -127,8 +127,8 @@ for (rep_id in seq_len(nrep)) {
   Z <- S_true + matrix(rnorm(n * p), n, p)
   Y <- sweep(Z, 2, col_sd, "*")
   for (ic in c("prediction", "support")) {
-    f_cov <- bestrankGMF(Y, center = TRUE, scale = FALSE, ic = ic, max_rank = 12L, ncores = nc_def)
-    f_cor <- bestrankGMF(Y, center = TRUE, scale = TRUE,  ic = ic, max_rank = 12L, ncores = nc_def)
+    f_cov <- gmf(Y, center = TRUE, scale = FALSE, ic = ic, max_rank = 12L, ncores = nc_def)
+    f_cor <- gmf(Y, center = TRUE, scale = TRUE,  ic = ic, max_rank = 12L, ncores = nc_def)
     subspace_r2 <- function(fit) {
       if (fit$k == 0L) return(0)
       Qu <- qr.Q(qr(fit$U))
@@ -174,7 +174,7 @@ for (sz in list(c(400L, 300L), c(600L, 450L), c(1000L, 600L))) {
          tcrossprod(matrix(rnorm(n, 0, 0.15), n, 1L), Z) + 0.35 * tcrossprod(U, V)
   Y <- matrix(rpois(n * p, exp(eta)), n, p)
   for (nc in c(1L, nc_def)) {
-    r <- time_one(function() bestrankGMF(Y, poisson(), X = X, Z = Z, max_rank = cap,
+    r <- time_one(function() gmf(Y, poisson(), X = X, Z = Z, max_rank = cap,
                                          materialize = FALSE, ncores = nc)$k, reps = 2L)
     add_c("GMF_Poisson", n, p, k0, nc, r$k, r$seconds)
   }
@@ -188,7 +188,7 @@ for (sz in list(c(400L, 300L), c(600L, 450L))) {
   V <- matrix(rexp(p * k0, 1.5), p, k0)
   Y <- matrix(rpois(n * p, 0.5 + 3.0 * tcrossprod(U, V)), n, p)
   for (nc in c(1L, nc_def)) {
-    r <- time_one(function() bestrankGMF(Y, poisson("identity"), nonnegative = TRUE, offset = 0.5,
+    r <- time_one(function() gmf(Y, poisson("identity"), nonnegative = TRUE, offset = 0.5,
                                          max_rank = cap, materialize = FALSE, ncores = nc)$k, reps = 2L)
     add_c("NMF_PoissonKL", n, p, k0, nc, r$k, r$seconds)
   }
@@ -201,7 +201,7 @@ U <- matrix(rexp(n * k0, 1.2), n, k0)
 V <- matrix(rexp(p * k0, 1.0), p, k0)
 Y_sc <- matrix(rnbinom(n * p, mu = 0.5 + 4.0 * tcrossprod(U, V), size = 5), n, p)
 for (nc in c(1L, nc_def)) {
-  r <- time_one(function() bestrankGMF(Y_sc, gmf_nb(5, link = "identity"), nonnegative = TRUE,
+  r <- time_one(function() gmf(Y_sc, gmf_nb(5, link = "identity"), nonnegative = TRUE,
                                        intercept = FALSE, offset = 0.5, max_rank = cap,
                                        sweeps = 2L, cycles = 1L, anchors = 0L,
                                        materialize = FALSE, ncores = nc)$k, reps = 2L)
@@ -217,7 +217,7 @@ for (sz in list(c(400L, 300L), c(600L, 450L))) {
   mu_is <- 0.5 + 3.0 * tcrossprod(U, V)
   Y_is <- matrix(rgamma(n * p, shape = 25, scale = mu_is / 25), n, p)
   for (nc in c(1L, nc_def)) {
-    r <- time_one(function() bestrankGMF(Y_is, Gamma("identity"), nonnegative = TRUE, offset = 0.5,
+    r <- time_one(function() gmf(Y_is, Gamma("identity"), nonnegative = TRUE, offset = 0.5,
                                          dispersion = 0.04, max_rank = cap,
                                          materialize = FALSE, ncores = nc)$k, reps = 2L)
     add_c("NMF_ItakuraSaito", n, p, k0, nc, r$k, r$seconds)
@@ -231,7 +231,7 @@ U <- matrix(rexp(n * k0, 1.5), n, k0)
 V <- matrix(rexp(p * k0, 1.5), p, k0)
 Y_e <- pmax(4.0 * tcrossprod(U, V) + matrix(rnorm(n * p), n, p), 0)
 for (nc in c(1L, nc_def)) {
-  r <- time_one(function() bestrankGMF(Y_e, gaussian(), nonnegative = TRUE, dispersion = 1,
+  r <- time_one(function() gmf(Y_e, gaussian(), nonnegative = TRUE, dispersion = 1,
                                        max_rank = cap, materialize = FALSE, ncores = nc)$k, reps = 2L)
   add_c("NMF_Euclidean", n, p, k0, nc, r$k, r$seconds)
 }

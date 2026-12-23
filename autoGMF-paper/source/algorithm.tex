@@ -1,0 +1,121 @@
+\section{How much improvement justifies a component?}\label{sec:price}
+
+Write $\mathcal F$ for the current list of component pairs $(u_d,v_d)$ and $C_d$ for the charge for keeping pair $d$. Our criterion is
+\begin{equation}\label{eq:q}
+ Q(\mathcal F)=D(Y,\widehat\mu)/\phi+\sum_{d=1}^{k} C_d .
+\end{equation}
+The first term measures lack of fit, the second what the model was free to search over. This is the sense in which we use \emph{penalised deviance}. We compare a proposed change with the current model by recomputing both terms. The charges depend on the objective of the analysis. We first derive them for a single Gaussian component, where the improvement has a simple interpretation.
+
+\subsection{Prediction from a noisy singular direction}
+
+After removing the fitted covariates in a Gaussian model, work in orthonormal coordinates in the two remaining spaces. Their dimensions are $m=n-q$ and $l=p-r$. Suppose entries of the original error matrix are independent normal variables of variance $\sigma^2$. The residual coordinates have the same noise law. Write a residual singular term as $dxy^\top$, where $x$ and $y$ have Euclidean length one, $d\geq0$ is its singular value and different terms are orthogonal. Keeping it reduces scaled residual sum of squares by
+\[
+ S=d^2/\sigma^2.
+\]
+We call $S$ the observed energy in noise units. In these units the reference upper edge of the squared singular values of a large white noise matrix is $E_0=(\sqrt m+\sqrt l)^2$. White noise means equal variance and no correlations. A pure noise matrix can have singular values exceeding this edge. It is a reference scale, not a significance threshold.
+
+How much is a direction worth for prediction? Let $F_*$ denote the residual signal in these coordinates. If we replace zero by $dxy^\top$, the change in squared error, divided by $\sigma^2$, is
+\[
+  S-2\sqrt S\,\zeta,\qquad \zeta=x^\top F_*y/\sigma .
+\]
+The cross term depends on alignment with the unknown signal. The tempting substitution $\zeta=\sqrt S$ credits the direction with all the noise used to select it. In a high-dimensional Gaussian matrix with a fixed number of signal directions, random matrix theory instead gives the large-sample approximation
+\[
+  \zeta\simeq \frac{\sqrt{(S-m-l)^2-4ml}}{\sqrt S},\qquad S>E_0,
+\]
+with vanishing leading-order alignment below the edge \citep{bgn,shrink}. The comparison is for prediction of the same mean with independent errors. The formula describes a limit at fixed aspect ratio with appropriately scaled spikes.
+
+For $S>E_0$ define $x_0$ as the larger root of $S=x_0+m+l+ml/x_0$. Rearrangement gives $S-2\sqrt S\,\zeta\simeq 2(m+l+2ml/x_0)-S$. The negative $S$ is exactly the change in training loss. The remaining term suggests a charge that corrects for optimism. This calculation leads to the following rule, extended to the edge for weak signals,
+\begin{align}
+  t&=\max\{2\sqrt{ml},\,S-m-l\},\qquad
+  x_0=\tfrac12\big\{t+\sqrt{t^2-4ml}\big\},\nonumber\\
+  \Qp(S,m,l,L)&=2\{m+l+2ml/x_0+L\}.\label{eq:cp}
+\end{align}
+Here $L=0$ for a dense decomposition. We introduce $L$ below for a search over locations. Retaining a term whenever $S>\Qp(S,m,l,0)$ reproduces exactly the hard singular-value threshold of \citet{gd}. This equality is algebraic at every matrix size. Optimality for prediction is asymptotic and refers to the class of hard thresholds in that model. After selecting terms one can also reduce their amplitudes, a separate operation known as shrinkage. The rule and its derivation appear in Appendix~\ref{app:gd}.
+
+\subsection{Detection by comparison with the largest noise fluctuation}
+
+For detection, ask how large a fitted component could be under a specified noise distribution. Searching all unit vectors $x,y$ for the largest $x^\top Yy$ gives the leading singular value. A Gaussian comparison bounds its expectation under pure unit noise by $\sqrt m+\sqrt l$. Gaussian concentration bounds the upper tail above that expectation. The resulting charge at a preassigned error probability $\alpha$ is
+\begin{equation}\label{eq:cs}
+ \Qs(m,l,L)=\big\{\sqrt m+\sqrt l+\sqrt{2(L+\log(1/\alpha))}\big\}^2 .
+\end{equation}
+With $L=0$, keeping the singular values above $\sigma\sqrt{\Qs}$ overestimates the true residual rank with probability at most $\alpha$ under the stated Gaussian model and known $\sigma$. This also covers nonzero signals. The first singular value beyond the true rank is bounded by the largest noise singular value. The argument does not require independence between the ordered singular values.
+
+\begin{figure}[t]
+\centering
+\fig{thresholds}
+\caption{Prediction and detection need not order components in the same way. (A) On a dense Gaussian SVD path the gain is the observed energy. Each rule accepts a term to the right of its intersection with the gain line. (B) With $\alpha=0.05$, the analytical detection threshold is more demanding for small square matrices. The order reverses at side length about 63. Both axes labelled in noise-edge units use the squared singular value scale.}
+\label{fig:thresholds}
+\end{figure}
+
+For a $400$ by $400$ residual matrix, $E_0=1{,}600$. The prediction threshold is $2{,}133.3$, while the analytical detection threshold at $\alpha=0.05$ is about $1{,}802$. A singular value equal to $44\sigma$ has $S=1{,}936$. We would retain it for detection and omit it for unshrunk prediction. In smaller matrices a conservative probability bound can reverse the order (Figure~\ref{fig:thresholds}). The option \code{ic="support"} uses the detection criterion. Its name refers to finding active components or subsets. It does not imply a guarantee for every selected loading.
+
+A more precise Gaussian reference can be simulated. The squared leading singular value of a standard normal matrix equals the largest eigenvalue of its smaller Gram matrix, the matrix of inner products of its rows or columns. This Gram matrix has a white Wishart distribution. We simulate its eigenvalues using a bidiagonal matrix, which has nonzero entries only on the main diagonal and one adjacent diagonal \citep{de}. The simulation avoids generating every entry of a large Gaussian matrix. The number of draws, the quantile convention and the numerical tolerance all matter. Appendix~\ref{app:scan} describes them.
+
+\subsection{The cost of looking for a subset}\label{sec:code}
+
+Suppose the loading vector can use any $t$ of the $p$ genes. A simple search distribution first chooses the size uniformly among $1,\ldots,p$, then the list uniformly among the $\binom pt$ possibilities. For a particular list $J$ the negative logarithm of its probability is $L_V(J)=\log p+\log\binom pt$. The unit is a natural logarithm, or nat. This quantity is also an ideal description length. In information theory the Kraft inequality says that a family of prefix code lengths must satisfy a budget \citep{kraft,it}. In our units the relevant budget is $\sum_J e^{-L_V(J)}\leq1$. Our chosen probabilities give equality by construction. We only need the probability identity and never transmit a code.
+
+A fixed list does not incur this search charge. For a component allowed to choose both a subset $I$ of $s$ rows and a subset $J$ of $t$ columns, write
+\begin{equation}\label{eq:code}
+ L(I,J)=\mathbf{1}_{U}\left\{\log n+\log\binom ns\right\}
+        +\mathbf{1}_{V}\left\{\log p+\log\binom pt\right\}.
+\end{equation}
+Each indicator equals one if that side is searched for sparsity, zero if dense. The dense side then has only one admissible set. Summing $\exp\{-L(I,J)\}$ over pairs gives one. In Equation~\eqref{eq:cs} this amounts to assigning probability $\alpha \exp\{-L(I,J)\}$ to a false detection on that rectangle. A union bound now covers a search over all rectangles, even overlapping ones. In Equation~\eqref{eq:cp} we use $2L$ as a complexity penalty on the twice-log-likelihood scale. The latter extension is a modelling choice.
+
+To see the possible benefit, consider 96 samples and 960 features without centring. Restrict a direction to 12 features. Searching for their identities costs about 69.2 nats. The gain needed to pass the prediction rule falls from $2{,}401.5$ on the dense matrix to about $372.2$ on the selected submatrix, including the search cost. The analytical detection threshold on that submatrix is $639.1$ at $\alpha=0.05$. Concentrating the signal can therefore help, provided a search actually finds it \citep{cai}. Selecting the sparsity mode itself after comparing outcomes introduces an additional search.
+
+\subsection{Extending an energy calculation to counts}\label{sec:fisher}
+
+For a Poisson model, adding a log fold change of $0.1$ is more consequential for an abundant transcript than for one barely observed. To put changes on a comparable scale we use the \emph{score}, the derivative of the log likelihood, and the \emph{Fisher information}, the expected negative second derivative. With $h'= \dd h/\dd\eta$ evaluated entrywise, these are
+\begin{equation}\label{eq:fisher}
+ G_{ij}=\frac{w_{ij}(Y_{ij}-\mu_{ij})h'(\eta_{ij})}{\phi\mathcal V(\mu_{ij})},
+ \qquad
+ W_{ij}=\frac{w_{ij}h'(\eta_{ij})^2}{\phi\mathcal V(\mu_{ij})}.
+\end{equation}
+For a log link with Poisson counts $G=Y-\mu$ and $W=\mu$. For a logit with one Bernoulli trial $G=Y-\mu$ and $W=\mu(1-\mu)$. The quadratic approximation to the reduction in scaled deviance from an increment $H$ is
+\begin{equation}\label{eq:qgain}
+  2\langle G,H\rangle-\norm{H}_W^2,\qquad
+  \norm{H}_W^2=\sum_{ij}W_{ij}H_{ij}^2 ,
+\end{equation}
+where $\langle G,H\rangle=\sum_{ij}G_{ij}H_{ij}$. If $W_{ij}$ is a product of row and column weights, rescaling the rows and columns turns this into an ordinary least-squares problem. In general it is impossible to apply entrywise weights while preserving all rank-one matrices. Applying the rescaling to an all-ones matrix proves the obstruction immediately. This explains both the usefulness of row and column normalisation \citep{landa} and the need for iterative fitting more generally.
+
+We evaluate the information for the charge at a common nuisance-only reference, $W_0$. Otherwise a binary component could lower its own cost simply by driving fitted probabilities close to zero or one. Given a candidate $uv^\top$, define its energy, row exposures and column exposures by
+\begin{equation}\label{eq:participation}
+ S=\sum_{ij}W_{0,ij}u_i^2v_j^2,\quad
+ a_i^*=\sum_{j\in J}W_{0,ij}v_j^2,\quad b_j^*=\sum_{i\in I}W_{0,ij}u_i^2 .
+\end{equation}
+The exposure of a score measures how much information would be available about it if the loadings were known. When all the information lies in a few rows, counting all rows equally can overstate the freedom of the fit. We measure the fraction of equally informative rows by
+\[
+ r_U=\frac{(\sum_{i\in I}a_i^*)^2}{s\sum_{i\in I}(a_i^*)^2}
+\]
+and use $r_V$ analogously. Equal exposures give one. One informative row gives $1/s$. The formula follows the moment-matching idea of \citet{satt}. It is a measure of concentration, with no claim to give the exact degrees of freedom of a fitted model \citep{df}.
+
+Take nominal dimensions $m,l$ to be the active sizes on sparse sides and the available lengths on dense sides, subtracting design ranks only for dense signed factors. Recalculate $E_0$ with those dimensions. Use
+\begin{equation}\label{eq:adjust}
+ \omega=(1-E_0/S)_+,\quad
+ a=m\{1-\omega(1-r_U)\},\qquad b=l\{1-\omega(1-r_V)\},
+\end{equation}
+where $z_+=\max(0,z)$ and $\omega=0$ at $S=0$. Substitute $a,b$ for $m,l$ in the charges. Below the nominal edge there is no discount. Stronger components gradually receive the adjustment. This prevents a weak direction from earning a discount solely by concentrating on a few unusually weighted cells. Rescaling $u$ by a nonzero constant and dividing $v$ by it changes neither $S$ nor either fraction. Beyond the Gaussian SVD setting, we distinguish $S$ from the actual change in fit. We always evaluate the latter with the observed deviance. The information adjustment is experimental. Appendix~\ref{app:counts} states additional conditions needed to bound a single likelihood scan.
+
+\section{Fitting the model}\label{sec:fit}
+
+\subsection{Choosing the path and the scale}
+
+The function \code{gmf()} uses a spectral path for an unconstrained Gaussian identity model. It computes a partial SVD, expanding the requested number of directions until the next singular value is below the cutoff or a cap is reached. A sparse matrix of measurements can follow this path even when every loading is free. Conversely, sparse loadings constitute a constraint on the model even for a fully observed dense matrix. On large sparse inputs centring and projection can be applied to matrix--vector products. For instance, multiplying a column-centred matrix by a vector $z$ requires $Yz-\ind_n(\bar y^\top z)$, where $\bar y$ holds column means. This avoids storing a dense matrix of differences.
+
+If the Gaussian variance is unknown, the spectral path compares the median singular value of an evenly sampled residual submatrix of at most $384$ by $384$ entries with the median expected under the Marchenko--Pastur noise spectrum \citep{mp,gd}. It adjusts for dimensions removed by projection. A variance estimate from the observed matrix is a plug-in quantity. Correlated errors, a large signal fraction, structured subsampling or prior column standardisation can invalidate a white-noise interpretation. In the general solver a pilot fit provides a Pearson residual estimate of dispersion or a profile estimate of negative binomial size. The scale is held fixed across candidate ranks. Appendix~\ref{app:algorithm} gives details.
+
+\subsection{Searching for an extra pattern}
+
+For counts or constrained factors we use a sequence of small fitting problems. At a fixed rank the problem is nonconvex, so different starts can produce different answers. The main steps are as follows.
+
+\begin{enumerate}
+\item Fit the measured effects and offset. Fix the scale parameters and compute $W_0$. Keep this fit as a candidate, including the possibility of no components.
+\item Propose one new component from the current residual scores. A leading singular direction is a natural starting point. For sparse factors also try directions concentrated on promising features. For nonnegative factors try positive parts and individual data columns as anchors.
+\item Update the proposed scores with the loadings fixed, then reverse roles. With all other terms placed in the offset, each coordinate is a one-parameter GLM. Check the actual deviance for constrained steps and candidate zeros. Revisit the other components and measured effects.
+\item Compare Equation~\eqref{eq:q} for the resulting fit with the previous one. Keep an improvement. Stop when no proposal improves the criterion or the rank cap has been reached. Where applicable, revisit deletions and check the criterion after refitting.
+\end{enumerate}
+
+This cyclic strategy builds on alternating updates in NMF \citep{hals}. It avoids solving a separate dense system of $k$ simultaneous equations for every row and column. A sweep through $k$ components costs order $npk$ arithmetic operations for a dense matrix when per-coordinate work is bounded. Multiple ranks, starts, nuisance updates and sweeps all contribute to total cost. A cap, a failed proposal and a global minimum are distinct stopping outcomes. Users should record the cap, check \code{cap\_reached} and compare starts for unstable fits.
+
+For ordered measurements such as a chromatogram, an eluting compound contributes during a short run of scans. The optional ordered path restricts each nonnegative profile to a window and normalises its spectrum to sum to one. The support search then concerns a position on a grid rather than an arbitrary subset of times. The fit permits overlapping windows, proposes residual peaks and tests whether adjacent candidates can be merged. This changes both the search and its cost. On a log link, additive profiles on the linear predictor would imply multiplicative changes in the mean. The ordered implementation uses the identity link to model additive sources.

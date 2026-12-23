@@ -80,7 +80,7 @@ run_atlas <- function(samples=1:16,spacing=c("regular","ri"),output="runs/atlas"
       if(file.exists(paths[j]))next
       name <- methods[j]
       start <- Sys.time()
-      fit <- bestrankGMF(d$y,poisson("identity"),nonnegative=TRUE,ordered=TRUE,
+      fit <- gmf(d$y,poisson("identity"),nonnegative=TRUE,ordered=TRUE,
              max_rank=1500L,scope=sub("^.*_","",name),ic=sub("_[^_]+$","",name))
       elapsed <- as.numeric(difftime(Sys.time(),start,units="secs"))
       score <- score_case(id,d,fit,elapsed,name)

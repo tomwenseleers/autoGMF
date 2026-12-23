@@ -118,4 +118,51 @@ at <- read_res("atlas_threads")
 stopifnot(nrow(at)==8L, all(at$seconds>0),
           length(unique(subset(at, layout=="regular")$k))==1L,
           length(unique(subset(at, layout=="ri")$k))==1L)
-message("All result checks passed.")
+
+# Recompute the published summaries from the independent validation tables.
+load_result <- function(name) {
+    d <- read.csv(file.path("benchmarks","results",paste0(name,".csv")),
+                  stringsAsFactors=FALSE)
+    stopifnot(nrow(d)>0L,!anyDuplicated(names(d)))
+    d
+}
+close_value <- function(x,y,tol=1e-5) {
+    stopifnot(length(x)==length(y),length(x)>0L,all(is.finite(x)),
+              all(is.finite(y)),all(abs(x-y)<=tol))
+}
+v <- load_result("split_validation")
+stopifnot(nrow(v)==10L, all(table(v$averages,v$strength)==1L),
+          all(v$nrep==400L),all(v$free<=v$known),all(v$known<=v$fitted),
+          all(v$false_known==0L),all(v$false_free==0L),
+          all(v$absent_known>=0 & v$absent_known<=v$nrep),
+          all(v$absent_free>=0 & v$absent_free<=v$absent_known))
+signals <- v[v$strength==5,]
+signals <- signals[order(signals$averages),]
+stopifnot(nrow(signals)==2L,identical(signals$averages,c(1L,16L)))
+close_value(as.vector(as.matrix(signals[,c("fitted","known","free")])),c(82,400,13,376,8,364),0)
+
+folds <- load_result("cancer_lines_folds")
+replicates <- load_result("cancer_lines_splits")
+summary_table <- load_result("cancer_lines_summary")
+stopifnot(nrow(folds)==550L,all(table(folds$rep_id,folds$fold,folds$method)==1L),
+          nrow(replicates)==110L,all(replicates$N==59*3415),
+          nrow(summary_table)==11L,!anyDuplicated(summary_table$method))
+obs <- aggregate(cbind(sse,N)~method+rep_id,folds,sum)
+chk <- merge(obs,replicates,by=c("method","rep_id"))
+stopifnot(nrow(chk)==110L,all(chk$N.x==chk$N.y))
+close_value(chk$sse.x,chk$sse.y)
+null <- replicates[replicates$method=="Mean",]
+r2 <- 1-chk$sse.x/null$sse[match(chk$rep_id,null$rep_id)]
+close_value(chk$r2,r2)
+for (i in seq_len(nrow(summary_table))) {
+    z <- chk[chk$method==summary_table$method[i],]
+    close_value(c(mean(z$r2),min(z$r2),max(z$r2),sqrt(sum(z$sse.x)/sum(z$N.x))),
+                unlist(summary_table[i,c("r2","lowest","highest","rmse")]))
+}
+close_value(summary_table$r2[match(c("Prediction","Support","All","Attenuated"),
+                                   summary_table$method)],
+            c(.24211,.28606,.32083,.23349),5e-5)
+z <- folds[folds$method=="Prediction",]
+close_value(c(median(z$k_prediction),median(z$k_support)),c(8,18))
+stopifnot(nrow(load_result("cancer_lines_scores"))==59L)
+message("Matrix study, rank and validation summaries agree with the archived tables.")

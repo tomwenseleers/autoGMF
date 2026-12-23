@@ -1,4 +1,4 @@
-library(bestrankGMF)
+library(autoGMF)
 source("benchmarks/simulate.R")
 # Out-of-panel SNPs with no direct effects, plus one with a direct effect.
 # This keeps the markers used for ancestry fitting out of the testing panel.
@@ -41,7 +41,7 @@ run_blocks <- function(shard=1L,workers=1L,output="runs"){
       if(method=="batch_only")U <- matrix(0,240,0) else
       if(method=="oracle")U <- d$U[,seq_len(k),drop=FALSE] else
       if(method=="PCA3")U <- svd(qr.resid(qr(d$X),d$train),nu=3,nv=0)$u else {
-        fit <- bestrankGMF(d$train,d$family,X=d$X,Z=d$Z,trials=2,offset=d$offset,max_rank=7L,
+        fit <- gmf(d$train,d$family,X=d$X,Z=d$Z,trials=2,offset=d$offset,max_rank=7L,
                  ic=sub("block_","",method),blocks=if(startsWith(method,"block"))rep(1:18,each=10))
         U <- fit$U
         risk <- mean(d$family$dev.resids(c(d$mu),c(fit$mu),rep(2,length(d$mu))))

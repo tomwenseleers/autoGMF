@@ -1,6 +1,6 @@
 # Figures for the package, website and manuscript. Run from the repository root.
 suppressPackageStartupMessages({
-  library(bestrankGMF)
+  library(autoGMF)
   library(ggplot2)
   library(patchwork)
   library(scales)
@@ -12,8 +12,8 @@ res_path <- function(name) file.path("benchmarks", "results", paste0(name, ".csv
 read_res <- function(name) read.csv(res_path(name), stringsAsFactors = FALSE)
 
 out_dirs <- c(
-  "bestrankGMF/man/figures",
-  "bestrankGMF-paper/source/figures"
+  "autoGMF/man/figures",
+  "autoGMF-paper/source/figures"
 )
 for (d in out_dirs) dir.create(d, recursive = TRUE, showWarnings = FALSE)
 
@@ -31,7 +31,7 @@ save_fig <- function(plot_obj, name, width, height, dpi = 300) {
 INK      <- "#0F2537"
 MUTED    <- "#4A6074"
 GRID     <- "#E5ECF1"
-TEAL     <- "#00798C"   # bestrankGMF prediction / adaptive
+TEAL     <- "#00798C"   # autoGMF prediction / adaptive
 CORAL    <- "#C84B31"   # support / detection
 INDIGO   <- "#3B3F9E"   # simulated null / Sparse PCA
 SLATE    <- "#5E7180"   # Chen-Li / baseline
@@ -68,7 +68,7 @@ theme_tsp <- function(base_size = 10.5) {
 m0 <- 120; l0 <- 120
 E0 <- (sqrt(m0) + sqrt(l0))^2
 S_grid <- seq(E0 * 0.55, E0 * 4.0, length.out = 300)
-gd_val <- bestrankGMF:::gmf_gd_penalty(m0, l0)
+gd_val <- autoGMF:::gmf_gd_penalty(m0, l0)
 cl_val <- max(m0, l0) * log(min(m0, l0))
 
 df_p1 <- rbind(
@@ -120,7 +120,7 @@ p1a <- ggplot(df_p1, aes(x = S / E0, y = C / E0, colour = rule, linetype = rule)
 # Panel B: Threshold scaling across matrix dimension m = l
 ms <- exp(seq(log(40), log(5000), length.out = 200))
 df_p1b <- rbind(
-  data.frame(m = ms, thr = sqrt(vapply(ms, function(x) bestrankGMF:::gmf_gd_penalty(x, x), 0) / ms),
+  data.frame(m = ms, thr = sqrt(vapply(ms, function(x) autoGMF:::gmf_gd_penalty(x, x), 0) / ms),
              rule = "Prediction / Fixed GD"),
   data.frame(m = ms, thr = (2 * sqrt(ms) + sqrt(2 * log(20))) / sqrt(ms),
              rule = "Support analytic (alpha = 0.05)"),
@@ -347,9 +347,9 @@ sc <- read_res("scaling_repeat")
 sc_svd <- sc %>%
   filter(regime %in% c("SVD_dense", "SVD_sparse")) %>%
   mutate(label = recode(method,
-    bestrankGMF = "bestrankGMF dense",
+    autoGMF = "autoGMF dense",
     Full_SVD_GD = "Full SVD + GD threshold",
-    bestrankGMF_sparse = "bestrankGMF sparse (0.5% nnz)"
+    autoGMF_sparse = "autoGMF sparse (0.5% nnz)"
   ))
 
 p3a <- ggplot(sc_svd, aes(x = n, y = seconds, colour = label, shape = label, linetype = label)) +
@@ -360,8 +360,8 @@ p3a <- ggplot(sc_svd, aes(x = n, y = seconds, colour = label, shape = label, lin
   scale_y_log10(breaks = c(0.003, 0.01, 0.03, 0.1, 0.3, 1, 3, 10),
                 labels = function(x) ifelse(x < 1, paste0(round(x * 1000), " ms"), paste0(x, " s"))) +
   scale_colour_manual(values = c(
-    "bestrankGMF dense" = TEAL,
-    "bestrankGMF sparse (0.5% nnz)" = INDIGO,
+    "autoGMF dense" = TEAL,
+    "autoGMF sparse (0.5% nnz)" = INDIGO,
     "Full SVD + GD threshold" = CORAL
   )) +
   scale_linetype_manual(values = c("solid", "solid", "42")) +
@@ -380,7 +380,7 @@ p3a <- ggplot(sc_svd, aes(x = n, y = seconds, colour = label, shape = label, lin
 sc_gmf <- sc %>%
   filter(regime == "GMF_Poisson") %>%
   mutate(label = recode(method,
-    bestrankGMF = "bestrankGMF",
+    autoGMF = "autoGMF",
     sgdGMF_Onatski_AIRWLS = "sgdGMF (Onatski + AIRWLS)",
     sgdGMF_CV3 = "sgdGMF (3-fold CV, k = 1..7)"
   ))
@@ -394,7 +394,7 @@ p3b <- ggplot(sc_gmf, aes(x = entries, y = seconds, colour = label, shape = labe
   scale_y_log10(breaks = c(0.2, 0.5, 1, 2, 5, 10, 30),
                 labels = function(x) paste0(x, " s")) +
   scale_colour_manual(values = c(
-    "bestrankGMF" = TEAL,
+    "autoGMF" = TEAL,
     "sgdGMF (Onatski + AIRWLS)" = GOLD,
     "sgdGMF (3-fold CV, k = 1..7)" = CORAL
   )) +
@@ -415,11 +415,11 @@ sc_nmf <- sc %>%
   filter(regime %in% c("NMF_Euclidean", "NMF_PoissonKL")) %>%
   mutate(label = paste0(regime, "__", method)) %>%
   mutate(label = recode(label,
-    NMF_Euclidean__bestrankGMF = "bestrankGMF Euclidean NMF",
+    NMF_Euclidean__autoGMF = "autoGMF Euclidean NMF",
     NMF_Euclidean__RcppML_CV3 = "RcppML Euclidean (3-rep CV)",
     NMF_Euclidean__NNLM_CV3 = "NNLM Euclidean (3-fold CV)",
     NMF_Euclidean__NMF_pkg_survey = "NMF pkg Lee survey (3 runs)",
-    NMF_PoissonKL__bestrankGMF = "bestrankGMF Poisson-KL NMF",
+    NMF_PoissonKL__autoGMF = "autoGMF Poisson-KL NMF",
     NMF_PoissonKL__NNLM_MKL_CV3 = "NNLM Poisson-KL (3-fold CV)"
   ))
 
@@ -432,8 +432,8 @@ p3c <- ggplot(sc_nmf, aes(x = entries, y = seconds, colour = label, shape = labe
   scale_y_log10(breaks = c(0.1, 0.3, 1, 3, 10, 30), limits = c(0.08, 52),
                 labels = function(x) paste0(x, " s")) +
   scale_colour_manual(values = c(
-    "bestrankGMF Euclidean NMF" = TEAL,
-    "bestrankGMF Poisson-KL NMF" = INDIGO,
+    "autoGMF Euclidean NMF" = TEAL,
+    "autoGMF Poisson-KL NMF" = INDIGO,
     "RcppML Euclidean (3-rep CV)" = "#5DA271",
     "NNLM Euclidean (3-fold CV)" = GOLD,
     "NNLM Poisson-KL (3-fold CV)" = CORAL,
@@ -615,7 +615,7 @@ stopifnot(qr(sw$Y0)$rank == 13L)
 set.seed(890000 + 101 * 101 + 10)
 Y_noisy <- matrix(rbinom(length(sw$Y0), 1, 0.10 + 0.80 * sw$Y0), nrow = 256)
 set.seed(120001)
-sw_fit <- bestrankGMF(Y_noisy, binomial(), nonnegative = TRUE, sparse = TRUE,
+sw_fit <- gmf(Y_noisy, binomial(), nonnegative = TRUE, sparse = TRUE,
                        dispersion = 1, max_rank = 22L, sweeps = 5L, cycles = 3L)
 masks <- sw_fit$V > 0
 masks[truth$trunk, ] <- FALSE

@@ -1,13 +1,13 @@
 # Counterfactual reruns on a fresh panel. Reuse the installed functions in
 # a private environment, varying only the two effective dimensions.
-library(bestrankGMF)
+library(autoGMF)
 source("benchmarks/simulate.R")
 variant <- function(how){
-  if(how=="adaptive")return(bestrankGMF)
-  en <- new.env(parent=asNamespace("bestrankGMF"))
-  for(nm in c("bestrankGMF",".search",".state",".nuisance",".intercept",
+  if(how=="adaptive")return(gmf)
+  en <- new.env(parent=asNamespace("autoGMF"))
+  for(nm in c("gmf",".search",".state",".nuisance",".intercept",
               ".birth",".refit",".prune",".null",".adaptive",".estimate")){
-    f <- get(nm,envir=asNamespace("bestrankGMF"))
+    f <- get(nm,envir=asNamespace("autoGMF"))
     environment(f) <- en
     en[[nm]] <- f
   }
@@ -17,9 +17,9 @@ variant <- function(how){
       rows <- rows*fraction_rows
       columns <- columns*fraction_columns
     }
-    bestrankGMF::component_price(rows,columns,strength,ic,1,1,code,alpha)
+    autoGMF::component_price(rows,columns,strength,ic,1,1,code,alpha)
   }
-  en$bestrankGMF
+  en$gmf
 }
 ablation <- function(shard=1L,workers=1L,output="runs"){
   jobs <- expand.grid(heterogeneity=c("standard","wide"),amp=c(.55,0,1),

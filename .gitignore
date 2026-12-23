@@ -13,7 +13,7 @@ cache/
 inputs/
 *.RData
 *.zip
-!bestrankGMF-paper/bestrankGMF-LaTeX.zip
+!autoGMF-paper/autoGMF-LaTeX.zip
 .DS_Store
 */inst/doc/
 */Meta/
@@ -25,4 +25,4 @@ inputs/
 *.bbl
 *.synctex.gz
 sandbox/
-bestrankGMF-paper/artifacts/
+*-paper/artifacts/
