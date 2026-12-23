@@ -1,5 +1,6 @@
 # autoGMF 0.3.0
 
+* Count likelihood bounds now allow for rounding in the score near separation. A binomial group without a finite fitted logit can use the conservative saturated bound even when the computed score rounds to zero.
 * `null = "subspace"` allows free amplitudes and nuisance covariates in log-Poisson, logit-binomial and log-negative-binomial deletion tests. `method` reports a conservative fallback if the likelihood cannot be certified. Response standardisation now allows a separate Gaussian validation variance per column.
 * Added a molecular profile benchmark, entry masking examples and an independent Gaussian rank experiment. The paper separates prediction, support selection and tests of specified nulls.
 * Renamed `bestrankGMF` to `autoGMF`. Use `gmf()` to fit a model. The previous fitter name remains available as an alias.

@@ -103,6 +103,12 @@ The two nonzero signal intensities share latent factors within each seed. The tw
 The `sgdGMF` comparisons use `sgdgmf.rank` with `type.reg = "glm"`, then `sgdgmf.fit` with AIRWLS and at most 50 iterations when the selected count lies in 1–7. Outside this interval the selected number is reported unchanged and model risk is missing. All 60 OHT ranks were outside the interval. Its risks are absent. An estimated common size and an omission of both nuisance designs are separate controls. For negative-binomial risk use the exact mean-to-mean formula in `simulate.R`. All log scores use natural logarithms.
 
 
+## When the optimisation budget changes the answer
+
+Repeating the effective-dimension experiment with version 0.3.0 on Windows gave the archived counts in 431 of 432 fits. The exception was the adaptive prediction fit at seed 105, standard depth variation and amplitude 0.55. The data were generated with three components. With six sweeps, the C++ routine kept two on one, two and four threads, while the R routine kept one. The second component reduced the compiled criterion by about 0.17 on a scale of 40,060. In R it increased the criterion by about 0.23. The negative-binomial C++ routine can take an observed-curvature Newton step and the R routine uses Fisher scoring. Their finite optimisation paths can differ. At 12 and 24 sweeps both kept two.
+
+Run [the sensitivity check](ablation_sensitivity.R) with `Rscript --vanilla benchmarks/ablation_sensitivity.R`. It writes a separate table to `runs/results/`. The case was selected after comparing the runs. It illustrates numerical sensitivity near a tie. The original ablation table and exact-recovery counts are retained.
+
 ## Building the documentation
 
 Use `Rscript --vanilla tools/build_site.R` from the repository root with `pkgdown` and the current package installed. This regenerates `docs/`, including the validation vignette, repository links and reference redirects.
