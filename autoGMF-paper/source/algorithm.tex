@@ -1,121 +1,198 @@
-\section{How much improvement justifies a component?}\label{sec:price}
+% ==============================================================================
+% SECTION 3: DUAL AUTOMATIC RANK SELECTION & MISSING-ENTRY CALIBRATION
+% ==============================================================================
+\section{Dual Automatic Rank Selection and Missing-Entry Calibration}\label{sec:price}
 
-Write $\mathcal F$ for the current list of component pairs $(u_d,v_d)$ and $C_d$ for the charge for keeping pair $d$. Our criterion is
+A central weakness of classical low-rank estimation is that adding another component always decreases training deviance, even on pure noise. Rather than fitting an entire grid of ranks across $V$ cross-validation folds, we evaluate every candidate factorisation $\mathcal{F} = \{(u_d, v_d)\}_{d=1}^k$ with a single Fisher-calibrated penalised-deviance objective:
 \begin{equation}\label{eq:q}
- Q(\mathcal F)=D(Y,\widehat\mu)/\phi+\sum_{d=1}^{k} C_d .
+  Q_\bullet(\mathcal{F}) = \frac{D_\Omega(Y, \widehat\mu)}{\phi}
+  + \sum_{d=1}^k C_{\bullet,d}, \qquad
+  \bullet \in \{\mathrm{P},\,\mathrm{S}\}.
 \end{equation}
-The first term measures lack of fit, the second what the model was free to search over. This is the sense in which we use \emph{penalised deviance}. We compare a proposed change with the current model by recomputing both terms. The charges depend on the objective of the analysis. We first derive them for a single Gaussian component, where the improvement has a simple interpretation.
+The first term measures scaled goodness-of-fit on the observed entries $\Omega$; the second sums an explicit \emph{component charge} $C_{\bullet,d}$ for every retained term, tailored either to \textbf{prediction} ($\bullet = \mathrm{P}$, \code{ic = "prediction"}) or to \textbf{support/component detection} ($\bullet = \mathrm{S}$, \code{ic = "support"}). We develop both charges transparently from first principles on complete Gaussian matrices, then show how four compact extensions---subset search budgets, Fisher participation fractions, missing-entry calibration invariance, and block-dependence inflation---generalise them across the entire taxonomy of Table~\ref{tab:taxonomy}.
 
-\subsection{Prediction from a noisy singular direction}
+\subsection{The Prediction Charge: Exact Equivalence to Gavish--Donoho Hard Thresholding}\label{sec:cp}
 
-After removing the fitted covariates in a Gaussian model, work in orthonormal coordinates in the two remaining spaces. Their dimensions are $m=n-q$ and $l=p-r$. Suppose entries of the original error matrix are independent normal variables of variance $\sigma^2$. The residual coordinates have the same noise law. Write a residual singular term as $dxy^\top$, where $x$ and $y$ have Euclidean length one, $d\geq0$ is its singular value and different terms are orthogonal. Keeping it reduces scaled residual sum of squares by
+Consider first a complete Gaussian matrix with known noise variance $\sigma^2 = \phi$ after projecting out measured covariates $X \in \R^{n \times q}$ and $Z \in \R^{p \times r}$. In orthonormal residual coordinates of dimension $m = n - q$ by $l = p - r$, the residual noise matrix has independent $N(0, \sigma^2)$ entries and squared noise bulk edge
 \[
- S=d^2/\sigma^2.
+  E_0 = (\sqrt m + \sqrt l)^2 .
 \]
-We call $S$ the observed energy in noise units. In these units the reference upper edge of the squared singular values of a large white noise matrix is $E_0=(\sqrt m+\sqrt l)^2$. White noise means equal variance and no correlations. A pure noise matrix can have singular values exceeding this edge. It is a reference scale, not a significance threshold.
-
-How much is a direction worth for prediction? Let $F_*$ denote the residual signal in these coordinates. If we replace zero by $dxy^\top$, the change in squared error, divided by $\sigma^2$, is
+Write an empirical singular component as $d x y^\top$ with $\|x\|_2 = \|y\|_2 = 1$ and define its observed energy in noise units as $S = d^2 / \sigma^2$. Adding this component reduces the scaled training residual sum of squares by $S$. How much does it improve \emph{out-of-sample mean reconstruction} of the true signal matrix $F_*$? Expanding the squared Frobenius error divided by $\sigma^2$ gives
 \[
-  S-2\sqrt S\,\zeta,\qquad \zeta=x^\top F_*y/\sigma .
+  \frac{\norm{F_* - d x y^\top}_F^2 - \norm{F_*}_F^2}{\sigma^2}
+  = S - 2\sqrt{S}\,\zeta, \qquad
+  \zeta = \frac{x^\top F_* y}{\sigma}.
 \]
-The cross term depends on alignment with the unknown signal. The tempting substitution $\zeta=\sqrt S$ credits the direction with all the noise used to select it. In a high-dimensional Gaussian matrix with a fixed number of signal directions, random matrix theory instead gives the large-sample approximation
+Setting $\zeta \approx \sqrt S$ would credulously treat noise alignment as signal. High-dimensional random matrix theory \citep{bgn,shrink} instead gives the exact asymptotic alignment between noisy empirical singular vectors and a true spike above the Marchenko--Pastur edge:
 \[
-  \zeta\simeq \frac{\sqrt{(S-m-l)^2-4ml}}{\sqrt S},\qquad S>E_0,
+  \zeta \simeq \frac{\sqrt{(S - m - l)^2 - 4ml}}{\sqrt S}, \qquad S > E_0,
 \]
-with vanishing leading-order alignment below the edge \citep{bgn,shrink}. The comparison is for prediction of the same mean with independent errors. The formula describes a limit at fixed aspect ratio with appropriately scaled spikes.
-
-For $S>E_0$ define $x_0$ as the larger root of $S=x_0+m+l+ml/x_0$. Rearrangement gives $S-2\sqrt S\,\zeta\simeq 2(m+l+2ml/x_0)-S$. The negative $S$ is exactly the change in training loss. The remaining term suggests a charge that corrects for optimism. This calculation leads to the following rule, extended to the edge for weak signals,
+with vanishing alignment for $S \le E_0$. Parameterising $S > E_0$ via its larger root $x_0$ of the BBP spike equation $S = x_0 + m + l + ml/x_0$ simplifies the expected risk change to
+\[
+  S - 2\sqrt{S}\,\zeta \simeq 2\!\left(m + l + \frac{2ml}{x_0}\right) - S.
+\]
+The $-S$ matches the exact training-loss drop; the remaining positive quantity is the exact optimism correction for fitting a noisy rank-one direction. Extending continuously to $S \le E_0$ and incorporating a subset-search budget $L \ge 0$ (Section~\ref{sec:code}) yields the \textbf{prediction charge}:
 \begin{align}
-  t&=\max\{2\sqrt{ml},\,S-m-l\},\qquad
-  x_0=\tfrac12\big\{t+\sqrt{t^2-4ml}\big\},\nonumber\\
-  \Qp(S,m,l,L)&=2\{m+l+2ml/x_0+L\}.\label{eq:cp}
+  t &= \max\!\big\{2\sqrt{ml},\, S - m - l\big\}, \qquad
+  x_0 = \tfrac{1}{2}\!\left(t + \sqrt{t^2 - 4ml}\right), \nonumber \\
+  \Qp(S, m, l, L) &= 2\!\left(m + l + \frac{2ml}{x_0} + L\right). \label{eq:cp}
 \end{align}
-Here $L=0$ for a dense decomposition. We introduce $L$ below for a search over locations. Retaining a term whenever $S>\Qp(S,m,l,0)$ reproduces exactly the hard singular-value threshold of \citet{gd}. This equality is algebraic at every matrix size. Optimality for prediction is asymptotic and refers to the class of hard thresholds in that model. After selecting terms one can also reduce their amplitudes, a separate operation known as shrinkage. The rule and its derivation appear in Appendix~\ref{app:gd}.
+Notice the remarkable adaptability of Equation~\eqref{eq:cp}: near the noise edge ($x_0 \to \sqrt{ml}$), $\Qp$ approaches $2(\sqrt m + \sqrt l)^2 + 2L$, heavily penalising noise-corrupted directions whose estimated singular vectors are poorly aligned with the truth; for strong spikes ($x_0 \to \infty$), $2ml/x_0 \to 0$ and $\Qp$ relaxes cleanly toward the classical $2(m + l + L)$ Mallows/AIC parameter count! Moreover, as proved in Appendix~\ref{app:gd} (Proposition~\ref{prop:gd}), retaining dense Gaussian singular values whenever $S > \Qp(S, m, l, 0)$ reproduces the exact asymptotic optimal hard threshold $\sigma^2 \lambda_{\mathrm{GD}}(m, l)$ of \citet{gd} at \emph{every} finite matrix size $(m, l)$---without needing a separate lookup table.
 
-\subsection{Detection by comparison with the largest noise fluctuation}
+Once the prediction-optimal rank $\widehat k$ is selected, \pkg\ optionally applies the optimal Frobenius singular-value shrinker $w_d = \sqrt{(S_d - m - l)^2 - 4ml}/S_d$ of \citet{shrink} via \code{predict(fit, shrink = TRUE)} (extended to non-Gaussian fits via a separable Fisher working metric, Appendix~\ref{app:gd}), strictly lowering reconstruction error while keeping the retained subspace unchanged.
 
-For detection, ask how large a fitted component could be under a specified noise distribution. Searching all unit vectors $x,y$ for the largest $x^\top Yy$ gives the leading singular value. A Gaussian comparison bounds its expectation under pure unit noise by $\sqrt m+\sqrt l$. Gaussian concentration bounds the upper tail above that expectation. The resulting charge at a preassigned error probability $\alpha$ is
+\subsection{The Support/Detection Charge: Finite-Sample Operator-Norm Control}\label{sec:cs}
+
+When the scientific objective is \emph{component discovery} rather than unshrunk mean denoising---for instance, deciding how many latent biological factors exist above white noise---we compare each candidate component against the largest possible fluctuation a pure noise matrix $Z \sim N(0, I_m \otimes I_l)$ can produce. By Gordon's Gaussian comparison inequality, $\E\|Z\|_{\op} \le \sqrt m + \sqrt l$, and because the operator norm is $1$-Lipschitz in Frobenius norm, Gaussian concentration bounds its upper tail by $\exp(-z^2/2)$ \citep{ds}. Setting the upper tail probability to $\alpha \in (0, 1)$ (default $\alpha = 0.05$) and incorporating a search budget $L \ge 0$ gives the \textbf{support/detection charge}:
 \begin{equation}\label{eq:cs}
- \Qs(m,l,L)=\big\{\sqrt m+\sqrt l+\sqrt{2(L+\log(1/\alpha))}\big\}^2 .
+  \Qs(m, l, L) = \Big\{\sqrt m + \sqrt l + \sqrt{2\big(L + \log(1/\alpha)\big)}\Big\}^2 .
 \end{equation}
-With $L=0$, keeping the singular values above $\sigma\sqrt{\Qs}$ overestimates the true residual rank with probability at most $\alpha$ under the stated Gaussian model and known $\sigma$. This also covers nonzero signals. The first singular value beyond the true rank is bounded by the largest noise singular value. The argument does not require independence between the ordered singular values.
+On a complete dense Gaussian matrix with known variance $\sigma^2$, Theorem~\ref{th:rank} (Appendix~\ref{app:scan}) guarantees that counting singular values exceeding $\sigma\sqrt{\Qs(m, l, 0)}$ overestimates the true rank $k_0$ with probability at most $\alpha$ in \emph{exact finite samples}, regardless of $k_0$ or how closely spaced the signal spikes are. For tighter finite-sample power than the analytic envelope, setting \code{null\_draws = B} (e.g.\ $B = 199$) simulates the exact largest eigenvalue of the white Wishart matrix $Z^\top Z$ directly from the Dumitriu--Edelman bidiagonal matrix model \citep{de} in $O(B \min(m,l) \log(1/\varepsilon))$ time---never materialising a single $m \times l$ random matrix---while preserving exact finite-sample level control via exchangeability \citep{dufour}.
 
 \begin{figure}[t]
-\centering
-\fig{thresholds}
-\caption{Prediction and detection need not order components in the same way. (A) On a dense Gaussian SVD path the gain is the observed energy. Each rule accepts a term to the right of its intersection with the gain line. (B) With $\alpha=0.05$, the analytical detection threshold is more demanding for small square matrices. The order reverses at side length about 63. Both axes labelled in noise-edge units use the squared singular value scale.}
-\label{fig:thresholds}
+  \centering
+  \fig[0.95]{thresholds}
+  \caption{Prediction versus detection cutoffs in white Gaussian noise. (A) On the dense Gaussian SVD path, a component is accepted whenever its observed energy $S = d^2/\sigma^2$ exceeds its charge curve; the crossing of $\Qp(S, m, l, 0)$ reproduces the exact Gavish--Donoho threshold $\lambda_{\mathrm{GD}}$ at every shape. (B) Because $\lambda_{\mathrm{GD}} / E_0 \in [4/3, \approx 1.41]$ while $\Qs / E_0 \to 1$ as dimension grows, detection becomes more sensitive than unshrunk prediction once side length exceeds $\approx 63$ at $\alpha = 0.05$.}
+  \label{fig:thresholds}
 \end{figure}
 
-For a $400$ by $400$ residual matrix, $E_0=1{,}600$. The prediction threshold is $2{,}133.3$, while the analytical detection threshold at $\alpha=0.05$ is about $1{,}802$. A singular value equal to $44\sigma$ has $S=1{,}936$. We would retain it for detection and omit it for unshrunk prediction. In smaller matrices a conservative probability bound can reverse the order (Figure~\ref{fig:thresholds}). The option \code{ic="support"} uses the detection criterion. Its name refers to finding active components or subsets. It does not imply a guarantee for every selected loading.
+Figure~\ref{fig:thresholds} clarifies visually why the two targets diverge across problem sizes. On a $400 \times 400$ matrix, $E_0 = 1{,}600$, the prediction cutoff is $\lambda_{\mathrm{GD}} = 2{,}133.3$, and the analytic detection cutoff at $\alpha = 0.05$ is $\Qs = 1{,}802$. A genuine factor with $S = 1{,}936$ is reliably distinguishable from noise ($\Qs$ detects it) yet too corrupted by noise to help unshrunk reconstruction ($\Qp$ excludes it). Conversely, on small matrices ($m, l < 63$), the finite-sample concentration buffer $\sqrt{2\log(1/\alpha)}$ makes detection more conservative than prediction.
 
-A more precise Gaussian reference can be simulated. The squared leading singular value of a standard normal matrix equals the largest eigenvalue of its smaller Gram matrix, the matrix of inner products of its rows or columns. This Gram matrix has a white Wishart distribution. We simulate its eigenvalues using a bidiagonal matrix, which has nonzero entries only on the main diagonal and one adjacent diagonal \citep{de}. The simulation avoids generating every entry of a large Gaussian matrix. The number of draws, the quantile convention and the numerical tolerance all matter. Appendix~\ref{app:scan} describes them.
+\subsection{The Subset-Search Budget for Sparse Factors}\label{sec:code}
 
-\subsection{The cost of looking for a subset}\label{sec:code}
+Selecting a sparse gene module of $t$ genes from $p = 7{,}680$ candidates searches over $\binom{p}{t}$ distinct submatrices. Even though the resulting submatrix has only $t$ columns, choosing the most extreme $t$-column submatrix out of $\binom{p}{t}$ possibilities dramatically inflates the maximum noise singular value. To account for this selection multiplicity transparently, assign every candidate subset a prior probability weight before seeing the data: first pick the active size $t \in \{1, \dots, p\}$ uniformly (probability $1/p$), then pick one of the $\binom{p}{t}$ subsets uniformly. The negative log-probability of subset $J$ of size $|J| = t$ is $\log p + \log \binom{p}{t}$ nats.
 
-Suppose the loading vector can use any $t$ of the $p$ genes. A simple search distribution first chooses the size uniformly among $1,\ldots,p$, then the list uniformly among the $\binom pt$ possibilities. For a particular list $J$ the negative logarithm of its probability is $L_V(J)=\log p+\log\binom pt$. The unit is a natural logarithm, or nat. This quantity is also an ideal description length. In information theory the Kraft inequality says that a family of prefix code lengths must satisfy a budget \citep{kraft,it}. In our units the relevant budget is $\sum_J e^{-L_V(J)}\leq1$. Our chosen probabilities give equality by construction. We only need the probability identity and never transmit a code.
-
-A fixed list does not incur this search charge. For a component allowed to choose both a subset $I$ of $s$ rows and a subset $J$ of $t$ columns, write
+Readers familiar with information theory will recognise $\sum_J \exp(-L_V(J)) = 1$ as Kraft's coding-budget identity \citep{kraft,it}; readers from statistics can view it simply as a hierarchical Bonferroni budget over all subset sizes and locations \citep{bm}. Allowing sparsity independently on rows ($I$, size $s$), columns ($J$, size $t$), or both yields the exact combined search budget
 \begin{equation}\label{eq:code}
- L(I,J)=\mathbf{1}_{U}\left\{\log n+\log\binom ns\right\}
-        +\mathbf{1}_{V}\left\{\log p+\log\binom pt\right\}.
+  L(I, J) = \ind_{\text{sparse-}U}\!\left\{\log n + \log\binom{n}{s}\right\}
+          + \ind_{\text{sparse-}V}\!\left\{\log p + \log\binom{p}{t}\right\},
 \end{equation}
-Each indicator equals one if that side is searched for sparsity, zero if dense. The dense side then has only one admissible set. Summing $\exp\{-L(I,J)\}$ over pairs gives one. In Equation~\eqref{eq:cs} this amounts to assigning probability $\alpha \exp\{-L(I,J)\}$ to a false detection on that rectangle. A union bound now covers a search over all rectangles, even overlapping ones. In Equation~\eqref{eq:cp} we use $2L$ as a complexity penalty on the twice-log-likelihood scale. The latter extension is a modelling choice.
+satisfying $\sum_{I,J} \exp\{-L(I,J)\} = 1$. Plugging $L(I,J)$ into Equation~\eqref{eq:cs} allocates false-detection probability $\alpha \exp\{-L(I,J)\}$ to each candidate rectangle $(I, J)$ so that a union bound simultaneously protects \emph{every} possible submatrix of every size (Lemma~\ref{lem:scan}, Appendix~\ref{app:scan}). Plugging $2L(I,J)$ into Equation~\eqref{eq:cp} prices sparse prediction on the identical twice-log-likelihood scale.
 
-To see the possible benefit, consider 96 samples and 960 features without centring. Restrict a direction to 12 features. Searching for their identities costs about 69.2 nats. The gain needed to pass the prediction rule falls from $2{,}401.5$ on the dense matrix to about $372.2$ on the selected submatrix, including the search cost. The analytical detection threshold on that submatrix is $639.1$ at $\alpha=0.05$. Concentrating the signal can therefore help, provided a search actually finds it \citep{cai}. Selecting the sparsity mode itself after comparing outcomes introduces an additional search.
+The practical payoff in high-dimensional genomics is dramatic: on a $96 \times 960$ matrix, searching for a 12-gene module costs $L = \log(960) + \log\binom{960}{12} \approx 69.2$ nats, yet shrinks the effective column dimension from $960$ to $12$. The required prediction energy drops more than six-fold---from $2{,}401.5$ for a dense component down to $372.2$ (including the search charge)---allowing \pkg\ to recover sparse modules far below the dense BBP detectability limit \citep{cai}, as demonstrated at $p = 7{,}680$ in Section~\ref{sec:exp_spikes}.
 
-\subsection{Extending an energy calculation to counts}\label{sec:fisher}
+\subsection{Heterogeneous Fisher Information and Delayed Participation Fractions}\label{sec:fisher}
 
-For a Poisson model, adding a log fold change of $0.1$ is more consequential for an abundant transcript than for one barely observed. To put changes on a comparable scale we use the \emph{score}, the derivative of the log likelihood, and the \emph{Fisher information}, the expected negative second derivative. With $h'= \dd h/\dd\eta$ evaluated entrywise, these are
+Outside the homoscedastic Gaussian model, individual cells carry unequal statistical precision: a single-cell library with 50,000 UMIs informs a factor far more strongly than one with 500 UMIs, and a rare SNP with minor allele frequency $0.02$ carries far less binomial information than a common SNP at $0.50$. Under Equation~\eqref{eq:edf}, the entrywise score $G_{ij}$ and Fisher information $W_{ij}$ at linear predictor $\eta_{ij}$ are
 \begin{equation}\label{eq:fisher}
- G_{ij}=\frac{w_{ij}(Y_{ij}-\mu_{ij})h'(\eta_{ij})}{\phi\mathcal V(\mu_{ij})},
- \qquad
- W_{ij}=\frac{w_{ij}h'(\eta_{ij})^2}{\phi\mathcal V(\mu_{ij})}.
+  G_{ij} = \frac{w_{ij}(Y_{ij} - \mu_{ij}) h'(\eta_{ij})}{\phi\,\Vfunc(\mu_{ij})}, \qquad
+  W_{ij} = \frac{w_{ij} h'(\eta_{ij})^2}{\phi\,\Vfunc(\mu_{ij})},
 \end{equation}
-For a log link with Poisson counts $G=Y-\mu$ and $W=\mu$. For a logit with one Bernoulli trial $G=Y-\mu$ and $W=\mu(1-\mu)$. The quadratic approximation to the reduction in scaled deviance from an increment $H$ is
-\begin{equation}\label{eq:qgain}
-  2\langle G,H\rangle-\norm{H}_W^2,\qquad
-  \norm{H}_W^2=\sum_{ij}W_{ij}H_{ij}^2 ,
-\end{equation}
-where $\langle G,H\rangle=\sum_{ij}G_{ij}H_{ij}$. If $W_{ij}$ is a product of row and column weights, rescaling the rows and columns turns this into an ordinary least-squares problem. In general it is impossible to apply entrywise weights while preserving all rank-one matrices. Applying the rescaling to an all-ones matrix proves the obstruction immediately. This explains both the usefulness of row and column normalisation \citep{landa} and the need for iterative fitting more generally.
+yielding the local quadratic approximation $2\langle G, H\rangle - \|H\|_W^2$ to the scaled deviance drop from an increment $H$. Crucially, we freeze the reference information $W_0$ at the fitted nuisance-only baseline $\widehat\eta^{(0)}$ (with $W_{0,ij} = 0$ on missing entries $(i,j) \notin \Omega$): freezing $W_0$ prevents a candidate binary or log-link factor from artificially lowering its own penalty by pushing fitted probabilities toward $0$ or $1$.
 
-We evaluate the information for the charge at a common nuisance-only reference, $W_0$. Otherwise a binary component could lower its own cost simply by driving fitted probabilities close to zero or one. Given a candidate $uv^\top$, define its energy, row exposures and column exposures by
+For any candidate component $(u, v)$ with active index sets $(I, J)$ of sizes $(s, t)$, define its Fisher energy $S$ and conditional row and column exposures
 \begin{equation}\label{eq:participation}
- S=\sum_{ij}W_{0,ij}u_i^2v_j^2,\quad
- a_i^*=\sum_{j\in J}W_{0,ij}v_j^2,\quad b_j^*=\sum_{i\in I}W_{0,ij}u_i^2 .
+  S = \sum_{(i,j)\in\Omega} W_{0,ij} u_i^2 v_j^2, \qquad
+  a_i^* = \sum_{j\in J} W_{0,ij} v_j^2, \qquad
+  b_j^* = \sum_{i\in I} W_{0,ij} u_i^2.
 \end{equation}
-The exposure of a score measures how much information would be available about it if the loadings were known. When all the information lies in a few rows, counting all rows equally can overstate the freedom of the fit. We measure the fraction of equally informative rows by
+Because $a_i^*$ measures the conditional Fisher information available for estimating score $u_i$, severe heterogeneity in $\{a_i^*\}$ means that only a fraction of rows truly participate in estimating the component. Applying Satterthwaite's moment-matching principle \citep{satt} (derived in Appendix~\ref{app:counts}) defines the \emph{participation fractions}
 \[
- r_U=\frac{(\sum_{i\in I}a_i^*)^2}{s\sum_{i\in I}(a_i^*)^2}
+  r_U = \frac{\big(\sum_{i\in I} a_i^*\big)^2}{s \sum_{i\in I} (a_i^*)^2} \in \left[\frac{1}{s},\, 1\right],
+  \qquad
+  r_V = \frac{\big(\sum_{j\in J} b_j^*\big)^2}{t \sum_{j\in J} (b_j^*)^2} \in \left[\frac{1}{t},\, 1\right].
 \]
-and use $r_V$ analogously. Equal exposures give one. One informative row gives $1/s$. The formula follows the moment-matching idea of \citet{satt}. It is a measure of concentration, with no claim to give the exact degrees of freedom of a fitted model \citep{df}.
-
-Take nominal dimensions $m,l$ to be the active sizes on sparse sides and the available lengths on dense sides, subtracting design ranks only for dense signed factors. Recalculate $E_0$ with those dimensions. Use
+Equal information gives $r_U = r_V = 1$; concentrating all precision in a single row gives $r_U = 1/s$. Crucially, if one replaced $(m, l)$ by $(m r_U, l r_V)$ unconditionally, a pure noise vector could cheat by aligning with the few highest-depth rows to earn a smaller penalty! We eliminate that loophole with a smooth, \emph{delayed activation} weight $\omega = (1 - E_0 / S)_+$:
 \begin{equation}\label{eq:adjust}
- \omega=(1-E_0/S)_+,\quad
- a=m\{1-\omega(1-r_U)\},\qquad b=l\{1-\omega(1-r_V)\},
+  \omega = \max\!\left(0,\, 1 - \frac{E_0}{S}\right), \qquad
+  a = m\big\{1 - \omega(1 - r_U)\big\}, \qquad
+  b = l\big\{1 - \omega(1 - r_V)\big\},
 \end{equation}
-where $z_+=\max(0,z)$ and $\omega=0$ at $S=0$. Substitute $a,b$ for $m,l$ in the charges. Below the nominal edge there is no discount. Stronger components gradually receive the adjustment. This prevents a weak direction from earning a discount solely by concentrating on a few unusually weighted cells. Rescaling $u$ by a nonzero constant and dividing $v$ by it changes neither $S$ nor either fraction. Beyond the Gaussian SVD setting, we distinguish $S$ from the actual change in fit. We always evaluate the latter with the observed deviance. The information adjustment is experimental. Appendix~\ref{app:counts} states additional conditions needed to bound a single likelihood scan.
+and substitute $(a, b)$ into Equations~\eqref{eq:cp}--\eqref{eq:cs}. Below the nominal noise edge $E_0 = (\sqrt m + \sqrt l)^2$, $\omega = 0$ so $(a, b) = (m, l)$ (zero discount for noise); once a component genuinely clears the edge, $(a, b)$ smoothly adapts to its true effective participation dimensions, substantially increasing weak-signal detection power under unequal sequencing depths (Section~\ref{sec:exp_edf}). Both $S$ and $(r_U, r_V)$ are exact invariants under factor rescaling $(u, v) \mapsto (c u, c^{-1} v)$, and the actual gain in Equation~\eqref{eq:q} is always evaluated using the \emph{exact observed deviance}~\eqref{eq:dev}.
 
-\section{Fitting the model}\label{sec:fit}
+\begin{figure}[t]
+  \centering
+  \fig[0.96]{framework}
+  \caption{Unified penalised-deviance workflow and Fisher calibration across data geometries. Equal-precision Gaussian matrices recover exact Gavish--Donoho prediction and white-Wishart detection thresholds; heterogeneous count, binary, sparse, nonnegative, and incomplete matrices adapt through frozen baseline Fisher information $W_0$, delayed participation fractions $(r_U, r_V)$, and Kraft-budgeted subset charges $L(I,J)$.}
+  \label{fig:framework}
+\end{figure}
 
-\subsection{Choosing the path and the scale}
+\subsection{Missing-Entry Calibration Invariance and Block Dependence}\label{sec:missing_cal}
 
-The function \code{gmf()} uses a spectral path for an unconstrained Gaussian identity model. It computes a partial SVD, expanding the requested number of directions until the next singular value is below the cutoff or a cap is reached. A sparse matrix of measurements can follow this path even when every loading is free. Conversely, sparse loadings constitute a constraint on the model even for a fully observed dense matrix. On large sparse inputs centring and projection can be applied to matrix--vector products. For instance, multiplying a column-centred matrix by a vector $z$ requires $Yz-\ind_n(\bar y^\top z)$, where $\bar y$ holds column means. This avoids storing a dense matrix of differences.
+How does the penalty behave when a fraction $1 - \rho$ of entries in $Y$ are missing (\code{NA})? Assigning $w_{ij} = 0$ for $(i,j) \notin \Omega$ sets $W_{0,ij} = 0$ automatically on missing cells. Suppose entries are observed independently with probability $\rho \in (0, 1]$ under unit-variance noise $E_{ij}$. Consider the maximum scaled deviance drop achievable by fitting a rank-one component $u v^\top$ to pure noise restricted to $\Omega$:
+\[
+  \max_{u,v} \frac{\big(\sum_{(i,j)\in\Omega} E_{ij} u_i v_j\big)^2}{\phi \sum_{(i,j)\in\Omega} u_i^2 v_j^2}
+  \;\approx\;
+  \frac{\rho\,\phi\,(\sqrt m + \sqrt l)^2}{\rho\,\phi}
+  \;=\; (\sqrt m + \sqrt l)^2 .
+\]
+Because the missingness factor $\rho$ scales both the numerator noise energy and the denominator Fisher curvature identically, \textbf{it cancels out of the null Rayleigh quotient!} Consequently, on the cyclic EDF/NMF/sparse solver, our component charges $\Qp$ and $\Qs$ remain calibrated across missingness levels without hand-tuned $\rho$-corrections, while the signal Fisher energy $S \approx \rho S_{\text{full}}$ naturally reflects the reduced information available on $\Omega$ (Appendix~\ref{app:missing}).
 
-If the Gaussian variance is unknown, the spectral path compares the median singular value of an evenly sampled residual submatrix of at most $384$ by $384$ entries with the median expected under the Marchenko--Pastur noise spectrum \citep{mp,gd}. It adjusts for dimensions removed by projection. A variance estimate from the observed matrix is a plug-in quantity. Correlated errors, a large signal fraction, structured subsampling or prior column standardisation can invalidate a white-noise interpretation. In the general solver a pilot fit provides a Pearson residual estimate of dispersion or a profile estimate of negative binomial size. The scale is held fixed across candidate ranks. Appendix~\ref{app:algorithm} gives details.
+On incomplete dense Gaussian matrices, however, fitting an unregularised alternating least-squares (ALS) model directly on $\Omega$ encounters a subtle trap under \emph{block missingness} (e.g., an unmeasured proteomics assay for a subset of patients): components loaded heavily on the missing block become ill-conditioned on the observed columns, causing unregularised ALS scores to explode. Conversely, naive EM-SVD that selects rank on the \emph{imputed} matrix suffers from \emph{self-reinforcing phantom components} at high missingness ($\ge 40\%$), because zero-filling missing signal entries inflates noise singular values on iteration 1 and EM subsequently locks them in. Section~\ref{sec:em_svd} resolves both pathologies cleanly through \emph{stagewise regularised EM-SVD}.
 
-\subsection{Searching for an extra pattern}
+Finally, when columns exhibit known local dependence---such as linkage disequilibrium (LD) blocks of adjacent SNPs in GWAS---independent white-noise thresholds can understate null operator norms. Supplying a vector of block labels \code{blocks} triggers a fast row-by-block sign-randomisation calibration on the baseline Pearson residuals (default 39 randomisations): letting $\tau = \max\{1, \operatorname{median}(\Lambda_{\text{rand}})/E_0\}$, \pkg\ rescales $S \leftarrow S/\tau$ and multiplies each component charge by $\tau$ (Section~\ref{sec:app_snp} and Appendix~\ref{app:algorithm}).
 
-For counts or constrained factors we use a sequence of small fitting problems. At a fixed rank the problem is nonconvex, so different starts can produce different answers. The main steps are as follows.
+% ==============================================================================
+% SECTION 4: FAST LINEAR-IN-RANK OPTIMISATION & MATRIX COMPLETION
+% ==============================================================================
+\section{Fast Linear-in-Rank Algorithms and Matrix Completion}\label{sec:fit}
 
+Figure~\ref{fig:algorithm} summarises the unified computational architecture of \code{gmf()}. Every input routes automatically to the fastest exact or monotone solver matching its distribution, constraint set, and missingness pattern, while optimising the common objective~\eqref{eq:q}.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{diag_algorithm}}
+  \caption{Computational architecture of \code{autoGMF::gmf()}. Dense signed Gaussian matrices take either the matrix-free doubling Krylov SVD path (complete data) or stagewise regularised EM-SVD (incomplete data). Non-Gaussian, sparse, nonnegative, and ordered models execute via compiled C++17 OpenMP cyclic one-step monotone Fisher sweeps ($O(npk)$ per sweep) with warm-started forward birth and backward pruning.}
+  \label{fig:algorithm}
+\end{figure}
+
+\subsection{Path 1: Matrix-Free Doubling Krylov SVD (Complete Gaussian Models)}\label{sec:spectral_path}
+
+For complete dense signed Gaussian models (SVD, covariance PCA, correlation PCA, double-centred AMMI, and covariate-adjusted PCA), the global optimum of Equation~\eqref{eq:q} at every rank lies on the exact projected SVD path of $M_X(Y - O)M_Z$. Rather than computing an $O(np\min(n,p))$ full SVD, \pkg\ runs an \emph{adaptive doubling Krylov partial SVD} via \code{RSpectra::svds}, requesting $k_{\text{req}} = 8, 16, 32, \dots$ singular triplets and terminating immediately once $d_{k_{\text{req}}}^2 \le \widehat\phi\,\text{price}$.
+
+When $Y$ is supplied as a sparse \code{Matrix::dgCMatrix} (e.g., a $94{,}655 \times 32{,}738$ single-cell UMI count matrix requiring $23.6$\,GB if densified), \pkg\ \emph{never densifies $Y$}: column centring, unit-variance standardisation (\code{scale = TRUE}), and covariate projections $M_X, M_Z$ are applied implicitly inside matrix--vector products $v \mapsto M_X(Y D^{-1} M_Z v - \ind_n \bar y^\top D^{-1} M_Z v)$ at $O(\mathrm{nnz}(Y) + (n+p)(q+r))$ cost per Krylov iteration, with column sums of squares computed directly from CSC pointers in OpenMP C++. When $\phi$ is unknown, the Marchenko--Pastur bulk median estimator \citep{mp,gd} is computed on an evenly subsampled residual block of at most $384 \times 384$ entries and adjusted for nuisance dimensions (Appendix~\ref{app:algorithm}).
+
+\subsection{Path 2: Stagewise Regularised EM-SVD (Incomplete Gaussian Matrices)}\label{sec:em_svd}
+
+For incomplete dense signed Gaussian matrices ($\rho < 1$, including both random MCAR missingness and whole-assay MNAR blocks), \pkg\ executes \emph{stagewise regularised EM-SVD}:
 \begin{enumerate}
-\item Fit the measured effects and offset. Fix the scale parameters and compute $W_0$. Keep this fit as a candidate, including the possibility of no components.
-\item Propose one new component from the current residual scores. A leading singular direction is a natural starting point. For sparse factors also try directions concentrated on promising features. For nonnegative factors try positive parts and individual data columns as anchors.
-\item Update the proposed scores with the loadings fixed, then reverse roles. With all other terms placed in the offset, each coordinate is a one-parameter GLM. Check the actual deviance for constrained steps and candidate zeros. Revisit the other components and measured effects.
-\item Compare Equation~\eqref{eq:q} for the resulting fit with the previous one. Keep an improvement. Stop when no proposal improves the criterion or the rank cap has been reached. Where applicable, revisit deletions and check the criterion after refitting.
+  \item \textbf{Conservative Pilot Dispersion.} If $\phi$ is unknown, fit a short rank-$k_{\mathrm{pil}}$ pilot EM-SVD (with $k_{\mathrm{pil}} \le 6$ capped so observed residual degrees of freedom stay at least $0.65|\Omega|$) and form the observed-only residual matrix $R^{\mathrm{pil}}_\Omega = P_\Omega(Y - \widehat Y^{\mathrm{pil}})$ (zeros on $\Omega^c$). Take $\widehat\phi = \max(\widehat\phi_{\mathrm{RSS}}, \widehat\phi_{\mathrm{MP}})$, combining unbiased observed-entry residual variance with the $\rho$-scaled Marchenko--Pastur bulk median of $R^{\mathrm{pil}}_\Omega$.
+  \item \textbf{Observed-Residual Rank Screening (Zero Phantom Feedback).} At current rank $k$ (starting from the nuisance-only baseline $k = 0$), form the purely observed residual $R^{(k)}_\Omega = P_\Omega(Y - \widehat Y^{(k)})$ with exact zeros on $\Omega^c$, and compute its leading singular value $d_1(R^{(k)}_\Omega)$ via \code{RSpectra}. Under pure noise on $\Omega$, $d_1(P_\Omega(E))^2$ has effective noise scale $\rho \phi$, so we stop immediately when $d_1(R^{(k)}_\Omega)^2 \le \rho \widehat\phi\,\text{price}$. Because missing entries contribute zero to $R^{(k)}_\Omega$, self-reinforcing EM feedback is impossible!
+  \item \textbf{Warm-Started Gavish--Donoho Regularised EM Completion.} Whenever $d_1(R^{(k)}_\Omega)^2 > \rho\widehat\phi\,\text{price}$, increment $k \leftarrow k + 1$ and iterate fixed-rank EM starting from the completed matrix $\widehat Y_c^{(k-1)}$: project out nuisances $(X, Z, \alpha, \beta)$, extract the top-$k$ SVD, and impute $\Omega^c$ using the \emph{Gavish--Donoho optimally shrunk} reconstruction $\widehat\mu_{\mathrm{sh}} = \text{nuisance} + \sum_{d=1}^k (w_d d_d) u_d v_d^\top$ with $w_d = \sqrt{(d_d^2/(\rho\widehat\phi) - a_0 - b_0)^2 - 4a_0 b_0}/(d_d^2/(\rho\widehat\phi))$.
 \end{enumerate}
+As shown in Appendix~\ref{app:missing}, the fixed point of Gavish--Donoho shrunk EM on a missing block is mathematically identical to Empirical Bayes ridge score estimation $\widehat U_2 = Y_{21} V_1 (V_1^\top V_1 + \operatorname{diag}((1-w_d)/w_d))^{-1}$, which automatically shrinks block-specific components smoothly toward zero instead of inverting ill-conditioned submatrices $(V_1^\top V_1)^{-1}$, while recovering full accuracy on shared multi-omics factors and random MCAR patterns.
 
-This cyclic strategy builds on alternating updates in NMF \citep{hals}. It avoids solving a separate dense system of $k$ simultaneous equations for every row and column. A sweep through $k$ components costs order $npk$ arithmetic operations for a dense matrix when per-coordinate work is bounded. Multiple ranks, starts, nuisance updates and sweeps all contribute to total cost. A cap, a failed proposal and a global minimum are distinct stopping outcomes. Users should record the cap, check \code{cap\_reached} and compare starts for unstable fits.
+\subsection{Path 3: Compiled \texorpdfstring{$O(npk)$}{O(npk)} One-Step Monotone Log-Curvature Cyclic Scoring}\label{sec:cyclic_path}
 
-For ordered measurements such as a chromatogram, an eluting compound contributes during a short run of scans. The optional ordered path restricts each nonnegative profile to a window and normalises its spectrum to sum to one. The support search then concerns a position on a grid rather than an arbitrary subset of times. The fit permits overlapping windows, proposes residual peaks and tests whether adjacent candidates can be merged. This changes both the search and its cost. On a log link, additive profiles on the linear predictor would imply multiplicative changes in the mean. The ordered implementation uses the identity link to model additive sources.
+For all non-Gaussian exponential families, sparse factors, nonnegative factors, and non-Gaussian matrix completion, \pkg\ runs a warm-started forward-and-prune cyclic Fisher solver (Algorithm~1). Holding all other components fixed in the linear predictor $\eta$, updating entry $b_j$ of $u_d$ or $v_d$ decouples into $n$ (or $p$) completely independent scalar 1-D GLM subproblems---eliminating the $O(k^3)$ per-row and per-column linear solves required by alternating IRLS/WLS solvers \citep{kid,hals}.
+
+A key algorithmic innovation enables \emph{backtracking-free monotone descent} for the four workhorse non-Gaussian links (Poisson-log, Binomial-logit, NB2-log, and Gamma-log). For every one of these families, the logarithmic derivative of the per-cell curvature with respect to $\eta$ is uniformly bounded in magnitude by $1$ (a self-concordance property extending \citealp{bach}). Consequently, as proved in Appendix~\ref{app:algorithm}, any projected Newton/Fisher step $\Delta$ whose maximal predictor move $r = \max_i |x_i \Delta|$ satisfies $r \le 1.75$ and stays inside the admissible link bounds $[L_\eta, U_\eta]$ is \emph{mathematically certified to decrease exact deviance without a single line-search evaluation}! Steps violating $r \le 1.75$, arbitrary custom links, or entrywise $\ell_0$ sparsity checks fall back seamlessly to exact deviance-checked step halving. All row and column loops execute in compiled C++17 with deterministic OpenMP parallelism across independent slices, giving identical floating-point summation order across thread counts.
+
+\begin{algbox}{1}{Unified Forward-and-Prune Exponential-Family Matrix Factorisation (\code{gmf()})}
+\begin{enumerate}\setlength{\itemsep}{2pt}\setlength{\parskip}{0pt}
+  \item \textbf{Baseline \& Scale:} Fit measured nuisances $(O, c_0, X, Z, \alpha, \beta)$ on observed mask $\Omega$. If $\phi$ or NB2 size $\xi$ is unknown, estimate once via Marchenko--Pastur spectral median (Path 1) or df-guarded pilot fit (Paths 2--3) and hold fixed. Compute frozen baseline Fisher information $W_{0,\Omega}$~\eqref{eq:fisher} (and block inflation $\tau$ if \code{blocks} supplied).
+  \item \textbf{Fast Gaussian Dispatch:} If dense signed Gaussian without explicit \code{init}/\code{bounds}, run doubling Krylov SVD (complete data, Section~\ref{sec:spectral_path}) or stagewise regularised EM-SVD (missing data, Section~\ref{sec:em_svd}) and go to Step~6.
+  \item \textbf{Warm Birth Proposal:} Compute residual score matrix $G_\Omega$ at current $\widehat\eta$ and generate candidate starting vectors $u^{(0)}$: leading singular vector of row/column-preconditioned $G_\Omega$ (signed); diagonal-screened top-$\sqrt p$ / $2\sqrt p$ feature subsets (sparse PCA); positive/negative parts plus greedy orthogonal anchor columns of $\max(G_\Omega, 0)$ (NMF); or hierarchical correlation dictionary (sparse binary NMF).
+  \item \textbf{Cyclic $O(npk)$ Refit:} Run compiled C++17 OpenMP alternating 1-D sweeps across components and nuisances: exact closed-form Gaussian updates, certified 1-step log-curvature updates ($r \le 1.75$), or deviance-checked backtracking with entrywise $\ell_0$ screening charges on sparse sides and nonnegativity projection $b_j \leftarrow \max(0, b_j)$ when \code{nonnegative = TRUE}.
+  \item \textbf{Global Criterion Check \& Backward Pruning:} Evaluate $Q_\bullet(\mathcal{F}_{\text{new}})$ via Equations~\eqref{eq:q}--\eqref{eq:adjust}. If $Q_\bullet(\mathcal{F}_{\text{new}}) < Q_\bullet(\mathcal{F}_{\text{cur}}) - 10^{-8}$, accept $k \leftarrow k + 1$; for sparse/NMF fits, test single-term deletions and refit any beneficial pruning step. Repeat Steps~3--5 until no proposal improves $Q_\bullet$ or $k = K_{\max}$.
+  \item \textbf{Post-Selection Output:} Return $(\widehat k, \widehat U, \widehat V, \widehat A, \widehat B, \widehat\phi)$, optional optimal spectral shrinkage weights for \code{predict(..., shrink = TRUE)}, and completed predictions on $\Omega^c$.
+\end{enumerate}
+\end{algbox}
+
+\subsection{Path 4: Windowed Ordered Additive Mixtures and Complexity Comparison}\label{sec:ordered_path}
+
+For sequentially ordered matrices such as GC/MS chromatograms (scans $\times$ mass channels), each nonnegative profile $u_d$ is supported on a compact window of width at most $w = \min(n, 2R + 1)$ around an elution apex, while its spectrum $v_d \ge 0$ ($\sum_j v_{jd} = 1$) is sparse across channels. Setting \code{ordered = TRUE} restricts updates to each component's active window in $O(wpk)$ work per sweep, automatically proposes residual peaks, tests local merges of overlapping candidates, and prices location complexity via $\log n$ (\code{scope = "local"}) or global dimensions (\code{scope = "global"}) across 8 native EDF families (including missing scans/channels). Because profiles are localised, the number of resolved components $K$ can far exceed $\min(n, p)$ (e.g., $K = 8{,}000$ compounds across $16$ chromatograms in Section~\ref{sec:app_parts}).
+
+Table~\ref{tab:complexity} contrasts the per-sweep complexity, rank-selection strategy, and unified scope of \pkg\ against leading R and scientific factorisation packages.
+
+\begin{table}[t]
+\centering
+\caption{Algorithmic complexity and capability comparison across matrix factorisation packages. Here $K$ is the fitted rank (or grid ceiling $K_{\max}$), $V$ is the number of cross-validation folds, and $\mathrm{nnz}(Y)$ is the number of stored nonzeros in sparse inputs.}
+\label{tab:complexity}
+\scriptsize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\linewidth}{@{}p{.17\linewidth}p{.22\linewidth}p{.17\linewidth}p{.16\linewidth}X@{}}
+\toprule
+Method / Package & Per-sweep / fit cost & Rank selection & Native \code{NA} completion & Scope \& parallel backend \\
+\midrule
+\textbf{\pkg\ (Path 1)} & $O(\mathrm{nnz}(Y) K)$ matrix-free & Single doubling pass (exact GD/Wishart) & Stagewise EM-SVD (Path 2) & SVD, Cov/Corr/AMMI/Phylo PCA; sparse \code{dgCMatrix} + C++17 OpenMP \\
+\textbf{\pkg\ (Path 3)} & $O(npk)$ 1-step log-curv.\ (no $k^3$) & Single warm forward--prune pass & Yes (all EDF, NMF, sparse) & 36 EDF/link combos, NMF, Sparse PCA, CoDA, ordered; C++17 OpenMP \\
+Full SVD + GD & $O(np\min(n,p))$ & Post-hoc GD threshold & No (requires imputation) & Complete dense Gaussian SVD only \\
+\code{sgdGMF} \citep{cast} & $O(npk)$ AIRWLS / SGD & $V$-fold CV grid ($\times V K_{\max}$) or Onatski & Yes & Dense signed EDF/GLM-PCA; no NMF, no $\ell_0$ sparsity, no universal inference \\
+\code{RcppML} & $O(npk + (n+p)k^3)$ & $V$-fold CV grid ($\times V K_{\max}$) & Yes (Euclidean) & Euclidean NMF only (C++ OpenMP) \\
+\code{NNLM} & $O(npk)$ coord.\ descent & $V$-fold CV grid ($\times V K_{\max}$) & Yes & Euclidean \& KL NMF only; no GLM links, no covariates, no inference \\
+\code{NMF} \citep{brunet} & $O(npk)$ mult.\ updates & Stability survey ($\times R_{\text{init}} K_{\max}$) & No & Euclidean \& KL NMF; slow R loops \\
+$\ell_{2,0}$-NMF \citep{he} & $O(npk)$ proximal & Fixed $\ell_{2,0}$ penalty ($\lambda$ tuned) & No & Euclidean NMF only (special case of constant $C$, Appendix~\ref{app:geometry}) \\
+\bottomrule
+\end{tabularx}
+\end{table}

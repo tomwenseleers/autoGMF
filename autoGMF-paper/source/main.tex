@@ -2,10 +2,28 @@
 % Official JMLR style, with publication metadata suppressed for this preprint.
 \usepackage{amsmath}
 \usepackage[preprint]{jmlr2e}
-\usepackage{bm,booktabs,tabularx,array,microtype}
-\hypersetup{hidelinks,pdfauthor={Tom Wenseleers},pdftitle={Choosing the Rank of a Generalised Matrix Factorisation for Prediction and Component Detection}}
-\ShortHeadings{Rank Selection for Matrix Factorisation}{Wenseleers}
+\usepackage{bm,booktabs,tabularx,array,microtype,xcolor,multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit,backgrounds,calc}
+
+% Publication palette harmonised across TikZ diagrams and figures
+\definecolor{ink}{HTML}{0F2537}
+\definecolor{muted}{HTML}{4A6074}
+\definecolor{tealink}{HTML}{00798C}
+\definecolor{coralink}{HTML}{C84B31}
+\definecolor{indigoink}{HTML}{3B3F9E}
+\definecolor{greenink}{HTML}{2A9D8F}
+\definecolor{goldink}{HTML}{D98A1A}
+\definecolor{slateink}{HTML}{5E7180}
+
+\hypersetup{
+  hidelinks,
+  pdfauthor={Tom Wenseleers},
+  pdftitle={A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference}
+}
+\ShortHeadings{Unified Exponential-Family Matrix Factorisation}{Wenseleers}
 \firstpageno{1}
+
 \newcommand{\E}{\mathbb E}
 \newcommand{\Prob}{\mathbb P}
 \newcommand{\R}{\mathbb R}
@@ -20,32 +38,62 @@
 \newcommand{\given}{\,\vert\,}
 \newcommand{\code}[1]{\texttt{#1}}
 \newcommand{\pkg}{\texttt{autoGMF}}
+\newcommand{\gtfpkg}{\texttt{autoGTF}}
+\newcommand{\grrrpkg}{\texttt{autoGRRR}}
 \newcommand{\Qp}{C_{\mathrm P}}
 \newcommand{\Qs}{C_{\mathrm S}}
+\newcommand{\Vfunc}{\mathcal{V}}
 \newcommand{\Var}{\operatorname{Var}}
 \newcommand{\dd}{\mathrm d}
 \newcommand{\fig}[2][0.98]{\includegraphics[width=#1\linewidth]{figures/#2}}
+
+% Clean boxed algorithm environment (zero external algorithm2e dependency)
+\newenvironment{algbox}[2]{%
+  \begin{figure}[t]
+  \centering
+  \begin{tikzpicture}
+    \node[rectangle, rounded corners=3pt, draw=ink!70, fill=ink!2, line width=0.65pt,
+          inner sep=8pt, text width=0.955\linewidth] (box) \bgroup
+    {\small\bfseries\color{ink} Algorithm #1: #2}\\[3pt]
+    \color{ink!40}\hrule height 0.5pt\vspace{4pt}\color{black}\small
+}{%
+    \egroup;
+  \end{tikzpicture}
+  \end{figure}
+}
+
 \begin{document}
-\title{Choosing the Rank of a Generalised Matrix Factorisation for Prediction and Component Detection}
+
+\title{A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference}
+
 \author{\name Tom Wenseleers \email tom.wenseleers@kuleuven.be\\
         \addr Laboratory of Socioecology and Social Evolution, Department of Biology\\
         KU Leuven, Naamsestraat 59, 3000 Leuven, Belgium}
+
 \maketitle
+
 \begin{abstract}%
-A gene expression matrix may contain reproducible variation that is too weak to estimate accurately. How many components should we keep? We develop separate criteria for reconstructing a mean matrix and detecting components above noise. Both compare an improvement in fit with a penalty based on the information available about the two factors and the number of possible locations of their nonzero entries. In the Gaussian model the prediction criterion reproduces the optimal asymptotic hard threshold for singular values. A second calibration bounds the probability of overestimating rank in finite samples with known noise variance. For counts and binary observations we distinguish approximations used during fitting from likelihood ratios evaluated on independent data. We show why deleting one component and testing a rank bound answer different questions. In a panel of 59 cancer cell lines, predicting unmeasured genes favoured more components than either automatic criterion selected. In sparse single-cell data, grouping genes changed the apparent dimension substantially. These examples identify which conclusions depend on the observation model and the prediction task. The accompanying R package \pkg\ implements dense, sparse and nonnegative fits.
+Dimension reduction, matrix completion, and latent-pattern discovery sit at the core of modern biology, genomics, ecology, evolutionary comparative analysis, and signal processing. Yet practitioners still navigate a fragmented ecosystem of incompatible methods---principal component analysis (PCA), sparse PCA, biclustering, generalised linear latent-variable models (GLM-PCA), compositional microbiome ordinations, logistic genotype factor models, Bregman nonnegative matrix factorisation (NMF), ordered spectral deconvolution, and low-rank matrix completion---each with its own loss function, ad-hoc preprocessing, and brittle cross-validation grid for choosing the number of components. We show that all of these methods emerge as special cases of a single structured exponential-family matrix factorisation model coupled to one Fisher-information penalised-deviance principle and one warm-started forward-and-prune solver. A key conceptual and statistical contribution is separating two distinct targets that are routinely conflated: \emph{prediction} (optimal mean-matrix reconstruction under Bregman risk, reproducing the exact Gavish--Donoho hard singular-value threshold on Gaussian matrices at every sample size) and \emph{support discovery} (detecting genuine latent components and variable supports above noise with finite-sample white-Wishart or Gordon operator-norm control). Entrywise sparsity is priced via an explicit subset-search budget, heterogeneous sampling precision via delayed Satterthwaite participation fractions, and missing entries via a missing-entry calibration invariance principle paired with stagewise regularised EM-SVD for incomplete Gaussian matrices and masked one-step monotone log-curvature Fisher sweeps for general families. All non-spectral sweeps run in $O(npk)$ operations with deterministic OpenMP parallelism, avoiding cubic factor inversions and cross-validation grids, while sparse Gaussian PCA executes matrix-free on \code{dgCMatrix} inputs. For confirmatory science, split-sample universal inference provides exact finite-sample family-wise error (weighted Bonferroni) and false discovery rate (weighted e-BH) control under composite nulls, distinguishing individual component deletion from global rank bounds. Across 1,680 Gaussian spike experiments, 36 exponential-family/link combinations, 0--60\% matrix completion benchmarks, and high-impact applications---TCGA breast-cancer multi-omics and NCI60 completion, 94,655-cell single-cell RNA-seq atlases, pseudocount-free compositional microbiome ordination, diploid SNP genotype imputation and GWAS ancestry adjustment, incomplete carnivore evolutionary trait imputation and phylogenetic GLS PCA, binary part recovery (via a general product-of-simplices theorem), and 8,000-peak chromatography---the accompanying R/C++17 package \pkg\ matches or outperforms specialised methods while unifying them under one coherent statistical interface.
 \end{abstract}
+
 \begin{keywords}
-matrix factorisation, rank selection, generalised linear models, sparsity, universal inference
+generalised matrix factorisation, automatic rank selection, matrix completion, exponential dispersion families, sparse PCA, nonnegative matrix factorisation, compositional data analysis, universal inference
 \end{keywords}
+
 \input{model}
 \input{algorithm}
 \input{inference}
 \input{experiments}
 \input{applications}
 \input{discussion}
+
+\acks{The author thanks Nicolas Gillis for insightful comments on the algebraic versus nonnegative rank of binary part collections, the distinction between prediction and detection cutoffs, and cross-disciplinary terminology.}
+
 \bibliography{references}
+
 \appendix
 \input{theory}
 \input{extensions}
 \input{validation}
+
 \end{document}

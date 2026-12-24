@@ -7,7 +7,7 @@
   auto <- is.null(offset)
   # Only Poisson deviance is homogeneous of degree one in (y,mu).
   unit <- if(P$id==1L)phi else 1
-  trials <- if(length(P$w)==1L)matrix(as.double(P$w),1,1) else as.matrix(P$w)
+  trials <- if(length(P$w)==1L && (is.null(P$obs) || all(P$obs))) matrix(as.double(P$w),1,1) else as.matrix(P$w)
   storage.mode(trials) <- "double"
   b <- if(auto) matrix(0,n,p) else {
     a <- if(length(offset)==1) matrix(offset,n,p) else as.matrix(offset)

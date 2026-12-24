@@ -38,7 +38,7 @@ Assign weight $q_j/N$ to each one in column $(j,a)$. Every column receives total
 The rectangles must cover every positive entry. At least $\sum_j q_j$ summands are necessary, and assigning one per column suffices. The added columns in the statement are nonnegative linear combinations of the original columns, which gives the same upper bound. Restricting to the original submatrix gives the lower bound.
 \end{proof}
 
-For the four limbs with four positions in Section~\ref{sec:parts}, the ranks are consequently 13 and 16. Let $Y_0$ denote the noiseless image matrix and $\epsilon\in(0,1/2)$ the common probability of flipping a bit. The true foreground probability at an entry is $\epsilon+(1-2\epsilon)Y_{0,ij}$. Its \emph{logit contrast} is the matrix of log odds after subtracting the log odds at a background pixel,
+For the four limbs with four positions in Section~\ref{sec:app_parts}, the ranks are consequently 13 and 16. Let $Y_0$ denote the noiseless image matrix and $\epsilon\in(0,1/2)$ the common probability of flipping a bit. The true foreground probability at an entry is $\epsilon+(1-2\epsilon)Y_{0,ij}$. Its \emph{logit contrast} is the matrix of log odds after subtracting the log odds at a background pixel,
 \[
  F_*=\operatorname{logit}\{\epsilon+(1-2\epsilon)Y_0\}
       -\operatorname{logit}(\epsilon)\ind_n\ind_p^\top

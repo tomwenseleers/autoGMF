@@ -39,6 +39,23 @@ has squared value equal to the gain from fitting row $i$. For a nonnegative scor
 
 For nonnegative exposures $a_i$ with positive sum, the first two moments of $\sum_i a_i Z_i^2$ for independent standard normal $Z_i$ are matched by a scaled chi-squared variable with $(\sum_i a_i)^2/\sum_i a_i^2$ degrees of freedom. This follows by equating the mean and variance. Dividing by the number of entries gives the participation fraction in Section~\ref{sec:fisher}. Writing the denominator in terms of the population coefficient of variation gives $1/(1+\mathrm{CV}^2)$. This calculation concerns candidate penalties only.
 
+\subsection{Missing-entry calibration invariance and regularised EM-SVD}\label{app:missing}
+
+Let $\Omega \subseteq \{1,\dots,n\}\times\{1,\dots,p\}$ be a random observation mask whose indicators $\Omega_{ij} \stackrel{\mathrm{iid}}{\sim} \mathrm{Bernoulli}(\rho)$ are independent of unit-variance white noise $E_{ij}$ (dispersion $\phi = 1$). On the masked observation matrix $P_\Omega(E)$ with entries $\Omega_{ij} E_{ij}$, each entry has mean zero and variance $\rho$. By standard random-matrix concentration \citep{versh}, for large $(n, p)$ with $\rho \gg (\log(n+p))/(n+p)$, the largest squared singular value satisfies $\|P_\Omega(E)\|_{\op}^2 / \{\rho(\sqrt n + \sqrt p)^2\} \to 1$ in probability. Simultaneously, for any fixed unit vectors $u \in \R^n, v \in \R^p$ with bounded coherence ($\|u\|_\infty, \|v\|_\infty = o(1)$), the observed Fisher energy concentrates around $\sum_{(i,j)\in\Omega} u_i^2 v_j^2 = \rho + o_p(1)$. Consequently, the masked null Rayleigh quotient
+\[
+  \frac{\big(\sum_{(i,j)\in\Omega} E_{ij} u_i v_j\big)^2}{\sum_{(i,j)\in\Omega} u_i^2 v_j^2}
+  \;\le\; \frac{\|P_\Omega(E)\|_{\op}^2}{\inf_{(u,v)} \sum_{(i,j)\in\Omega} u_i^2 v_j^2}
+\]
+retains leading-order scale $\rho(\sqrt n + \sqrt p)^2 / \rho = (\sqrt n + \sqrt p)^2$, invariant to $\rho$! Setting $w_{ij} = 0$ on $\Omega^c$ therefore preserves null calibration across missingness rates on the cyclic EDF solver while scaling true signal energy proportionally to $\rho$.
+
+For incomplete dense Gaussian matrices with whole-block missingness, partition $Y = \begin{pmatrix} Y_{11} & Y_{12} \\ Y_{21} & \mathrm{NA} \end{pmatrix}$ and let $V = \begin{pmatrix} V_1 \\ V_2 \end{pmatrix}$ be orthonormal loadings ($V_1^\top V_1 + V_2^\top V_2 = I_k$). Unregularised ALS estimates missing-row scores via $\widehat U_2^{\mathrm{ALS}} = Y_{21} V_1 (V_1^\top V_1)^{-1}$, which diverges whenever a loading column lies predominantly in the missing block ($V_1^\top V_1$ nearly singular). By contrast, let $D_w = \diag(w_1, \dots, w_k)$ ($0 < w_d < 1$) be the Gavish--Donoho shrinkage weights applied during fixed-rank EM-SVD imputation $\widehat Y_{22}^{(t)} = \widehat U_2^{(t)} D_w V_2^\top$. At fixed loadings $V$, the fixed point of $\widehat U_2 = (Y_{21} V_1 + \widehat U_2 D_w V_2^\top V_2)$ satisfies
+\[
+  \widehat U_2 \big\{I_k - D_w(I_k - V_1^\top V_1)\big\} = Y_{21} V_1
+  \;\Longleftrightarrow\;
+  \widehat U_2 D_w = Y_{21} V_1 \Big\{V_1^\top V_1 + \diag\!\Big(\frac{1 - w_d}{w_d}\Big)\Big\}^{-1}.
+\]
+Because $(1 - w_d)/w_d > 0$ for every finite SNR, the inverse is strictly well-conditioned even when $V_1^\top V_1 = 0$ (shrinking block-specific factors smoothly to zero), while converging to the exact unshrunk projection whenever $w_d \to 1$ and $V_1^\top V_1$ is well-conditioned. Finally, screening each rank increment $k \to k + 1$ strictly on the observed-only residual $R_\Omega^{(k)} = P_\Omega(Y - \widehat Y^{(k)})$ (zero on $\Omega^c$) guarantees that once all $k_0$ true components are imputed, $R_\Omega^{(k_0)} \approx P_\Omega(E)$ carries zero missing-signal masking variance $P_\Omega(M) - \rho M$ and zero self-reinforcing EM feedback.
+
 \section{Implementation details}\label{app:algorithm}
 
 \subsection{The conditional scalar step}

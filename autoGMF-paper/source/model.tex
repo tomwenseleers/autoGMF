@@ -1,97 +1,180 @@
-\section{How many expression patterns should we keep?}\label{sec:start}
+% ==============================================================================
+% SECTION 1: INTRODUCTION — ONE FRAMEWORK, TWO STATISTICAL TARGETS
+% ==============================================================================
+\section{Introduction}\label{sec:intro}
 
-Consider a laboratory that has measured several thousand genes in a collection of cancer cell lines. It wants to measure a smaller panel in a new line and predict the remaining genes. A set of genes that tend to rise and fall together may be useful for that purpose. One can summarise the pattern by a list of weights on genes, called \emph{loadings}, and one number per line, called a \emph{score}. The contribution to one measurement is the score of its line times the loading of its gene. This is a rank-one matrix. Several such patterns can contribute to the same measurement.
+Low-rank matrix factorisation is one of the most widely used quantitative tools across the life sciences, statistics, engineering, and machine learning. A cancer biologist decomposes a multi-omics expression and proteomics panel to impute unmeasured assays; a single-cell genomics analyst compresses 95,000 transcriptomes into recurring cell-state programmes; a microbial ecologist ordinates sparse 16S rRNA amplicon counts across vastly different sequencing depths without introducing arbitrary pseudocounts; a population geneticist imputes missing diploid single-nucleotide polymorphism (SNP) genotypes and extracts ancestry axes for genome-wide association studies (GWAS); an evolutionary biologist imputes missing morphological traits across a clade before performing phylogenetic principal component analysis; and an analytical chemist resolves thousands of overlapping chromatographic peaks into pure chemical spectra.
 
-Suppose that a second laboratory wants to identify expression programmes worth studying experimentally. A weak pattern, spread over many genes, can be distinguishable from noise even when its individual loadings are poorly estimated. Including the fitted pattern can then make a reconstruction worse. Conversely, several correlated patterns can be useful jointly even if no one of them is essential. The two laboratories should specify what they want to learn before deciding how many patterns to retain.
+Despite this shared mathematical backbone, practitioners today face a deeply fragmented software and methodological landscape. Classical principal component analysis (PCA) and the truncated singular value decomposition (SVD) assume complete Gaussian measurements with equal error variance \citep{ey,jolliffe}. Sparse PCA and biclustering introduce separate penalised objectives and ad-hoc tuning grids \citep{zou,witten}. Non-Gaussian count and binary matrices require specialised exponential-family PCA (EPCA) or generalised linear latent-variable solvers \citep{collins,udell,townes,kid,cast}. Compositional microbiome data are routinely transformed by centred log-ratios (CLR) with arbitrary pseudocounts that distort sparsity and rank \citep{aitchison,gloor,lin}. Nonnegative matrix factorisation (NMF) splits further into separate Euclidean, Kullback--Leibler (KL), and Itakura--Saito solvers, with rank typically chosen by visual inspection of stability plots across repeated grids \citep{lee1999,brunet,fevotte,nmf}. Matrix completion adds yet another family of nuclear-norm and iterative-SVD algorithms \citep{candes,mazumder,josse}.
 
-We use \emph{rank} in its ordinary linear algebra sense for a matrix, the number of linearly independent columns. We use \emph{component count} for the number of terms in a fit. The distinction matters when all loadings and scores must be nonnegative or when only a few can be nonzero. We call the set of nonzero entries of a vector its \emph{support}. A model with ten components and ten genes per component poses at least three questions. Does the signal require ten dimensions? Does it require ten additive components? Have we found the right ten genes in each? A procedure that answers one of these questions need not answer either of the others.
+This fragmentation imposes two steep practical costs. First, scientists must switch packages, mathematical conventions, and preprocessing pipelines whenever their measurement scale, sign constraint, sparsity requirement, covariate adjustment, or missing-value pattern changes. Second, almost every specialised method leaves the single most consequential modelling decision---how many latent components to retain---to expensive $V$-fold cross-validation grids, scree-plot guesswork, or fixed asymptotic penalties that ignore heterogeneous sampling precision, missingness, and variable-selection complexity.
 
-\subsection{The statistical problem}
+\subsection{Why One Criterion Cannot Answer Two Statistical Questions}\label{sec:two_targets}
 
-Principal component analysis (PCA) orders directions by decreasing variation. For centred measurements with equal error variance it gives a particularly useful starting point. At any prescribed rank the singular value decomposition (SVD) gives the best least-squares approximation \citep{ey}. The approximation improves on the measured data with every extra term. The expected error on a second measurement need not. In fact, fitting even a single direction to pure noise can produce a large apparent improvement.
+Before unifying these factorisations, a foundational statistical distinction must be made explicit: \emph{reconstructing a mean matrix accurately} and \emph{detecting genuine latent components above noise} are different mathematical problems that have different optimal ranks.
 
-A second difficulty arises when observations are counts. A difference of five molecules is large at an expected count of one and small at an expected count of a thousand. One response is to transform the counts. Another is to specify their sampling distribution, then ask how much more probable the observations become under an extra component. Generalised linear models (GLMs) supply precisely this construction for measured predictors \citep{glm}. In a generalised matrix factorisation (GMF), both the scores and the loadings can be unknown. This gives a statistical interpretation to an extensive family of matrix approximations \citep{udell,kid,cast}.
+Consider a concrete, fully transparent illustration on a $96 \times 960$ matrix observed with independent unit-variance Gaussian noise and true rank $k_0 = 3$, where each signal spike has squared singular value $c\sqrt{np}$ at moderate strength $c = 2.4$ (part of the simulation suite in Section~\ref{sec:exp_spikes}). At this signal-to-noise ratio, the three spikes stand visibly above the Marchenko--Pastur noise edge, so a finite-sample white-Wishart detection rule at level $\alpha = 0.05$ recovers the exact true rank $\widehat k = 3$ in \textbf{40 out of 40} replicates. Yet each estimated singular vector is still heavily tilted by high-dimensional noise across the $960$ columns: in the same \textbf{40 out of 40} replicates, the trivial rank-zero estimate achieves strictly \emph{lower} Frobenius reconstruction error than the unshrunk rank-three SVD! Retaining a statistically real component can make out-of-sample mean prediction worse, whereas discarding weak components to optimise prediction can deliberately undercount real biological axes.
 
-Finally, estimating a short list of genes requires searching for the list. A pattern on ten named genes and the most striking ten-gene pattern among thousands have the same number of coefficients. Their opportunity to fit noise is different. We borrow a device from model selection and information theory \citep{bm}. Assign each possible list a probability before examining the data. A rarely specified list costs more to select. Section~\ref{sec:price} shows how such probabilities also allocate a bound on false detections across all lists.
+A parallel conceptual distinction governs terminology across disciplines. Throughout this paper we use \emph{rank} exclusively in its linear-algebraic sense (the dimension of the column space of a matrix) and \emph{component count} $k$ for the number of rank-one terms $u_d v_d^\top$ in a factorisation. Under nonnegativity or entrywise sparsity, the number of physical additive parts or sparse gene modules can legitimately exceed the algebraic matrix rank---a phenomenon we prove in full generality for Cartesian products of simplices in Section~\ref{sec:app_parts} and Appendix~\ref{app:swimmer}. Similarly, we distinguish \emph{support recovery} (identifying which components or feature subsets are active) from \emph{mean-matrix reconstruction} (minimising expected Bregman divergence on a new replicate).
 
-\subsection{Connections and contribution}
+\subsection{Contributions and Organisation}\label{sec:contributions}
 
-The number of factors has been studied through penalties for large panels \citep{bai}, high-dimensional generalised latent factor models \citep{chen} and thresholds on singular values in Gaussian noise \citep{gd}. Recent computational methods make large generalised models practical when a dimension is specified \citep{kid,cast}. Nonnegative matrix factorisation (NMF) makes additive parts explicit \citep{nmf} and has long been used to find metagenes \citep{brunet}. Its rank is often investigated by fitting a grid of component counts and checking stability over repeated fits. Stability, prediction and evidence against a noise model are different criteria for choosing among these fits.
+This paper develops a single, statistically grounded framework---implemented in the open-source R/C++17 package \pkg---that unifies dense, sparse, nonnegative, covariate-adjusted, compositional, ordered, and incomplete exponential-family matrix factorisations while selecting the optimal component count automatically for either prediction or support discovery:
 
-Our contribution is a way to make that choice explicit during estimation. We derive a charge for an additional component from the prediction error of a noisy singular direction, and a second charge from the largest improvement available to a search over noise. Both use a common description of which entries the component affects and how precisely they are measured. We establish where the resulting rules are exact, then give an approximation for uneven information. We use an independent likelihood calculation to test proposed explanations, including composite hypotheses under which unspecified parameters remain free.
+\begin{enumerate}
+  \item \textbf{Grand Unification Under One Structured Model (Section~\ref{sec:model}).} We show how five major factorisation families---SVD/PCA (covariance, correlation, double-centred AMMI, and phylogenetic GLS PCA), Sparse PCA and biclustering, EPCA/GLM-PCA (including pseudocount-free compositional microbiome ordination via Baker's Poisson--Multinomial identity, diploid SNP factor models, and exploratory MIRT), Bregman and binary NMF (Euclidean, KL, Itakura--Saito, NB2, and logistic), and ordered additive mixtures---all arise from one structured exponential-family linear predictor with offsets $O$, sample and feature designs $X, Z$, optional row/column intercepts, and an entrywise observation mask $\Omega$. To make the framework immediately accessible to bioinformaticians, biostatisticians, ecologists, applied mathematicians, and machine learning researchers alike, Table~\ref{tab:rosetta} provides an explicit cross-disciplinary terminology guide.
+  \item \textbf{Dual Fisher-Calibrated Automatic Rank Selection and Missing-Entry Invariance (Section~\ref{sec:price}).} We introduce two explicit penalised-deviance objectives, $Q_{\mathrm P}$ (\code{ic = "prediction"}) and $Q_{\mathrm S}$ (\code{ic = "support"}). In the dense Gaussian SVD setting, $Q_{\mathrm P}$ reproduces the exact asymptotic optimal hard singular-value threshold of \citet{gd} at \emph{every} matrix size (Proposition~\ref{prop:gd}), while $Q_{\mathrm S}$ provides finite-sample rank-overestimation control via Gaussian comparison or fast bidiagonal white-Wishart simulation (Theorem~\ref{th:rank}). We extend both criteria smoothly to sparse factors via a Kraft-budgeted subset-search charge, to non-Gaussian count and binary families via delayed Satterthwaite Fisher participation fractions, and to incomplete matrices via missing-entry calibration invariance.
+  \item \textbf{Fast Linear-in-Rank Solvers and Native Matrix Completion (Section~\ref{sec:fit}).} Complete dense Gaussian models execute via doubling Krylov partial SVD (\code{RSpectra}), operating completely matrix-free on sparse \code{dgCMatrix} inputs (including centring, standardisation, and covariate projections without densification). Incomplete Gaussian matrices use a new \emph{stagewise regularised EM-SVD} that screens each new rank strictly on the observed-entry residual (preventing phantom EM feedback at up to 60\% missingness) while applying Gavish--Donoho shrinkage inside fixed-rank EM to stabilise whole-assay block completion. General exponential families, sparse factors, NMF, and non-Gaussian matrix completion use compiled C++17 cyclic one-step self-bounded log-curvature Fisher updates running in $O(npk)$ operations per sweep with deterministic OpenMP parallelism and zero $O(k^3)$ factor inversions.
+  \item \textbf{Exact Finite-Sample Split-Sample Universal Inference (Section~\ref{sec:validation}).} Because adaptive rank and support selection invalidates classical $\chi^2$ likelihood-ratio tests, we incorporate universal inference e-values \citep{universal} on independent validation replicates (\code{validate\_terms()} and \code{validate\_rank()}). We cover composite nulls (unknown scale/dispersion, unknown NB2 size, trained subspaces, conditional row totals, and global Gaussian rank caps) with exact finite-sample family-wise error control (weighted Bonferroni) and false discovery rate control (weighted e-BH, \citealp{ebh}) under arbitrary dependence across tests.
+  \item \textbf{Comprehensive Validation and High-Impact Multi-Disciplinary Applications (Sections~\ref{sec:experiments}--\ref{sec:applications}).} We benchmark \pkg\ across 1,680 Gaussian spike matrices, sub-BBP high-dimensional sparse PCA ($p=7{,}680$), 36 exponential-family/link combinations, 8 ordered families, 0--60\% multi-family matrix completion, and runtime comparisons against \code{sgdGMF}, \code{RcppML}, \code{NNLM}, and \code{NMF}. We then showcase high-impact applications across multi-omics integration (\code{breast.TCGA}, \code{nutrimouse}, \code{NCI60}), single-cell RNA-seq (94,655-cell Zheng PBMC atlas and Tabula Muris 4-organ control), compositional microbiome ordination (HMP \code{diverse.16S} and \code{Koren.16S}), population genetics (diploid SNP imputation and LD-block GWAS ancestry adjustment), evolutionary comparative biology (\code{ape::carnivora} natural missing-trait imputation and Revell phylogenetic GLS PCA), and physical parts/chromatography (general product-of-simplices theory illustrated by Swimmer, hyperspectral/fluorescence unmixing, and 8,000-peak GC/MS deconvolution).
+\end{enumerate}
 
-This separation makes failures informative. Section~\ref{sec:nci} returns to the first laboratory and shows why a rule for denoising a complete matrix can select too few components for predicting a different gene panel. Section~\ref{sec:parts} gives a family in which the number of additive parts exceeds the ordinary rank even with noiseless data. The proofs, including bounds for searches over counts, appear in the appendices.
+To keep the main text intuitive and self-contained for applied scientists while preserving full mathematical rigour, all main ideas and practical recipes are developed directly in Sections~\ref{sec:model}--\ref{sec:discussion}, and all formal proofs and technical lemmas are collected in Appendices~\ref{app:geometry}--\ref{app:evidence}.
 
-\section{What is being factorised?}\label{sec:model}
+% ==============================================================================
+% SECTION 2: THE UNIFIED EXPONENTIAL-FAMILY MODEL AND TAXONOMY
+% ==============================================================================
+\section{One Unified Exponential-Family Factorisation Model}\label{sec:model}
 
-\subsection{A baseline and a departure from it}
+\subsection{Structured Linear Predictor, Nuisance Effects, and Missing Entries}\label{sec:linear_predictor}
 
-Write $Y$ for the matrix of observations, with $n$ rows and $p$ columns, and $\mu_{ij}$ for the expected value of entry $Y_{ij}$. A \emph{link function} $g$ puts this mean on a scale where contributions can be added. For continuous expression measurements the identity link leaves the scale unchanged. For positive means the logarithm makes an additive change of $\log 2$ a doubling. For a probability the logit, $\log\{\mu/(1-\mu)\}$, gives log odds. We write $\eta_{ij}=g(\mu_{ij})$ for the linear predictor and $h=g^{-1}$ for the inverse link.
+Let $Y \in (\R \cup \{\mathrm{NA}\})^{n \times p}$ denote an observed data matrix of $n$ samples (rows: cells, patients, ecological sites, species, or chromatographic scans) and $p$ features (columns: genes, proteins, operational taxonomic units [OTUs], genetic loci, traits, or spectral channels). Let $\Omega \subseteq \{1,\dots,n\} \times \{1,\dots,p\}$ index the observed entries, with observed fraction $\rho = |\Omega|/(np) \in (0, 1]$. Each observed cell $Y_{ij}$ has expected value $\mu_{ij} = \E(Y_{ij})$ linked to an additive linear predictor $\eta_{ij}$ via a strictly monotone, differentiable link function $g(\mu_{ij}) = \eta_{ij}$, with inverse link $h = g^{-1}$ applied entrywise.
 
-For a first example take counts of molecules and a known exposure $s_i>0$ for sample $i$. With one pattern the log link gives
+For intuition, consider sequencing counts in a single-cell or microbiome table with known library exposure (depth) $s_i > 0$. Under a log link with gene baseline $\alpha_j$ and one latent factor $(u, v)$,
 \[
-  \log\mu_{ij}=\log s_i+\alpha_j+u_i v_j,\qquad
-  \mu_{ij}=s_i\exp(\alpha_j)\exp(u_i v_j).
+  \log \mu_{ij} = \log s_i + \alpha_j + u_i v_j
+  \quad \Longleftrightarrow \quad
+  \mu_{ij} = s_i \exp(\alpha_j) \exp(u_i v_j).
 \]
-Here $\log s_i$ is an \emph{offset}, a known contribution whose coefficient is fixed at one. The gene-specific intercept $\alpha_j$ sets a baseline. A score $u_i=2$ and loading $v_j=(\log 2)/2$ predict twice the baseline count at this exposure. The outer product $uv^\top$ has rank at most one. Exponentiating it entry by entry can produce a matrix of much higher rank. A rank claim therefore needs a scale and a baseline.
+Here $\log s_i$ is a known \emph{offset} (coefficient fixed at $1$), $\alpha_j$ sets each feature's baseline abundance, and a score $u_i = 2$ paired with loading $v_j = (\log 2)/2$ predicts a two-fold enrichment over baseline at that sequencing depth. Crucially, the outer product $uv^\top$ has rank one on the link scale $\eta$, whereas $\exp(uv^\top)$ generally has much higher algebraic rank on the raw count scale $\mu$: every claim about latent dimension therefore presupposes a measurement scale and a baseline.
 
-In the general model
+Our unified model accommodates arbitrary known offsets, row and column intercepts, measured sample and feature covariates, and $k \ge 0$ latent components within a single equation:
 \begin{equation}\label{eq:model}
-  g(\mu)=\eta=O+X A^\top+B Z^\top+F,\qquad
-  F=U V^\top=\sum_{d=1}^k u_d v_d^\top .
+  g(\mu) = \eta = O + c_0 \ind_n \ind_p^\top + \ind_n \alpha^\top + \beta \ind_p^\top
+  + X A^\top + B Z^\top + F, \qquad
+  F = U V^\top = \sum_{d=1}^k u_d v_d^\top .
 \end{equation}
-All functions of entries act separately unless indicated otherwise. $O$ is an $n$ by $p$ offset. The $q$ columns of $X$ describe samples, for example a constant and batch indicators. The $r$ columns of $Z$ describe features, for example a constant or assay characteristics. Their estimated coefficients form the $p$ by $q$ matrix $A$ and the $n$ by $r$ matrix $B$. We call these measured effects \emph{nuisance terms} when the focus is on residual structure. Empty designs contribute zero. A single overall intercept, when used, adds one scalar to every entry. The $n$ by $k$ matrix $U$ contains scores, the $p$ by $k$ matrix $V$ loadings. Their columns are $u_d$ and $v_d$. We allow $k=0$.
+Here $O \in \R^{n \times p}$ is a fixed offset matrix (zero by default), $c_0 \in \R$ is an optional scalar intercept, $\alpha \in \R^p$ and $\beta \in \R^n$ are optional column and row intercepts, $X \in \R^{n \times q}$ encodes measured sample covariates (such as batch, clinical centre, or experimental block) with estimated feature coefficients $A \in \R^{p \times q}$, and $Z \in \R^{p \times r}$ encodes measured feature covariates (such as GC content, gene length, or assay block) with estimated sample coefficients $B \in \R^{n \times r}$. Column and row intercepts are exact special cases of $X$ and $Z$ containing $\ind_n$ and $\ind_p$, respectively; we refer to the combined measured block $O + c_0 \ind_n\ind_p^\top + X A^\top + B Z^\top$ as the \emph{baseline} or \emph{nuisance structure} when scientific interest centres on the residual latent factors $U \in \R^{n \times k}$ (\emph{scores}) and $V \in \R^{p \times k}$ (\emph{loadings}).
 
-For dense signed factors we separate the spaces occupied by measured covariates and residual patterns. If $P_X$ projects orthogonally onto the columns of $X$, put $M_X=I_n-P_X$, where $I_n$ is the identity matrix. Define $P_Z,M_Z$ likewise. In ordinary least squares the residual after fitting the two measured blocks is $M_X(Y-O)M_Z$. This removes $q$ row and $r$ column directions when the designs have full column rank. Projecting a sparse vector generally fills its zeros, and projecting a nonnegative vector may introduce negative entries. We only impose this convention where it preserves the model. Appendix~\ref{app:geometry} gives the algebra and describes the remaining ambiguity.
+For dense signed factors, we separate residual variation cleanly from measured covariates using orthogonal projectors $P_X = X(X^\top X)^{-1}X^\top$, $M_X = I_n - P_X$, $P_Z = Z(Z^\top Z)^{-1}Z^\top$, and $M_Z = I_p - P_Z$. On a complete Gaussian matrix, the Frobenius-orthogonal decomposition $Y - O = P_X(Y-O) + M_X(Y-O)P_Z + M_X(Y-O)M_Z$ removes $q$ row dimensions and $r$ column dimensions exactly (with convention $X^\top B = 0$), leaving residual dimensions $m = n - q$ and $l = p - r$. Because orthogonal projection fills zeros and introduces negative signs, we enforce $M_X U = U$ and $M_Z V = V$ only on unconstrained dense signed sides (Appendix~\ref{app:geometry}).
+
+\subsection{Grand Unification Architecture and Cross-Disciplinary Rosetta Stone}\label{sec:taxonomy}
+
+Figure~\ref{fig:unification} illustrates the central unifying idea of this work: fixing four orthogonal modelling choices in Equation~\eqref{eq:model}---(i) distribution and link, (ii) factor sign, sparsity, or window constraints, (iii) baseline covariates, intercepts, and observation mask $\Omega$, and (iv) statistical target (\code{prediction} vs.\ \code{support})---recovers over a dozen classical and modern matrix factorisation methods inside one coherent statistical interface.
+
+\begin{figure}[t]
+  \centering
+  \resizebox{\linewidth}{!}{\input{diag_unification}}
+  \caption{Grand unification architecture of \pkg. A single structured exponential-family linear predictor~\eqref{eq:model} and Fisher-calibrated penalised-deviance objective~\eqref{eq:q} span five major families of matrix factorisation, native missing-entry matrix completion ($\Omega$), and exact finite-sample split-sample universal inference.}
+  \label{fig:unification}
+\end{figure}
+
+Table~\ref{tab:taxonomy} maps five overarching factorisation families and their concrete scientific special cases directly to \pkg\ function arguments, underlying loss geometry, and classical literature. To bridge communities cleanly, Table~\ref{tab:rosetta} translates the core vocabulary between bioinformatics, biostatistics, ecology, and evolutionary biology on one side and applied mathematics, signal processing, and machine learning on the other.
 
 \begin{table}[t]
 \centering
-\caption{How the observation model and the factor constraints change the interpretation of a component. An intercept for every feature is obtained with \code{center=TRUE}. Rank refers to $F$ in Equation~\eqref{eq:model}.}
-\label{tab:models}
-\small
-\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}p{.27\linewidth}X@{}}
+\caption{Grand unification taxonomy: classical and modern matrix factorisations expressed as special cases of Equation~\eqref{eq:model} inside \code{autoGMF::gmf()}. Native missing values (\code{NA} $\Rightarrow w_{ij}=0$) and both \code{ic = "prediction"} and \code{ic = "support"} operate across every family.}
+\label{tab:taxonomy}
+\scriptsize
+\renewcommand{\arraystretch}{1.18}
+\begin{tabularx}{\linewidth}{@{}p{.21\linewidth}p{.27\linewidth}p{.21\linewidth}X@{}}
 \toprule
-Measurements & Model and constraints & Interpretation of $u_i v_j$\\
+Factorisation family & Special cases unified & \code{gmf()} specification & Primary scientific applications \\
 \midrule
-Normalised intensities & Gaussian, identity, signed & Additive residual intensity. With column centring this is PCA.\\
-Expression modules & Gaussian, sparse loadings & Only selected genes respond to a score. Sparse scores also restrict the responding samples.\\
-Molecule counts & Poisson or negative binomial, log & Log fold change at the same exposure. Overdispersion changes the influence of large counts.\\
-Allele counts & Binomial, logit, known trials & Change in log odds at a locus. Trial totals are required when the input consists of proportions.\\
-Mixtures of spectra & Nonnegative factors, identity & Additive contribution of a source to a channel. Each predicted mean must be admissible.\\
-Relative abundances & Poisson, log, free row effects & Change in a feature's log weight relative to the other features in the row.\\
+\textbf{1.\;SVD \& Classical PCA}
+  & Truncated SVD; Covariance PCA; Correlation PCA; Double-centred PCA / AMMI; Revell GLS Phylo-PCA
+  & \code{gaussian("identity")}, \code{center} = \code{"none"|"cols"|"both"}, \code{scale}, Cholesky-whitened $Y$
+  & Microarray/proteomics compression, multi-omics completion, genotype--environment interaction \citep{gauch}, phylogenetic trait evolution \citep{revell} \\
+\addlinespace[3pt]
+\textbf{2.\;Sparse PCA \& Biclustering}
+  & Sparse PCA; Correlation Sparse PCA; Sparse SVD / Penalised Matrix Decomposition; Biclustering
+  & \code{gaussian()}, \code{sparse} = \code{"loadings"} | \code{"scores"} | \code{"both"}, optional \code{scale=TRUE}
+  & High-dimensional gene-module discovery ($p \gg n$), sub-BBP spike recovery \citep{zou,witten,cai}, sample--feature biclusters \\
+\addlinespace[3pt]
+\textbf{3.\;EPCA, GLM-PCA \& CoDA}
+  & Poisson/NB2 GLM-PCA; Multinomial \& NB2 Compositional PCA; Logistic PCA / Diploid SNP; MIRT; Gamma-log PCA
+  & \code{poisson("log")}, \code{gmf\_nb()}, \code{binomial("logit")}, \code{Gamma("log")}, \code{row\_intercept}, \code{column\_intercept}, \code{trials}, \code{offset}
+  & scRNA-seq count atlases \citep{townes,cast}, pseudocount-free 16S/metagenomic ordination \citep{baker,lin}, SNP imputation \& ancestry \citep{hao}, item response theory \\
+\addlinespace[3pt]
+\textbf{4.\;Bregman \& Binary NMF}
+  & Euclidean NMF; Poisson-KL (I-divergence) NMF; Itakura--Saito NMF; NB2 NMF; Sparse \& Binary-logit NMF
+  & \code{nonnegative = TRUE}, \code{gaussian()} | \code{poisson("identity")} | \code{Gamma("identity")} | \code{gmf\_nb(link="identity")} | \code{binomial("logit")}
+  & Metagene extraction \citep{brunet}, hyperspectral \& fluorescence unmixing \citep{nmf}, audio/spectral power \citep{fevotte}, additive binary parts \citep{donoho} \\
+\addlinespace[3pt]
+\textbf{5.\;Ordered Additive Mixtures}
+  & Windowed peak deconvolution across 8 native EDF families (automatic baseline estimation \& peak merging)
+  & \code{ordered = TRUE}, \code{nonnegative = TRUE}, identity link, \code{radius}, \code{scope = "local"|"global"}
+  & Large-scale GC/MS \& LC/MS metabolomics deconvolution, overlapping spectroscopic peaks where $K > \min(n,p)$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-\subsection{From likelihood to a common measure of fit}
+\begin{table}[t]
+\centering
+\caption{Cross-disciplinary Rosetta Stone translating terminology between bioinformatics, biostatistics, ecology, and evolutionary biology versus applied mathematics, signal processing, and machine learning.}
+\label{tab:rosetta}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\linewidth}{@{}p{.17\linewidth}p{.38\linewidth}X@{}}
+\toprule
+Concept / Symbol & Bioinformatics, Biostatistics \& Ecology & Applied Mathematics, Signal Processing \& ML \\
+\midrule
+Scores $U \in \R^{n\times k}$ & Sample coordinates, cell embeddings, ordination site scores, ancestry axes & Left latent factor matrix, dictionary activations, mixing weights \\
+Loadings $V \in \R^{p\times k}$ & Gene weights, metagenes, species loadings, pure component spectra & Right latent factor matrix, basis vectors, dictionary atoms \\
+Variance function $\Vfunc(\mu)$ & Mean--variance relationship (e.g., $\mu + \mu^2/\xi$ for NB2 overdispersion) & Second cumulant $b''(\theta)$ defining local Bregman geometry \\
+Scaled deviance $D/\phi$ & Twice log-likelihood ratio relative to saturated GLM fit & Separable Bregman divergence loss $\sum w_{ij} d_\psi(Y_{ij}, \mu_{ij})/\phi$ \\
+Offset $O$ & Known log library size, sequencing depth, or sampling effort & Fixed entrywise bias matrix held constant during optimisation \\
+Nuisance terms $X, Z$ & Batch indicators, clinical covariates, feature GC content, clade effects & Linear subspace constraints projected out before low-rank fitting \\
+Row/col intercepts $\beta,\alpha$ & Sample size factors + feature baselines (yielding exact multinomial CoDA) & Doubly-centred additive row and column bias vectors \\
+Fisher weight $W_{ij}$ & Sampling precision $w_{ij} h'(\eta_{ij})^2/\{\phi \Vfunc(\mu_{ij})\}$ at entry $(i,j)$ & Local curvature / Hessian diagonal of the negative log-likelihood \\
+Observation mask $\Omega$ & Unmeasured assays, dropped traits, missing SNP calls (\code{NA} $\Rightarrow w_{ij}=0$) & Binary sampling operator $P_\Omega(\cdot)$ in matrix completion \\
+\code{ic = "prediction"} & Optimal denoising / imputation of the latent mean matrix $\mu_*$ & Minimax Bregman / Frobenius risk (exact Gavish--Donoho threshold) \\
+\code{ic = "support"} & Identifying genuine biological programmes / gene modules above noise & Support \& rank recovery via Gaussian comparison / Wishart edge \\
+\bottomrule
+\end{tabularx}
+\end{table}
 
-A likelihood is a probability mass or density for the measurements evaluated as a function of model parameters. Its logarithm $\ell$ adds over independent entries. Let $\phi>0$ denote a common dispersion, a multiplier of sampling variance, and $w_{ij}>0$ a known precision weight. For grouped binomial observations $Y_{ij}$ is a proportion and $w_{ij}$ the trial total. Most examples have unit weights. In an exponential dispersion family,
+\subsection{Exponential Dispersion Likelihoods, Deviance, and Bregman Risk}\label{sec:edf}
+
+Every observed entry $(i,j) \in \Omega$ is modelled through an exponential dispersion family (EDF) with known prior precision weight $w_{ij} > 0$ (equal to $1$ for ordinary measurements and equal to the number of trials $n_{ij}$ for grouped binomial proportions $Y_{ij} \in [0,1]$, with missing cells assigned $w_{ij} = 0$) and common dispersion $\phi > 0$:
 \begin{equation}\label{eq:edf}
- \ell(Y;\mu,\phi)=\sum_{ij}
- \left[\frac{w_{ij}}{\phi}\{Y_{ij}\theta_{ij}-b(\theta_{ij})\}
-       +c(Y_{ij},w_{ij},\phi)\right].
+  \ell_\Omega(Y;\mu,\phi) = \sum_{(i,j)\in\Omega}
+  \left[\frac{w_{ij}}{\phi}\big\{Y_{ij}\theta_{ij} - b(\theta_{ij})\big\}
+        + c(Y_{ij}, w_{ij}, \phi)\right].
 \end{equation}
-The natural parameter $\theta_{ij}$ determines the mean through $b'(\theta_{ij})=\mu_{ij}$. The function $b$ normalises the density and $c$ collects terms independent of the mean. Differentiating the normalising identity gives $\Var(Y_{ij})=\phi\,\mathcal V(\mu_{ij})/w_{ij}$, where $\mathcal V(\mu)=b''(\theta)$ is the variance function. We reserve the ordinary letter $V$ for the loading matrix.
+Here $\theta_{ij}$ is the canonical parameter satisfying $b'(\theta_{ij}) = \mu_{ij}$, and differentiating the cumulant identity yields the mean--variance relationship $\Var(Y_{ij}) = \phi\,\Vfunc(\mu_{ij})/w_{ij}$ with variance function $\Vfunc(\mu) = b''(\theta)$. Throughout all three papers in this suite, we reserve the calligraphic symbol $\Vfunc(\mu)$ strictly for the variance function so that $V$ unambiguously denotes the loading matrix.
 
-A saturated fit gives every entry its own mean. The \emph{deviance} measures lost fit relative to that reference. At fixed dispersion it is
+The \emph{deviance} relative to the saturated fit ($\hat\mu_{ij} = Y_{ij}$) on the observed mask $\Omega$ is
 \begin{equation}\label{eq:dev}
- D(Y,\mu)=2\sum_{ij}w_{ij}\int_{\mu_{ij}}^{Y_{ij}}
-                      \frac{Y_{ij}-z}{\mathcal V(z)}\,\dd z .
+  D_\Omega(Y, \mu) = 2 \sum_{(i,j)\in\Omega} w_{ij}
+  \int_{\mu_{ij}}^{Y_{ij}} \frac{Y_{ij} - z}{\Vfunc(z)}\,\dd z ,
 \end{equation}
-Limits at the boundary are understood. Dividing by $\phi$ gives twice the difference between the saturated and fitted log likelihoods. One can therefore compare two fits by subtracting their scaled deviances, even when the saturated fit itself has no scientific meaning. When only a mean--variance relationship is specified, the same integral defines a quasi-likelihood loss. That alone supplies no probability density for a likelihood-ratio test.
+with standard boundary limits ($0\log 0 = 0$). Dividing by $\phi$ equals twice the log-likelihood gap between the saturated model and $\mu$, enabling direct likelihood comparisons across nested or non-nested factorisations. Moreover, whenever a practitioner specifies only a mean--variance law $\Vfunc(\mu)$ (quasi-Poisson or quasi-binomial), Equation~\eqref{eq:dev} defines a valid quasi-deviance loss for estimation (though confirmatory likelihood-ratio inference in Section~\ref{sec:validation} requires a genuine probability density).
 
-For Gaussian data $\mathcal V(\mu)=1$ and the contribution is $w(y-\mu)^2$. For Poisson counts $\mathcal V(\mu)=\mu$ and it is $2w\{y\log(y/\mu)-y+\mu\}$, with $0\log 0=0$. A zero is informative. It contributes $2w\mu$ and needs no pseudocount. A negative binomial model with size $\xi>0$ uses $\mathcal V(\mu)=\mu+\mu^2/\xi$ and reduces the influence of large, variable counts. The binomial, Gamma and inverse Gaussian variance functions are respectively $\mu(1-\mu)$, $\mu^2$ and $\mu^3$. For example, the Gamma loss depends on the ratio $y/\mu$ and is useful when relative errors dominate. Table~\ref{tab:models} describes several choices.
+Specialising $\Vfunc(\mu)$ recovers every standard loss function in statistics and machine learning:
+\begin{itemize}
+  \item \textbf{Gaussian} ($\Vfunc(\mu) = 1$): squared Euclidean error $w(y - \mu)^2$.
+  \item \textbf{Poisson} ($\Vfunc(\mu) = \mu$): generalised KL / I-divergence $2w\{y\log(y/\mu) - y + \mu\}$, in which observed zeros are exact informative counts contributing $2w\mu$ with \emph{no pseudocount required}.
+  \item \textbf{Negative binomial NB2} ($\Vfunc(\mu) = \mu + \mu^2/\xi$, size $\xi > 0$): overdispersed count deviance $2w\{y\log(y/\mu) - (y+\xi)\log((y+\xi)/(\mu+\xi))\}$, which smoothly downweights highly variable abundant transcripts or taxa relative to Poisson sampling.
+  \item \textbf{Binomial} ($\Vfunc(\mu) = \mu(1-\mu)$): binary/grouped cross-entropy $-2w\{y\log\mu + (1-y)\log(1-\mu)\}$, naturally modelling diploid SNP dosages ($w = 2$, $Y \in \{0, \tfrac12, 1\}$), binary images ($w = 1$), or allele read fractions.
+  \item \textbf{Gamma} ($\Vfunc(\mu) = \mu^2$): Itakura--Saito divergence $2w\{y/\mu - 1 - \log(y/\mu)\}$, invariant to multiplicative rescaling and ideal for positive skewed spectra, intensities, or relative proportions.
+  \item \textbf{Inverse Gaussian} ($\Vfunc(\mu) = \mu^3$): heavily right-skewed deviance $w(y-\mu)^2/(y\mu^2)$.
+\end{itemize}
 
-There is a direct prediction interpretation. Let $\mu_*$ be the true mean matrix and let $Y'$ be an independent measurement. For any prediction $\widehat\mu$ fixed before observing $Y'$,
+Crucially, deviance admits an exact out-of-sample predictive risk interpretation across \emph{all} exponential dispersion families. Let $\mu_*$ be the true mean matrix and let $Y'$ be an independent replicate drawn from the same distribution. For any predictor $\widehat\mu$ fixed prior to observing $Y'$, linearity of Equation~\eqref{eq:dev} in $Y'$ yields the exact Bregman risk identity \citep{bregman}:
 \begin{equation}\label{eq:risk}
- \E\{D(Y',\widehat\mu)-D(Y',\mu_*)\mid\widehat\mu\}=D(\mu_*,\widehat\mu).
+  \E\big\{D_\Omega(Y', \widehat\mu) - D_\Omega(Y', \mu_*) \given \widehat\mu\big\}
+  = D_\Omega(\mu_*, \widehat\mu).
 \end{equation}
-The difference of the two integrals has fixed endpoints and is linear in $Y'$, so one can simply substitute $\mu_*$ for $Y'$. This identity explains the link with Bregman losses \citep{bregman}. With a correct density and a common dispersion, dividing the right side by $2\phi$ gives the Kullback--Leibler divergence, the expected log likelihood lost by using the prediction. The underlying idea also appears in the loss comparisons of \citet[Section~19.3]{feng}. No arithmetic condition on the entries is required.
+When the family is correctly specified with common dispersion $\phi$, dividing Equation~\eqref{eq:risk} by $2\phi$ equals the exact Kullback--Leibler divergence from the true law to the predictive law (see also the loss comparisons of \citealp[Section~19.3]{feng}). Minimising out-of-sample predictive deviance is therefore mathematically identical to minimising the Bregman divergence $D_\Omega(\mu_*, \widehat\mu)$ between the true and estimated mean matrices.
 
-\subsection{A useful distinction for sequencing data}\label{sec:comp}
+\subsection{Pseudocount-Free Compositional Ordination via Baker's Identity}\label{sec:comp}
 
-For independent Poisson counts put $\log\mu_{ij}=b_i+t_{ij}$ and $N_i=\sum_j Y_{ij}$. At fixed $t$, maximising over the free row intercept $b_i$ gives $\exp(b_i)=N_i/\sum_j\exp(t_{ij})$ for $N_i>0$. Substitution leaves the multinomial log likelihood for probabilities
-\[
- \pi_{ij}=\frac{\exp(t_{ij})}{\sum_l\exp(t_{il})}
-\]
-up to a term independent of $t$ \citep{baker,townes}. A row with no counts contributes no conditional information. Adding a constant to all $t_{ij}$ in a row changes no probability. Multiplying the observed counts in one row by ten, however, multiplies that row's weight in the conditional log likelihood by ten. This distinction matters when comparing libraries of different depths. Independent negative binomial observations generally lose this exact equivalence.
+High-throughput amplicon (16S/ITS) and metagenomic sequencing tables record relative abundances constrained by arbitrary sample sequencing depth $N_i = \sum_{j=1}^p Y_{ij}$ \citep{aitchison,gloor,lin}. Standard compositional pipelines add an arbitrary pseudocount $\delta > 0$ (e.g.\ $0.5$ or $1$) to every entry before applying a centred log-ratio (CLR) or isometric log-ratio (ILR) transform, creating severe sensitivity to $\delta$ and distorting the effective matrix rank when $60$--$90\%$ of entries are zeros.
+
+Inside our unified model~\eqref{eq:model}, setting \code{family = poisson("log")} with both \code{row\_intercept = TRUE} and \code{column\_intercept = TRUE} writes $\log \mu_{ij} = \beta_i + \alpha_j + (UV^\top)_{ij}$. Profiling the free row intercepts $\beta_i$ at fixed $t_{ij} = \alpha_j + (UV^\top)_{ij}$ gives the closed-form maximum $\exp(\widehat\beta_i) = N_i / \sum_{l=1}^p \exp(t_{il})$ for every row with $N_i > 0$. Substituting $\widehat\beta_i$ back into Equation~\eqref{eq:edf} leaves---up to a constant independent of $(\alpha, U, V)$---the exact multinomial log-likelihood \citep{baker,townes}:
+\begin{equation}\label{eq:multinom}
+  \sum_{i: N_i > 0} \sum_{j=1}^p Y_{ij} \log \pi_{ij}, \qquad
+  \pi_{ij} = \frac{\exp\big(\alpha_j + (UV^\top)_{ij}\big)}{\sum_{l=1}^p \exp\big(\alpha_l + (UV^\top)_{il}\big)}.
+\end{equation}
+Thus \emph{multinomial compositional GLM-PCA requires zero pseudocounts}, naturally weights deeply sequenced samples proportionally to their Fisher information $N_i$, and leaves compositions invariant to arbitrary row shifts. When ecological or biological count tables exhibit substantial extra-Poisson overdispersion across replicates, replacing \code{poisson("log")} by \code{gmf\_nb()} with \code{row\_intercept = TRUE} and \code{column\_intercept = TRUE} retains zero-native modelling and row-depth adjustment while protecting rank selection against overdispersed false positives (Section~\ref{sec:app_microbiome}). Note that under NB2 the exact conditional multinomial equivalence no longer holds literally, because overdispersion caps the Fisher information of very large counts; empirically, this variance damping is precisely what prevents depth-driven rank inflation in real microbiome datasets.

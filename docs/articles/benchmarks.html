@@ -8,8 +8,8 @@
 <title>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling • autoGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="../katex-auto.js"></script><script src="../deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<link href="../deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet">
-<script src="../deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
+<link href="../deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
+<script src="../deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="../deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="../deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="../deps/headroom-0.11.0/headroom.min.js"></script><script src="../deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="../deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="../deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="../deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="../deps/search-1.0.0/fuse.min.js"></script><script src="../deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="../pkgdown.js"></script><link href="../extra.css" rel="stylesheet">
 <meta property="og:title" content="Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling">
@@ -1377,7 +1377,109 @@ signed criteria recovered exact nominal counts (<code>3</code> and
 (<code>27 × 2,109</code>, 4 nominal fluorophores)—reflecting
 within-material spectral variability, nonlinear scattering, and
 correlated instrument noise.</p>
+<hr>
 </div>
+</div>
+<div class="section level2">
+<h2 id="native-matrix-completion-multi-omics-diploid-snps-evolutionary-traits">Native Matrix Completion, Multi-Omics, Diploid SNPs &amp;
+Evolutionary Traits<a class="anchor" aria-label="anchor" href="#native-matrix-completion-multi-omics-diploid-snps-evolutionary-traits"></a>
+</h2>
+<p>We benchmarked native <code>NA</code> matrix completion across four
+biological domains (<a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/completion_multiomics_snp.R" class="external-link"><code>benchmarks/completion_multiomics_snp.R</code></a>):</p>
+<div class="float">
+<img src="../reference/figures/completion_multiomics.png" alt="Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits"><div class="figcaption">Multi-Family Matrix Completion, Diploid SNP
+Imputation, Multi-Omics, and Carnivore Traits</div>
+</div>
+<table class="table">
+<colgroup>
+<col width="15%">
+<col width="21%">
+<col width="21%">
+<col width="21%">
+<col width="21%">
+</colgroup>
+<thead><tr class="header">
+<th>Family / Solver (<span class="math inline">100 \times 80, k_0 =
+3</span>, 8 reps)</th>
+<th align="right">0% NA Exact / <span class="math inline">R^2</span>
+</th>
+<th align="right">20% NA Exact / <span class="math inline">R^2</span>
+</th>
+<th align="right">40% NA Exact / <span class="math inline">R^2</span>
+</th>
+<th align="right">60% NA Exact / <span class="math inline">R^2</span>
+</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><strong>Gaussian GMF (Stagewise EM-SVD)</strong></td>
+<td align="right">100% / 0.908</td>
+<td align="right">100% / 0.871</td>
+<td align="right">100% / 0.822</td>
+<td align="right">100% / 0.684</td>
+</tr>
+<tr class="even">
+<td><strong>Poisson-KL NMF</strong></td>
+<td align="right">88% / 0.996</td>
+<td align="right">100% / 0.995</td>
+<td align="right">100% / 0.993</td>
+<td align="right">100% / 0.988</td>
+</tr>
+<tr class="odd">
+<td><strong>Poisson-log GMF</strong></td>
+<td align="right">100% / 0.926</td>
+<td align="right">100% / 0.899</td>
+<td align="right">100% / 0.853</td>
+<td align="right">100% / 0.715</td>
+</tr>
+<tr class="even">
+<td><strong>Binomial-logit (<span class="math inline">w=5</span>)</strong></td>
+<td align="right">100% / 0.909</td>
+<td align="right">100% / 0.870</td>
+<td align="right">100% / 0.815</td>
+<td align="right">100% / 0.666</td>
+</tr>
+<tr class="odd">
+<td><strong>NB2-log GMF (auto <span class="math inline">\xi</span>)</strong></td>
+<td align="right">100% / 0.910</td>
+<td align="right">100% / 0.866</td>
+<td align="right">75% / 0.783</td>
+<td align="right">0% / −0.428</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>
+<strong>Multi-omics completion (5-fold CV):</strong> On
+<code>breast.TCGA</code> (<span class="math inline">150 \times
+526</span>, 20% MCAR), <code>autoGMF</code> reached held-out <span class="math inline">R^2 = \mathbf{0.393}</span> (<code>support</code>,
+<span class="math inline">\widehat k = 14.4</span>) and
+<code>0.389</code> (<code>prediction</code>, shrunk, <span class="math inline">\widehat k = 12.0</span>) vs. <code>0.200</code> for
+fixed 2-PC. On <code>nutrimouse</code> whole-lipidomics block
+imputation, <code>autoGMF</code> (<code>prediction</code>, shrunk, <span class="math inline">\widehat k = 5.0</span>) more than doubled fixed
+2-PC (<code>0.288</code> vs. <code>0.136</code>). On TCGA
+whole-proteomics block imputation, Stagewise EM-SVD stayed strictly
+positive (<code>0.077</code>) with the highest median per-protein
+correlation (<code>0.335</code> vs. <code>0.273</code>).</li>
+<li>
+<strong>Diploid SNP genotype imputation (<span class="math inline">240 \times 300</span>, 4-population admixture, <span class="math inline">k_0 = 3</span>):</strong> Binomial-logit
+<code>autoGMF</code> (<code>trials = 2</code>) achieved <strong>100%
+exact ancestry rank</strong> up to 40% missing genotypes, outperforming
+Gaussian GMF and allele-frequency mean on allele probability <span class="math inline">R^2</span> (<code>0.943 / 0.937 / 0.911</code>),
+hard-called 0/1/2 genotype accuracy (<code>61.3% / 61.2% / 60.5%</code>
+vs. <code>60.1%</code> Gaussian / <code>47.4%</code> mean), and held-out
+binomial log-likelihood (<code>-0.784</code>
+vs. <code>-0.819</code>).</li>
+<li>
+<strong>Evolutionary comparative traits
+(<code><a href="https://rdrr.io/pkg/ape/man/carnivora.html" class="external-link">ape::carnivora</a></code>, <span class="math inline">112 \times
+10</span>, 23.8% natural NAs):</strong> 5-fold imputation achieved
+standardised <span class="math inline">R^2 = \mathbf{0.702}</span>
+(log-scale <span class="math inline">R^2 = 0.945</span>, RMSE
+<code>0.439</code>) vs. taxonomic family mean (<code>0.339</code>, RMSE
+<code>0.936</code>), enabling full-sample Revell GLS phylogenetic PCA
+across all 112 species and 10 traits without listwise deletion.</li>
+</ul>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

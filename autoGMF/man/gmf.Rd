@@ -43,11 +43,13 @@ gmf(
 )
 }
 \arguments{
-\item{y}{Numeric matrix. Use proportions for binomial responses. Sparse
-input (\code{Matrix::dgCMatrix}) is supported on the Gaussian SVD/PCA path,
-including \code{center = TRUE}, \code{scale = TRUE}, and \code{X}/\code{Z}
-designs via matrix-free operators without densifying \code{y}.
-Ordered input is densified.}
+\item{y}{Numeric matrix. Missing entries (\code{NA}) are supported natively
+across Gaussian (stagewise regularised EM-SVD), exponential-family, sparse,
+nonnegative, and ordered fits. Use proportions for binomial responses. Sparse
+input (\code{Matrix::dgCMatrix}) is supported on the complete Gaussian
+SVD/PCA path, including \code{center = TRUE}, \code{scale = TRUE}, and
+\code{X}/\code{Z} designs via matrix-free operators without densifying
+\code{y}. Ordered input is densified.}
 
 \item{family}{A scalar R family or constructor, or \code{\link{gmf_nb}}.}
 
@@ -248,6 +250,12 @@ penalised-deviance framework:
     inverse Gaussian, binomial, quasi-binomial) for localised, possibly
     overlapping and multimodal profiles where the component count can exceed
     the matrix rank.
+  \item \strong{Matrix Completion with Missing Entries (\code{NA})}:
+    native missing-entry (\code{NA}) handling across all models---including
+    stagewise regularised EM-SVD with Gavish--Donoho shrinkage for incomplete
+    dense signed Gaussian matrices and masked Fisher-weighted cyclic scoring
+    for exponential-family, sparse, nonnegative, and ordered models---with
+    missing-entry calibration invariance up to high missingness.
 }
 
 With inverse link \eqn{h}, the structured mean model is \eqn{\mu = h(\eta)},

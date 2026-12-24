@@ -1,0 +1,5 @@
+"analysis","n_species","n_traits","k_hat","var_pc1","var_pc2","var_retained"
+"Ordinary PCA (6 complete traits)",91,6,2,0.745179884895722,0.161061181148405,0.906241066044127
+"Revell GLS Phylo-PCA (6 complete traits)",91,6,2,0.532243826792283,0.250240244315124,0.782484071107406
+"Ordinary PCA (10 autoGMF-completed traits)",112,10,3,0.765989561403934,0.114181831426381,0.926860427720858
+"Revell GLS Phylo-PCA (10 autoGMF-completed traits)",112,10,3,0.431085375820349,0.228579616118147,0.806934288825911

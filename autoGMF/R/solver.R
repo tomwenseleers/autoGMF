@@ -9,12 +9,18 @@
 .loss <- function(P,eta){
   if(any(!is.finite(eta)) || min(eta)<P$lo-1e-10 || max(eta)>P$hi+1e-10 ||
      !isTRUE(P$f$valideta(c(eta))))return(Inf)
-  if(!is.null(P$native) && !is.null(P$constant)){
+  all_obs <- is.null(P$obs) || all(P$obs)
+  if(!is.null(P$native) && !is.null(P$constant) && all_obs){
     return(max(0,2*(sum(exp(eta)-P$y*eta)+P$constant)/P$phi))
   }
   mu <- suppressWarnings(P$f$linkinv(c(eta)))
   if(!all(is.finite(mu)) || !isTRUE(P$f$validmu(mu)))return(Inf)
-  v <- sum(P$f$dev.resids(c(P$y),mu,c(P$w)))/P$phi
+  v <- if(all_obs){
+    sum(P$f$dev.resids(c(P$y),mu,c(P$w)))/P$phi
+  } else {
+    ov <- c(P$obs)
+    sum(P$f$dev.resids(c(P$y)[ov],mu[ov],c(P$w)[ov]))/P$phi
+  }
   if(is.finite(v))v else Inf
 }
 .pen <- function(P,U,V) {
@@ -125,6 +131,7 @@
   for(j in seq_along(b)){
     u <- P
     u$y <- y[,j,drop=FALSE];u$w <- w[,j,drop=FALSE]
+    if(!is.null(P$obs)) u$obs <- P$obs[,j,drop=FALSE]
     base <- E[,j,drop=FALSE]-x*b[j]
     # Intersect the coordinate interval with every predictor constraint.
     # Otherwise a feasible boundary optimum can be skipped by step halving.
@@ -148,6 +155,7 @@
   if(!ncol(U))return(list(U=U,V=V,eta=eta))
   if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block,if(is.null(P$ncores))1L else P$ncores))
   T <- P; T$y <- t(P$y);T$w <- t(P$w)
+  if(!is.null(P$obs)) T$obs <- t(P$obs)
   for(side in switch(block+1L,2:1,2L,1L)) for(it in seq_len(cycles))for(q in seq_len(ncol(U))){
      if(side==2){
        b <- .half(P,eta,U[,q],V[,q],prices[2])
@@ -293,6 +301,7 @@
   U <- matrix(0,nrow(S),length(groups))
   V <- matrix(0,ncol(S),length(groups))
   T <- P;T$y <- t(P$y);T$w <- t(P$w)
+  if(!is.null(P$obs)) T$obs <- t(P$obs)
   base <- t(z$eta)
   for(q in seq_along(groups)){
     V[groups[[q]],q] <- 1
@@ -315,6 +324,7 @@
     i <- which(u!=0); j <- which(v!=0)
     p <- P
     p$y <- P$y[i,j,drop=FALSE];p$w <- P$w[i,j,drop=FALSE]
+    if(!is.null(P$obs)) p$obs <- P$obs[i,j,drop=FALSE]
     p$constant <- NULL
     E <- z$eta[i,j,drop=FALSE]
     price <- if(!is.null(z$calibration))z$calibration$component[q] else
@@ -340,7 +350,7 @@
   null <- .null(P)
   if(P$ic%in%c("prediction","support")){
     P$information <- .info(P,null$eta)$weight/P$phi
-    P$uniform <- all(P$information==P$information[1])
+    P$uniform <- (is.null(P$obs) || all(P$obs)) && all(P$information==P$information[1])
     P$inflation <- 1
     if(!is.null(P$blocks)){
       P$randomized <- .block_edges(P,null)

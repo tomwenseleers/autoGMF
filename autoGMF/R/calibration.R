@@ -71,7 +71,7 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
           (if(P$sparse_v)log(p)+lchoose(p,t) else 0)
   dx <- if(P$sparse_u||P$nn)0 else ncol(P$X)
   dz <- if(P$sparse_v||P$nn)0 else ncol(P$Z)
-  out <- component_price(s-dx,t-dz,strength/P$inflation,P$ic,ra,rb,code,P$alpha)
+  out <- component_price(pmax(1,s-dx),pmax(1,t-dz),strength/P$inflation,P$ic,ra,rb,code,P$alpha)
   out$component <- out$component*P$inflation
   out
 }

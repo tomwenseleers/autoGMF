@@ -255,3 +255,23 @@ With evenly spaced times, global Chen–Li matched **7,995/8,000** peaks (`MAE =
 ### Measured Hyperspectral & Fluorescence Spectra
 
 On noisy linear endmember reconstructions of Samson ($9{,}025 \times 156$, 3 endmembers) and Jasper Ridge ($10^4 \times 198$, 4 endmembers), signed criteria recovered exact nominal counts (`3` and `4`). On raw measured scenes, however, `prediction` selected `65` and `73` (`support`: `74` and `88`), and `9–10` on unfolded Dorrit fluorescence (`27 × 2,109`, 4 nominal fluorophores)—reflecting within-material spectral variability, nonlinear scattering, and correlated instrument noise.
+
+---
+
+## Native Matrix Completion, Multi-Omics, Diploid SNPs & Evolutionary Traits
+
+We benchmarked native `NA` matrix completion across four biological domains ([`benchmarks/completion_multiomics_snp.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/completion_multiomics_snp.R)):
+
+![Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits](../reference/figures/completion_multiomics.png)
+
+| Family / Solver ($100 \times 80, k_0 = 3$, 8 reps) | 0% NA Exact / $R^2$ | 20% NA Exact / $R^2$ | 40% NA Exact / $R^2$ | 60% NA Exact / $R^2$ |
+|---|---:|---:|---:|---:|
+| **Gaussian GMF (Stagewise EM-SVD)** | 100% / 0.908 | 100% / 0.871 | 100% / 0.822 | 100% / 0.684 |
+| **Poisson-KL NMF** | 88% / 0.996 | 100% / 0.995 | 100% / 0.993 | 100% / 0.988 |
+| **Poisson-log GMF** | 100% / 0.926 | 100% / 0.899 | 100% / 0.853 | 100% / 0.715 |
+| **Binomial-logit ($w=5$)** | 100% / 0.909 | 100% / 0.870 | 100% / 0.815 | 100% / 0.666 |
+| **NB2-log GMF (auto $\xi$)** | 100% / 0.910 | 100% / 0.866 | 75% / 0.783 | 0% / −0.428 |
+
+* **Multi-omics completion (5-fold CV):** On `breast.TCGA` ($150 \times 526$, 20% MCAR), `autoGMF` reached held-out $R^2 = \mathbf{0.393}$ (`support`, $\widehat k = 14.4$) and `0.389` (`prediction`, shrunk, $\widehat k = 12.0$) vs. `0.200` for fixed 2-PC. On `nutrimouse` whole-lipidomics block imputation, `autoGMF` (`prediction`, shrunk, $\widehat k = 5.0$) more than doubled fixed 2-PC (`0.288` vs. `0.136`). On TCGA whole-proteomics block imputation, Stagewise EM-SVD stayed strictly positive (`0.077`) with the highest median per-protein correlation (`0.335` vs. `0.273`).
+* **Diploid SNP genotype imputation ($240 \times 300$, 4-population admixture, $k_0 = 3$):** Binomial-logit `autoGMF` (`trials = 2`) achieved **100% exact ancestry rank** up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability $R^2$ (`0.943 / 0.937 / 0.911`), hard-called 0/1/2 genotype accuracy (`61.3% / 61.2% / 60.5%` vs. `60.1%` Gaussian / `47.4%` mean), and held-out binomial log-likelihood (`-0.784` vs. `-0.819`).
+* **Evolutionary comparative traits (`ape::carnivora`, $112 \times 10$, 23.8% natural NAs):** 5-fold imputation achieved standardised $R^2 = \mathbf{0.702}$ (log-scale $R^2 = 0.945$, RMSE `0.439`) vs. taxonomic family mean (`0.339`, RMSE `0.936`), enabling full-sample Revell GLS phylogenetic PCA across all 112 species and 10 traits without listwise deletion.

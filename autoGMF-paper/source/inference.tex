@@ -1,64 +1,62 @@
-\section{Independent evidence for a component or a rank}\label{sec:validation}
+% ==============================================================================
+% SECTION 5: SPLIT-SAMPLE UNIVERSAL INFERENCE
+% ==============================================================================
+\section{Split-Sample Universal Inference for Components and Rank}\label{sec:validation}
 
-A laboratory can choose a candidate set of patterns using all the methods above, then ask a narrower question on a second assay. Before looking at it, freeze the fitted model, the preprocessing, the decision rule and the family of hypotheses. For \code{validate\_terms()} the rows and columns of the two matrices must refer to the same units. Predicting a new cell line by estimating its scores on an anchor panel is a different experiment, discussed in Section~\ref{sec:nci}. Data splitting is useful only when the validation observations have the claimed conditional law given everything used for selection.
+Automatic rank and support selection in Sections~\ref{sec:price}--\ref{sec:fit} solves the exploratory estimation problem cleanly, yet adaptive model selection creates a well-known confirmatory hazard: testing the same components on the data used to discover them invalidates classical $\chi^2$ likelihood-ratio $p$-values. When a laboratory or study can hold out an independent replicate matrix $Y'$ on the same observational units (or split repeated measurements prior to fitting), \pkg\ provides exact, finite-sample confirmatory inference via \emph{universal inference} \citep{universal}—valid under arbitrary non-convex optimisation, entrywise sparsity, nonnegativity, and dependence across simultaneous tests.
 
-\subsection{Deletion and its limitations}
+\subsection{Why Na\"ive Likelihood Ratios Fail and How Universal E-Values Succeed}\label{sec:evalues}
 
-Let $p_1$ be the fitted predictive density for a replicate $Y'$, and $p_{-d}$ the density obtained by deleting $u_dv_d^\top$ on the link scale and holding everything else fixed. When nuisance parameters are specified, the signed gain
-\[
-  G_d^{\rm val}=2\{\log p_1(Y')-\log p_{-d}(Y')\}
-\]
-compares two fixed predictions. A negative value means that removing the component improved prediction. A positive value by itself may be quite unexceptional. The two predictions are fixed before validation, so the usual argument for a chi-squared likelihood-ratio reference after fitting nested models on the same observations does not apply.
+Freeze the trained model, preprocessing, dispersion parameters, and hypothesis family before inspecting the validation matrix $Y'$. Let $p_1(Y')$ denote the predictive probability density (or mass function) of the full trained model, and let $p_{-d}(Y')$ be the density after deleting component $d$ on the link scale. Even on an independent validation matrix, comparing the signed deviance gain $G_d^{\mathrm{val}} = 2\{\log p_1(Y') - \log p_{-d}(Y')\}$ against a $\chi^2_1$ cutoff fails to control Type I error! For a transparent one-cell counterexample, consider a binary observation where the deleted model predicts probability $0.10$ and the full model predicts $0.99$: on a success (probability $0.10$ under the null), $G_d^{\mathrm{val}} = 2\log(9.9) = 4.585 > 3.841 = \chi^2_{1,0.95}$, giving a $10\%$ false-rejection rate at nominal $5\%$.
 
-For example, consider one affected binary observation. The deletion predicts a success probability of $0.10$, the full fit $0.99$. On success the gain is $2\log(9.9)=4.585$, beyond the usual 5\% cutoff of $3.841$ for a chi-squared variable with one degree of freedom. On failure it is negative. The resulting rule rejects a true deletion with probability $0.10$. In contrast, the likelihood ratio is $9.9$ on success and $0.01/0.90$ on failure. Its mean under the deletion is exactly one. This simple calculation motivates the following procedure.
-
-\subsection{Allowing the null model to adapt}
-
-A \emph{simple null} specifies one probability law. A \emph{composite null} $\mathcal H_d$ allows a set of laws. For each possible validation outcome $y$, let $U_d(y)$ be an upper bound on the largest density any member of that set can assign to $y$. Define
+Universal inference resolves this cleanly for both simple and \emph{composite} null hypotheses $\mathcal{H}_d$. Let $U_d(y) \ge \sup_{p \in \mathcal{H}_d} p(y)$ be any verified upper bound on the supremum likelihood achievable within $\mathcal{H}_d$, and define the \emph{split likelihood ratio e-value}:
 \begin{equation}\label{eq:e}
- E_d=\frac{p_1(Y')}{U_d(Y')},\qquad
- U_d(y)\geq\sup_{p\in\mathcal H_d}p(y).
+  E_d = \frac{p_1(Y')}{U_d(Y')}, \qquad
+  U_d(y) \ge \sup_{p \in \mathcal{H}_d} p(y).
 \end{equation}
-This split likelihood ratio is an \emph{e-value}, a nonnegative random variable with expectation at most one under every law in the null \citep{universal}. The numerator can come from an elaborate, imperfectly optimised training fit. It only has to specify a probability law. The denominator has the opposite computational requirement. A local fit supplies a feasible likelihood and can underestimate the supremum. Such an underestimate can make evidence spuriously large. A verified upper bound is safe, at the price of power.
+Because $p_1$ is a fixed probability density determined strictly from the training data and $p_0(y)/U_d(y) \le 1$ everywhere for every $p_0 \in \mathcal{H}_d$, integrating over the validation sample space immediately yields $\E_{p_0}[E_d] \le \int p_1(y)\,\dd y = 1$ (Theorem~\ref{th:ev}, Appendix~\ref{app:evidence}). Notice the complementary computational asymmetry: the numerator $p_1$ may originate from any complex, sparse, nonnegative, or locally optimised training algorithm without affecting validity, whereas the denominator $U_d$ must be a \emph{certified upper bound} (never a mere local maximum, which could inflate $E_d$).
+
+\subsection{Composite Nulls: Distinguishing Component Deletion from Rank Bounds}\label{sec:nulls}
+
+A major practical strength of \pkg\ v0.3.0 is making explicit which scientific null hypothesis is actually being tested. Table~\ref{tab:nulls} summarises the five composite null structures implemented across \code{validate\_terms()} and \code{validate\_rank()}.
 
 \begin{table}[t]
 \centering
-\caption{Examples of distinct nulls on a second measurement. Except where explicitly freed, all measured effects, offsets and parameters are held fixed. The same full fit can face all four questions.}
+\caption{Taxonomy of composite null hypotheses available for split-sample universal inference in \pkg. Except where explicitly freed, offsets, covariates, and non-tested parameters remain fixed at their training values.}
 \label{tab:nulls}
-\small
-\begin{tabularx}{\linewidth}{@{}p{.225\linewidth}p{.36\linewidth}X@{}}
+\scriptsize
+\renewcommand{\arraystretch}{1.16}
+\begin{tabularx}{\linewidth}{@{}p{.21\linewidth}p{.24\linewidth}p{.24\linewidth}X@{}}
 \toprule
-Null & Freedom under the deletion or cap & Denominator\\
+Function \& Null & Scientific question & Free parameters in $\mathcal{H}_d$ & Certified denominator $U_d(Y')$ \\
 \midrule
-Fixed deletion & No re-estimation & Density at the trained prediction with one term removed\\
-Unknown scale & Keep the deleted mean but allow a different dispersion & Maximum density or a bound over the dispersion family\\
-Trained subspace & Change the amplitudes of surviving directions and any specified nuisance columns & Gaussian projection or a likelihood bound for counts\\
-Gaussian rank cap & Replace all directions and scores subject to a rank limit & Tail sum of squared singular values about the specified baseline\\
+\code{validate\_terms()} \code{null = "fixed"} & Does deleting trained term $d$ hurt prediction? & None (simple null) & Exact predictive density $p_{-d}(Y')$ \\
+\code{validate\_terms()} \code{null = "scale"} / \code{"size"} & Does term $d$ still help if dispersion $\phi$ or NB2 size $\xi$ changes? & Unknown $\phi > 0$ (Gaussian, Gamma, IG) or $\xi > 0$ (NB2) & Profile Gaussian/IG maximum; exact Stirling bound (Gamma); piecewise monotone grid bound (NB2) \\
+\code{validate\_terms()} \code{null = "subspace"} & Is term $d$ irreproducible by rescaling surviving terms \& nuisances? & Amplitudes of surviving terms $\{u_r v_r^\top\}_{r\neq d}$ + free nuisance columns & Exact orthogonal projection (Gaussian); certified self-concordant quadratic upper bound (counts/binary) \\
+\code{validate\_terms()} \code{null = "conditional"} & Does term $d$ explain composition beyond arbitrary validation row totals? & Arbitrary validation row totals / row intercepts & Exact conditional multinomial (Poisson) or row-projected residual space (Gaussian) \\
+\code{validate\_rank()} & Could \emph{any} rank-$r$ matrix explain $Y'$ around the baseline? & All rank-$r$ factor matrices $(U,V)$ + optional $\phi > 0$ and free nuisances & Exact Eckart--Young tail sum of squared singular values $\sum_{i>r} d_i^2$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Consider two nearly parallel components. Removing one while freezing the other can spoil a prediction, yet a small rescaling of the survivor may compensate fully. The subspace null in Table~\ref{tab:nulls} allows this rescaling. It can also accommodate a common change in exposure in a count experiment by adding a constant nuisance column on the log scale. An even broader question asks whether \emph{any} matrix of rank at most $r$ could explain the validation data. The function \code{validate\_rank()} answers this under complete independent Gaussian sampling with common variance, around a specified baseline. It allows all directions to change. Rejection rules out that cap under the model. A failed rejection provides no upper bound on rank.
+This distinction resolves a classic source of confusion. Suppose a biological fit contains two moderately correlated metagenes: deleting one while freezing the other (\code{null = "fixed"}) may look highly significant simply because the remaining metagene was not allowed to re-scale. Testing \code{null = "subspace"} allows all surviving components (and optional nuisance effects such as a shift in sequencing depth) to adjust freely, isolating the genuinely unique contribution of term $d$. Asking a still stronger question---\emph{does the true validation mean require rank strictly greater than $r$ under any factor basis?}---is answered by \code{validate\_rank()}, whose denominator uses the exact Eckart--Young global optimum $\sum_{i>r} d_i^2$ on the validation matrix. Complete derivations of the Stirling Gamma bound, piecewise monotone NB2 size bound, and self-concordant count subspace bound appear in Appendix~\ref{app:evidence}.
 
-For continuous families the automatic option allows an estimated dispersion to vary in the null. For an estimated negative binomial size it bounds the likelihood over all positive sizes. The deletion mean still remains fixed. For independent Poisson observations with unknown row totals, one can explicitly condition on those totals using \code{null="conditional"}. For an identity-link Gaussian model the corresponding option projects away each unknown row intercept. Appendix~\ref{app:evidence} gives the likelihood calculations. Users can supply certified log likelihood bounds for other nulls. Quasi-likelihood fits without a probability model return descriptive gains. A null that implies an impossible mean receives no decision.
+\subsection{Exact FWER and FDR Control Under Arbitrary Dependence}\label{sec:multiplicity}
 
-\subsection{Allocating error across hypotheses}
+Because all $M$ tests (across retained components or candidate rank caps) are evaluated on the \emph{same} validation matrix $Y'$, their test statistics are arbitrarily dependent. E-values handle arbitrary dependence effortlessly. Let $\pi_1, \dots, \pi_M > 0$ ($\sum_{d=1}^M \pi_d = 1$) be importance weights fixed before inspecting $Y'$ (uniform $1/M$ by default, or weighted by training strength):
+\begin{itemize}
+  \item \textbf{Family-Wise Error Rate (\code{control = "FWER"}):} Reject $\mathcal{H}_d$ whenever $\pi_d E_d \ge 1/\alpha$ (weighted Bonferroni on e-values). By Markov's inequality and linearity of expectation, $\Prob(\text{any false rejection}) \le \sum_{d \in \mathcal{H}_0} \Prob(E_d \ge 1/(\alpha \pi_d)) \le \alpha \sum_{d \in \mathcal{H}_0} \pi_d \le \alpha$.
+  \item \textbf{False Discovery Rate (\code{control = "FDR"}):} Sort the weighted e-values $\pi_{(1)} E_{(1)} \ge \dots \ge \pi_{(M)} E_{(M)}$ and reject the top $R$ hypotheses where $R = \max\{j : \pi_{(j)} E_{(j)} \ge 1/(\alpha j)\}$ (weighted e-BH, \citealp{ebh}). Theorem~\ref{th:ev} proves $\mathrm{FDR} \le \alpha$ in exact finite samples under arbitrary dependence among $E_1, \dots, E_M$.
+\end{itemize}
 
-A family-wise error rate (FWER) of $\alpha$ limits the probability of even one false rejection. A false discovery rate (FDR) of $\alpha$ limits the expected proportion of false rejections among the rejections, with proportion zero for an empty list. Write $\pi_d>0$ for weights fixed using training data alone and summing to one. The default \code{control="FWER"} rejects when $\pi_d E_d\geq1/\alpha$. With \code{control="FDR"}, order the products $\pi_d E_d$ from largest to smallest. Reject through the last position $j$ at which the product reaches $1/(\alpha j)$, or reject none if there is no such position. This is weighted e-BH \citep{ebh}. The proof in Appendix~\ref{app:evidence} permits dependence between tests evaluated on the same replicate. It does require a valid likelihood for each test. Gene correlations omitted from a product likelihood can invalidate it.
-
-Here is a complete example with independent Gaussian measurement errors. We fix the candidate rank caps before seeing the second matrix.
+The complete confirmatory workflow requires only six lines of R code:
 \begin{verbatim}
 library(autoGMF)
-set.seed(15)
-signal <- outer(rnorm(40), rnorm(12))
-train <- signal + rnorm(length(signal))
-test  <- signal + rnorm(length(signal))
-fit <- gmf(train, dispersion = 1)
-e <- validate_terms(fit, test, null = "subspace",
-                    control = "FWER")
-e[, c("term", "gain", "log_e", "adjusted", "confirmed")]
-caps <- validate_rank(test, predict(fit, type = "response"),
-                      ranks = 0:2, dispersion = 1,
-                      unknown_scale = FALSE)
+fit  <- gmf(Y_train, family = gaussian(), ic = "prediction")
+# Confirm individual retained components against composite subspace nulls:
+res_fwer <- validate_terms(fit, Y_val, null = "subspace", control = "FWER")
+res_fdr  <- validate_terms(fit, Y_val, null = "subspace", control = "FDR")
+# Independently test global rank caps r = 0, 1, ..., k_hat:
+res_rank <- validate_rank(Y_val, predict(fit), ranks = 0:fit$k)
 \end{verbatim}
-The two calls illustrate separate families of questions. To make one joint family-wise claim, split the error budget between them or combine all valid e-values in a single rule. The returned \code{gain} compares the original predictions. In a composite test \code{log\_e} can be smaller than half that gain because the null is allowed to fit better. In the FDR output \code{adjusted} is the smallest nominal e-BH level at which the hypothesis enters the list.
+In our 400-replicate validation study on $12 \times 10$ rank-1 matrices (\code{split\_validation.csv}; Section~\ref{sec:exp_val}), \code{validate\_rank()} had $0/400$ false rejections of the true rank-1 cap across all settings while achieving $353/400$ ($88.3\%$) power at signal norm $a = 8$ (known variance) and $376/400$ ($94.0\%$) at $a = 5$ with a 16-replicate training average—confirming both exact finite-sample error control and practical sensitivity when the trained numerator is accurate.

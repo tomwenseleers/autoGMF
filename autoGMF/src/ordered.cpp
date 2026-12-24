@@ -25,26 +25,33 @@ double quant(Vec& x,double q) {
 }
 // Estimate the quiet level from lower quantiles of pooled counts.
 // This pilot is fixed before any comparison of component counts.
-void floor_est(const NumericMatrix &Y, NumericMatrix &B, int ncores=1) {
+void floor_est(const NumericMatrix &Y, NumericMatrix &B, const NumericMatrix &trials, int ncores=1) {
  int n=Y.nrow(), p=Y.ncol(), blocks=std::max(1,n/600);
  const double* py = Y.begin();
  double* pb = B.begin();
+ const bool has_mask = (trials.size() == Y.size());
+ const double* pt = trials.begin();
 #ifdef _OPENMP
  #pragma omp parallel for schedule(static) num_threads(ncores) if(ncores > 1 && p >= 32)
 #endif
  for(int j=0;j<p;++j) {
    const double* yj = py + static_cast<size_t>(j)*n;
+   const double* tj = has_mask ? (pt + static_cast<size_t>(j)*n) : nullptr;
    double* bj = pb + static_cast<size_t>(j)*n;
    Vec b(blocks);
    for(int h=0;h<blocks;++h) {
      int l=n*h/blocks,r=n*(h+1)/blocks;
-     Vec x; int z=0;
+     Vec x; int z=0, nobs=0;
      for(int i=l;i<r;i+=4) {
-       double s=0;
-       for(int a=i;a<std::min(i+4,r);++a){s+=yj[a];z+=(yj[a]==0);}
-       x.push_back(s*4/std::min(4,r-i));
+       double s=0; int cnt=0;
+       for(int a=i;a<std::min(i+4,r);++a){
+         if(has_mask && tj[a]<=0.) continue;
+         s+=yj[a]; z+=(yj[a]==0); ++cnt; ++nobs;
+       }
+       if(cnt>0) x.push_back(s*4./cnt);
      }
-     double zero=double(z)/(r-l);
+     if(x.empty() || nobs==0){ b[h]=.02; continue; }
+     double zero=double(z)/nobs;
      double b0=std::pow(std::sqrt(quant(x,.05))+.82,2)/4;
      if(zero>.20) b0=std::min(b0, -std::log(zero));
      b[h]=std::max(.02,b0);
@@ -133,7 +140,9 @@ struct Workspace {
    for(int j=0;j<p;++j)if(a.v[j]>0){
      double r=0;
      for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0){
-       double u=a.u[i-a.l],v=a.v[j],w=noise.weight(i,j)/noise.variance(base(i,j)+u*v);
+       double wt=noise.weight(i,j);
+       if(wt<=0.)continue;
+       double u=a.u[i-a.l],v=a.v[j],w=wt/noise.variance(base(i,j)+u*v);
        q[i-a.l]+=w*v*v;
        r+=w*u*u;
      }
@@ -244,9 +253,11 @@ struct Workspace {
        for(int idx_k=0;idx_k<nact;++idx_k){
          int k=active[idx_k];
          int row=a.l+(pixel?k:j), col=pixel?j:k;
+         double wt=noise.weight(row,col);
+         if(wt<=0.)continue;
          size_t off = static_cast<size_t>(col)*n + row;
          double b=std::max(noise.id==1?1e-12:pB[off], pE[off]-x[k]*old);
-         lbuf.push_back({x[k],b,pY[off],noise.weight(row,col)});
+         lbuf.push_back({x[k],b,pY[off],wt});
        }
        double v=choose(lbuf,old,cost);
        if(v!=old) {
@@ -254,7 +265,8 @@ struct Workspace {
            int k=active[idx_k];
            int row=a.l+(pixel?k:j), col=pixel?j:k;
            size_t off = static_cast<size_t>(col)*n + row;
-           pE[off]=lbuf[idx_k].b+x[k]*v;
+           double b=std::max(noise.id==1?1e-12:pB[off], pE[off]-x[k]*old);
+           pE[off]=b+x[k]*v;
          }
          coef[j]=v;
        }
@@ -269,9 +281,11 @@ struct Workspace {
      for(int idx_k=0;idx_k<nact;++idx_k){
        int k=active[idx_k];
        int row=a.l+(pixel?k:j), col=pixel?j:k;
+       double wt=noise.weight(row,col);
+       if(wt<=0.)continue;
        size_t off = static_cast<size_t>(col)*n + row;
        double b=std::max(noise.id==1?1e-12:pB[off], pE[off]-x[k]*old);
-       lbuf.push_back({x[k],b,pY[off],noise.weight(row,col)});
+       lbuf.push_back({x[k],b,pY[off],wt});
      }
      double v=choose(lbuf,old,cost);
      if(v!=old) {
@@ -279,7 +293,8 @@ struct Workspace {
          int k=active[idx_k];
          int row=a.l+(pixel?k:j), col=pixel?j:k;
          size_t off = static_cast<size_t>(col)*n + row;
-         pE[off]=lbuf[idx_k].b+x[k]*v;
+         double b=std::max(noise.id==1?1e-12:pB[off], pE[off]-x[k]*old);
+         pE[off]=b+x[k]*v;
        }
        coef[j]=v;
      }
@@ -290,9 +305,11 @@ struct Workspace {
    double val=-pen(a);
    for(int j=0;j<p;++j) if(a.v[j]>0)
      for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0) {
+       double wt=noise.weight(i,j);
+       if(wt<=0.)continue;
        double x=a.v[j]*a.u[i-a.l];
        val+=noise.gain(Y(i,j),std::max(noise.id==1?1e-12:base(i,j),eta(i,j)-x),
-                       x,noise.weight(i,j));
+                       x,wt);
      }
    return val;
  }
@@ -304,8 +321,10 @@ struct Workspace {
    #pragma omp parallel for schedule(static) num_threads(ncores) reduction(+:v) if(ncores > 1 && noise.id >= 0 && N >= 16384)
 #endif
    for(R_xlen_t i=0;i<N;++i) {
+     double wt=noise.weight(static_cast<int>(i%n),static_cast<int>(i/n));
+     if(wt<=0.)continue;
      double y=pY[i],m=pE[i];
-     v+=noise.dev(y,m)*noise.weight(static_cast<int>(i%n),static_cast<int>(i/n));
+     v+=noise.dev(y,m)*wt;
    }
    for(auto &a:parts)v+=pen(a);
    return v;
@@ -317,16 +336,21 @@ struct Workspace {
    std::vector<std::vector<int>> ions(n);
    for(int j=0;j<p;++j){
      for(int i=0;i<n;++i){
-       double v=0;
+       double v=0, wsum=0;
        for(int d=-2;d<=2;d++){
          int l=std::min(n-1,std::max(0,i+d));
-         v+=(3-std::abs(d))*(Y(l,j)-eta(l,j));
+         if(noise.weight(l,j)<=0.)continue;
+         double kw=3-std::abs(d);
+         v+=kw*(Y(l,j)-eta(l,j));
+         wsum+=kw;
        }
-       pulse[i]=v/9.;
+       pulse[i]=wsum>0.?v/wsum:0.;
      }
      for(int i=0;i<n;++i)if((i==0||pulse[i]>pulse[i-1])&&(i==n-1||pulse[i]>=pulse[i+1])){
+       double wt=noise.weight(i,j);
+       if(wt<=0.)continue;
        double sd=noise.id==1 ? std::sqrt(eta(i,j)+1) :
-                       std::sqrt(noise.variance(eta(i,j))/noise.weight(i,j));
+                       std::sqrt(noise.variance(eta(i,j))/wt);
        double z=pulse[i]/sd;
        if(z<cutoff)continue;
        double w=std::log1p(z);
@@ -354,15 +378,21 @@ struct Workspace {
      for(int i=std::max(a.l,c-std::min(R,20));i<std::min(a.r,c+std::min(R,20)+1);i++){
        x.clear();
        for(int j:support){
-         double floor=noise.id==1?1.:std::sqrt(noise.variance(eta(c,j))/noise.weight(c,j));
+         double wt=noise.weight(c,j);
+         if(wt<=0.)continue;
+         double floor=noise.id==1?1.:std::sqrt(noise.variance(eta(c,j))/wt);
          double v=std::max(floor,Y(c,j)-eta(c,j));
-         double s=0;
+         double s=0, wsum=0;
          for(int d=-1;d<=1;d++) {
            int l=std::min(n-1,std::max(0,i+d));
-           s+=(2-std::abs(d))*(Y(l,j)-eta(l,j));
+           if(noise.weight(l,j)<=0.)continue;
+           double kw=2-std::abs(d);
+           s+=kw*(Y(l,j)-eta(l,j));
+           wsum+=kw;
          }
-         x.push_back(s/(4*v));
+         if(wsum>0.)x.push_back(s/(wsum*v));
        }
+       if(x.empty())continue;
        double h=quant(x,.45);
        a.u[i-a.l]=h>.015?std::min(h,1.1):0.;
      }
@@ -414,9 +444,14 @@ struct Workspace {
      for(int j=0;j<p;++j){
        const double *yj = pY + static_cast<size_t>(j)*n;
        double *ej = pE + static_cast<size_t>(j)*n;
-       double g=0.;
-       for(int i=a.l;i<a.r;++i) g+=a.u[i-a.l]*(yj[i]-ej[i]);
-       double t=std::max(0.,a.v[j]+g/den);
+       double g=0., den_j=0.;
+       for(int i=a.l;i<a.r;++i) if(noise.weight(i,j)>0.) {
+         double ui=a.u[i-a.l];
+         g+=ui*(yj[i]-ej[i]);
+         den_j+=ui*ui;
+       }
+       if(!(den_j>0.))continue;
+       double t=std::max(0.,a.v[j]+g/den_j);
        if(std::isfinite(noise.upper))
          for(int i=a.l;i<a.r;++i)if(a.u[i-a.l]>0.)
              t=std::min(t,std::max(0.,a.v[j]+(noise.upper-ej[i])/a.u[i-a.l]));
@@ -437,7 +472,7 @@ List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int rad
                  int ncores=1) {
  if(ncores<1)ncores=1;
  Noise law(family,phi,theta,upper,trials,callbacks);
- if(automatic)floor_est(y,background,ncores);
+ if(automatic)floor_est(y,background,trials,ncores);
  Workspace w(y,background,radius,priceU,priceV,charge,law,ncores);
  w.mode=mode;w.local=local;w.alpha=alpha;
  std::vector<Part> parts;

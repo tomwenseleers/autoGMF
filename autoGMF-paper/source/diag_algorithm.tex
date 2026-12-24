@@ -1,0 +1,66 @@
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  >=Stealth,
+  node distance=4.5mm and 5.5mm,
+  io/.style={rectangle, rounded corners=4pt, draw=ink, fill=ink!7, line width=0.9pt,
+             align=center, inner sep=5pt, text width=2.6cm},
+  dec/.style={diamond, aspect=2.1, draw=indigoink, fill=indigoink!8, line width=0.85pt,
+              align=center, inner sep=2pt, font=\sffamily\scriptsize\bfseries},
+  stepbox/.style={rectangle, rounded corners=3pt, draw=tealink, fill=tealink!6, line width=0.8pt,
+                  align=center, inner sep=4.5pt, text width=3.1cm},
+  stepg/.style={rectangle, rounded corners=3pt, draw=indigoink, fill=indigoink!5, line width=0.8pt,
+                align=center, inner sep=4.5pt, text width=3.2cm},
+  valbox/.style={rectangle, rounded corners=3pt, draw=coralink, fill=coralink!7, line width=0.85pt,
+                 align=center, inner sep=5pt, text width=3.1cm}
+]
+% Input
+\node[io] (in) {\textbf{Input Matrix}\\ $Y \in (\mathbb{R}\cup\{\mathrm{NA}\})^{n\times p}$\\[-1pt]\scriptsize Designs $X,Z$, offset $O$,\\[-1pt]\scriptsize family $h$, constraints};
+
+% Decision
+\node[dec, right=6mm of in] (chk) {Dense signed\\[-1pt]Gaussian?};
+
+% Upper branch: Spectral Krylov & Stagewise EM-SVD path
+\node[stepg, above right=5mm and 7mm of chk] (sp1) {\textbf{1.\;Projection / Masking}\\ \scriptsize Matrix-free $X,Z,\alpha,\beta$ on \code{dgCMatrix}\\ or observed-entry init.\ on $\Omega$};
+\node[stepg, right=5mm of sp1] (sp2) {\textbf{2.\;Krylov / EM-SVD}\\ \scriptsize Doubling \code{RSpectra::svds} (no NA)\\ or stagewise GD-shrunk EM-SVD};
+\node[stepg, right=5mm of sp2] (sp3) {\textbf{3.\;Exact Thresholding}\\ \scriptsize Exact GD (\code{prediction}) or\\ Wishart/Gordon (\code{support})};
+
+% Lower branch: General C++17 Cyclic Fisher path
+\node[stepbox, below right=5mm and 7mm of chk] (gn1) {\textbf{1.\;Baseline \& Frozen $W_0$}\\ \scriptsize Fit $O,X,Z,\alpha,\beta$; pilot $\hat\phi,\hat\theta$ on $\Omega$;\\ freeze null Fisher weights $W_{0,\Omega}$};
+\node[stepbox, right=5mm of gn1] (gn2) {\textbf{2.\;Warm Birth Proposal}\\ \scriptsize Masked score SVD, sparse\\ screening, or NMF anchors};
+\node[stepbox, right=5mm of gn2] (gn3) {\textbf{3.\;1-D Monotone Sweeps}\\ \scriptsize OpenMP C++17 $O(npk)$ updates;\\ log-curvature 1-step descent};
+
+% Accept / Prune loop below gn2-gn3
+\node[stepbox, below=6mm of gn2, xshift=1.8cm, text width=7.1cm, draw=greenink, fill=greenink!6] (loop) {
+  \textbf{4.\;Global Criterion $Q_\bullet$ Check \& Backward Pruning}\\[-1pt]
+  \scriptsize Evaluate Fisher strength $S_d$, participation $(r_U,r_V)$, support code $L_d$;\\[-1pt]
+  \scriptsize accept if $Q_{\mathrm{new}}<Q_{\mathrm{old}}$; prune redundant sparse/NMF terms; stop at $K_{\max}$
+};
+
+% Final output + validation box on the right
+\node[valbox, right=6mm of sp3, yshift=-1.45cm, minimum height=3.8cm] (out) {
+  \textbf{Fitted Factors}\\ \textbf{\& Completion}\\[2pt]
+  \scriptsize $\widehat{k},\widehat{U},\widehat{V},\widehat{\mu}$ (incl.\ imputed\\[-1pt]
+  \scriptsize entries on $\Omega^c$) + optional\\[-1pt]
+  \scriptsize spectral shrinkage\\[5pt]
+  \color{coralink}\rule{2.7cm}{0.5pt}\\[4pt]
+  \textbf{Split Validation}\\ \scriptsize\code{validate\_terms()}\\ \code{validate\_rank()}\\[2pt]
+  \scriptsize Universal e-values $E_d=p_1/U_d$\\[-1pt]
+  \scriptsize Composite nulls (scale/size/\\[-1pt]
+  \scriptsize subspace/rank); FWER \& e-BH
+};
+
+% Arrows
+\draw[->, line width=0.85pt, ink] (in) -- (chk);
+\draw[->, line width=0.8pt, indigoink] (chk.north) |- node[pos=0.72, above, font=\sffamily\tiny\bfseries] {Yes (Path 1)} (sp1.west);
+\draw[->, line width=0.8pt, tealink] (chk.south) |- node[pos=0.68, below, font=\sffamily\tiny\bfseries] {No / NA / Sparse / NMF} (gn1.west);
+
+\draw[->, line width=0.8pt, indigoink] (sp1) -- (sp2);
+\draw[->, line width=0.8pt, indigoink] (sp2) -- (sp3);
+\draw[->, line width=0.8pt, indigoink] (sp3.east) -- ++(2.5mm,0) |- ([yshift=1.1cm]out.west);
+
+\draw[->, line width=0.8pt, tealink] (gn1) -- (gn2);
+\draw[->, line width=0.8pt, tealink] (gn2) -- (gn3);
+\draw[->, line width=0.8pt, greenink] (gn3.south) -- (gn3.south |- loop.north);
+\draw[->, line width=0.8pt, greenink] (loop.west) -- ++(-4mm,0) |- node[pos=0.25, left, align=center, font=\sffamily\tiny\bfseries] {Accept\\[-1pt]($k\!\leftarrow\!k\!+\!1$)} (gn2.south west);
+\draw[->, line width=0.8pt, coralink] (loop.east) -- ++(3.5mm,0) |- node[pos=0.72, above, font=\sffamily\tiny\bfseries] {Stop} ([yshift=-1.0cm]out.west);
+\end{tikzpicture}

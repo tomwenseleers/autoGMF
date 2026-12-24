@@ -9,9 +9,9 @@ repo:
     user: https://github.com/
 destination: ../docs
 home:
-  title: "autoGMF — Generalised matrix factorisation with automatic rank selection"
+  title: "autoGMF — Unified exponential-family matrix factorisation with automatic rank selection"
   description: >-
-    Generalised matrix factorisation with automatic rank selection. Examples, model assumptions and independent validation in R.
+    One unified R/C++17 framework for PCA, sparse PCA, GLM-PCA, zero-pseudocount compositional microbiome ordination, Bregman NMF, matrix completion, ordered GC/MS deconvolution, and split-sample universal inference.
 template:
   bootstrap: 5
   math-rendering: katex

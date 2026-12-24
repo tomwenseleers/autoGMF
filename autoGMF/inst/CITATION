@@ -1,6 +1,6 @@
 bibentry(
   bibtype = "Manual",
-  title   = "autoGMF - Generalised matrix factorisation with automatic rank selection",
+  title   = "autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference",
   author  = person("Tom", "Wenseleers"),
   year    = "2026",
   note    = paste("R package version", meta$Version),

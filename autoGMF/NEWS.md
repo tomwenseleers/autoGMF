@@ -1,5 +1,8 @@
 # autoGMF 0.3.0
 
+* Added native matrix completion (`NA` support) across all factorisation families: **Stagewise Regularised EM-SVD** (screening rank increments on observed-only residuals with Gavish–Donoho optimal shrinkage) for incomplete dense signed Gaussian matrices, plus masked Fisher-weighted cyclic scoring for exponential-family GMF, Bregman NMF, sparse PCA, `scale = TRUE`, and ordered models.
+* Added multi-omics completion (`breast.TCGA`, `nutrimouse`), diploid SNP genotype imputation (`binomial("logit"), trials = 2`), and naturally incomplete evolutionary comparative trait benchmarks (`ape::carnivora` + Revell phylogenetic GLS PCA).
+* Rewrote the accompanying manuscript in JMLR format unifying classical, sparse, nonnegative, compositional, ordered, and missing-data matrix factorisations with a general product-of-simplices theorem and cross-disciplinary Rosetta Stone.
 * Sparse validation now preserves contributions that the remaining directions cannot change. This can retain power under separation or a singular nuisance design. The `method` column identifies partial saturation.
 * Count likelihood bounds now allow for rounding in the score near separation. A binomial group without a finite fitted logit can use the conservative saturated bound even when the computed score rounds to zero.
 * `null = "subspace"` allows free amplitudes and nuisance covariates in log-Poisson, logit-binomial and log-negative-binomial deletion tests. `method` reports a conservative fallback if the likelihood cannot be certified. Response standardisation now allows a separate Gaussian validation variance per column.

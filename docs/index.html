@@ -5,16 +5,16 @@
 <meta charset="utf-8">
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<title>autoGMF — Generalised matrix factorisation with automatic rank selection • autoGMF</title>
+<title>autoGMF — Unified exponential-family matrix factorisation with automatic rank selection • autoGMF</title>
 <!-- katex math --><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" integrity="sha384-nB0miv6/jRmo5UMMR1wu3Gz6NLsoTkbqJghGIsx//Rlm+ZU03BU6SQNC66uf4l5+" crossorigin="anonymous">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" integrity="sha384-7zkQWkzuo3B5mTepMUcHkMB5jZaolc2xDwL6VFqjFALcbeS9Ggm/Yr2r3Dy4lfFg" crossorigin="anonymous"></script><script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js" integrity="sha384-43gviWU0YVjaDtb/GhzOouOXtZMP/7XUzwPTstBeZFe/+rCMvRwr4yROQP43s0Xk" crossorigin="anonymous" onload="renderMathInElement(document.body);"></script><script src="katex-auto.js"></script><script src="deps/jquery-3.6.0/jquery-3.6.0.min.js"></script><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
-<link href="deps/bootstrap-5.3.1/bootstrap.min.css" rel="stylesheet">
-<script src="deps/bootstrap-5.3.1/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
+<link href="deps/bootstrap-5.3.8/bootstrap.min.css" rel="stylesheet">
+<script src="deps/bootstrap-5.3.8/bootstrap.bundle.min.js"></script><link href="deps/font-awesome-6.5.2/css/all.min.css" rel="stylesheet">
 <link href="deps/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet">
 <script src="deps/headroom-0.11.0/headroom.min.js"></script><script src="deps/headroom-0.11.0/jQuery.headroom.min.js"></script><script src="deps/bootstrap-toc-1.0.1/bootstrap-toc.min.js"></script><script src="deps/clipboard.js-2.0.11/clipboard.min.js"></script><script src="deps/search-1.0.0/autocomplete.jquery.min.js"></script><script src="deps/search-1.0.0/fuse.min.js"></script><script src="deps/search-1.0.0/mark.min.js"></script><!-- pkgdown --><script src="pkgdown.js"></script><link href="extra.css" rel="stylesheet">
-<meta property="og:title" content="autoGMF — Generalised matrix factorisation with automatic rank selection">
-<meta name="description" content="Generalised matrix factorisation with automatic rank selection. Examples, model assumptions and independent validation in R.">
-<meta property="og:description" content="Generalised matrix factorisation with automatic rank selection. Examples, model assumptions and independent validation in R.">
+<meta property="og:title" content="autoGMF — Unified exponential-family matrix factorisation with automatic rank selection">
+<meta name="description" content="One unified R/C++17 framework for PCA, sparse PCA, GLM-PCA, zero-pseudocount compositional microbiome ordination, Bregman NMF, matrix completion, ordered GC/MS deconvolution, and split-sample universal inference.">
+<meta property="og:description" content="One unified R/C++17 framework for PCA, sparse PCA, GLM-PCA, zero-pseudocount compositional microbiome ordination, Bregman NMF, matrix completion, ordered GC/MS deconvolution, and split-sample universal inference.">
 </head>
 <body>
     <a href="#main" class="visually-hidden-focusable">Skip to contents</a>
@@ -56,68 +56,187 @@
   <main id="main" class="col-md-9"><div class="section level1">
 <div class="page-header"><h1 id="autogmf">autoGMF<a class="anchor" aria-label="anchor" href="#autogmf"></a>
 </h1></div>
-<p><strong>Generalised matrix factorisation with automatic rank selection</strong></p>
-<p><a href="https://tomwenseleers.github.io/autoGMF/articles/examples.html">Examples</a> · <a href="https://tomwenseleers.github.io/autoGMF/articles/validation.html">Inference</a> · <a href="https://tomwenseleers.github.io/autoGMF/reference/index.html">Reference</a> · <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf" class="external-link">Paper</a> · <a href="https://github.com/tomwenseleers/autoGMF/tree/main/autoGMF-paper/source" class="external-link">Source</a></p>
-<p>How many expression patterns do you need to reconstruct an assay? <code><a href="reference/gmf.html">gmf()</a></code> fits a matrix with a small number of components. A component pairs a row score with a column loading. You can model counts, binary observations and continuous measurements, adjust for known covariates or offsets, and restrict one or both factors to be sparse or nonnegative.</p>
-<ul>
-<li>Start with a signed Gaussian fit for principal components. Use <code>center = TRUE</code> to remove column means and <code>scale = TRUE</code> for correlation PCA.</li>
-<li>For counts, use <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">poisson()</a></code> or <code><a href="reference/gmf_nb.html">gmf_nb()</a></code> with a log exposure when appropriate. For binary observations, use <code><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial()</a></code>. Choose the distribution and link together.</li>
-<li>Use <code>sparse = "loadings"</code> for selected variables, <code>nonnegative = TRUE</code> for additive parts, or <code>ordered = TRUE</code> for localised mixtures on an ordered grid.</li>
-</ul>
+<p><strong>One unified exponential-family matrix factorisation framework with automatic rank selection, native matrix completion, zero-pseudocount compositional ordination, and split-sample universal inference</strong></p>
+<p><a href="https://tomwenseleers.github.io/autoGMF/articles/examples.html">Examples</a> · <a href="https://tomwenseleers.github.io/autoGMF/articles/compositional-ordination.html">CoDA &amp; Ordination</a> · <a href="https://tomwenseleers.github.io/autoGMF/articles/calibration.html">Theory</a> · <a href="https://tomwenseleers.github.io/autoGMF/articles/benchmarks.html">Benchmarks</a> · <a href="https://tomwenseleers.github.io/autoGMF/articles/validation.html">Inference</a> · <a href="https://tomwenseleers.github.io/autoGMF/reference/index.html">Reference</a> · <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf" class="external-link">JMLR Paper (PDF)</a></p>
+<hr>
+<div class="section level2">
+<h2 id="why-autogmf-one-statistical-framework-replaces-a-fragmented-ecosystem">Why <code>autoGMF</code>? One Statistical Framework Replaces a Fragmented Ecosystem<a class="anchor" aria-label="anchor" href="#why-autogmf-one-statistical-framework-replaces-a-fragmented-ecosystem"></a>
+</h2>
+<p>PCA, sparse PCA, biclustering, GLM-PCA, compositional microbiome ordination, Bregman NMF, matrix completion, and chromatographic peak deconvolution are routinely spread across incompatible packages with ad-hoc transformations and expensive cross-validation grids. <code><a href="reference/gmf.html">autoGMF::gmf()</a></code> unifies <strong>all of them</strong> inside one exponential-family model, one Fisher-information penalised-deviance objective, and one linear-in-rank <span class="math inline">O(npk)</span> OpenMP C++17 solver—automatically selecting the optimal rank (or active sparse/nonnegative component count) in a <strong>single adaptive pass</strong>:</p>
+<table class="table">
+<colgroup>
+<col width="25%">
+<col width="25%">
+<col width="25%">
+<col width="25%">
+</colgroup>
+<thead><tr>
+<th>Factorisation Family</th>
+<th>Special Cases Unified</th>
+<th>One-Line <code><a href="reference/gmf.html">gmf()</a></code> Call</th>
+<th>Scientific Domains</th>
+</tr></thead>
+<tbody>
+<tr>
+<td><strong>1. SVD &amp; Classical PCA</strong></td>
+<td>Truncated SVD, covariance/correlation PCA, double-centred AMMI (matrix-free on sparse <code>dgCMatrix</code>)</td>
+<td><code>gmf(Y, center = TRUE, scale = TRUE)</code></td>
+<td>Transcriptomics, genomics, quantitative traits</td>
+</tr>
+<tr>
+<td><strong>2. Sparse PCA &amp; Biclustering</strong></td>
+<td>High-dimensional <span class="math inline">\ell_0</span>-sparse loadings (<span class="math inline">p \gg n</span>), sparse scores, two-sided biclustering</td>
+<td><code>gmf(Y, sparse = "loadings", center = TRUE)</code></td>
+<td>Biomarker modules, gene co-expression, neuroimaging</td>
+</tr>
+<tr>
+<td><strong>3. Exponential-Family GMF &amp; SNP Imputation</strong></td>
+<td>Poisson, NB2 (<code><a href="reference/gmf_nb.html">gmf_nb()</a></code>), Binomial/Bernoulli logit (diploid SNPs, MIRT), Gamma, IG + covariates <code>X</code>, <code>Z</code>, <code>blocks</code>
+</td>
+<td><code>gmf(G/2, binomial("logit"), trials = 2, center = TRUE)</code></td>
+<td>scRNA-seq, GWAS ancestry &amp; SNP imputation, count assays</td>
+</tr>
+<tr>
+<td><strong>4. Zero-Pseudocount Compositional Ordination</strong></td>
+<td>Exact Baker multinomial (<code>poisson</code>) &amp; NB2 compositional GMF with zero pseudocounts</td>
+<td><code>gmf(Y, gmf_nb(), row_intercept = TRUE, column_intercept = TRUE)</code></td>
+<td>16S/shotgun microbiomes, metagenomics, relative abundances</td>
+</tr>
+<tr>
+<td><strong>5. Bregman NMF &amp; Binary Parts</strong></td>
+<td>Euclidean, KL/I-divergence, Itakura–Saito, NB2, and sparse binary logit NMF</td>
+<td><code>gmf(Y, poisson("identity"), nonnegative = TRUE)</code></td>
+<td>Metagenes, mutational signatures, spectroscopy, parts-based imaging</td>
+</tr>
+<tr>
+<td><strong>6. Native Matrix Completion (<code>NA</code>)</strong></td>
+<td>Stagewise regularised EM-SVD (Gaussian) &amp; masked Fisher scoring across EDF/NMF/sparse/ordered</td>
+<td><code>gmf(Y_with_NA, ...)</code></td>
+<td>Multi-omics block imputation, missing traits, SNP imputation</td>
+</tr>
+<tr>
+<td><strong>7. Ordered Additive Mixtures</strong></td>
+<td>Localised shape-free peak deconvolution (<span class="math inline">K &gt; p</span>) across 8 native exponential families</td>
+<td><code>gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE)</code></td>
+<td>10,000-scan GC/MS &amp; LC/MS chemometrics, time series</td>
+</tr>
+</tbody>
+</table>
+<p>Choose <code>ic = "prediction"</code> (default) to minimise mean-matrix reconstruction error (exact Gavish–Donoho equivalence on Gaussian SVD, paired with <code>predict(fit, shrink = TRUE)</code>), or <code>ic = "support"</code> to detect latent components and sparse supports above noise (with analytic Gordon or finite-sample bidiagonal Wishart calibration via <code>null_draws</code>).</p>
+<hr>
+</div>
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>The source package requires R 4.1 or later and a C++17 toolchain.</p>
+<p>Requires R <span class="math inline">\ge 4.1</span> and a C++17 toolchain:</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"RSpectra"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"tomwenseleers/autoGMF"</span>, subdir <span class="op">=</span> <span class="st">"autoGMF"</span><span class="op">)</span></span></code></pre></div>
-<p>Users of <code>bestrankGMF</code> can switch to <code><a href="https://tomwenseleers.github.io/autoGMF/">library(autoGMF)</a></code> and <code><a href="reference/gmf.html">gmf()</a></code>. Refit previously serialised models to obtain current metadata and validation behaviour.</p>
+<hr>
 </div>
 <div class="section level2">
-<h2 id="a-reproducible-example">A reproducible example<a class="anchor" aria-label="anchor" href="#a-reproducible-example"></a>
+<h2 id="showcase-1-pseudocount-free-compositional-microbiome-ordination">Showcase 1: Pseudocount-Free Compositional Microbiome Ordination<a class="anchor" aria-label="anchor" href="#showcase-1-pseudocount-free-compositional-microbiome-ordination"></a>
 </h2>
+<p>Microbiome 16S count tables combine 60–90% exact zeros with 10–100× sequencing-depth differences. Setting <code>row_intercept = TRUE</code> and <code>column_intercept = TRUE</code> fits exact zero-native compositional GMF—no arbitrary pseudocounts, no distorted log-ratios—and plots publication-ready biplots with <code><a href="reference/ordplot.html">ordplot()</a></code>.</p>
+<p>On the Human Microbiome Project 16S dataset (<code>diverse.16S</code>, 162 samples × 1,554 OTUs, 85.5% zeros), NB2 Compositional GMF achieves <strong>98.8% 5-NN body-site accuracy</strong> (and <strong>100%</strong> on <code>Koren.16S</code> while cutting sequencing-depth confounding by 34% vs. CLR-PCA); in overdispersed simulations, it recovers the exact rank in <strong>90%</strong> of replicates vs. <strong>0%</strong> for CLR-PCA, ILR-PCA, CAC-PCA, and Poisson multinomial GMF.</p>
+<div class="float">
+<img src="reference/figures/hmp_nb2_ordplot.png" alt="HMP 16S Microbiome NB2 Compositional GMF Ordination Biplot"><div class="figcaption">HMP 16S Microbiome NB2 Compositional GMF Ordination Biplot</div>
+</div>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Zero-pseudocount NB2 compositional ordination + publication-ready biplot</span></span>
+<span><span class="va">fit_coda</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">otu_counts</span>, family <span class="op">=</span> <span class="fu"><a href="reference/gmf_nb.html">gmf_nb</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>                row_intercept <span class="op">=</span> <span class="cn">TRUE</span>, column_intercept <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/ordplot.html">ordplot</a></span><span class="op">(</span><span class="va">fit_coda</span>, groups <span class="op">=</span> <span class="va">body_site</span>, ellipses <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>        loadings <span class="op">=</span> <span class="cn">TRUE</span>, top_loadings <span class="op">=</span> <span class="fl">10</span>, select_loadings <span class="op">=</span> <span class="st">"extremes"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># Extract zero-sum CLR loadings and predicted simplex compositions</span></span>
+<span><span class="va">L_clr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/clr_loadings.html">clr_loadings</a></span><span class="op">(</span><span class="va">fit_coda</span><span class="op">)</span></span>
+<span><span class="va">P_hat</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/fitted_compositions.html">fitted_compositions</a></span><span class="op">(</span><span class="va">fit_coda</span><span class="op">)</span></span></code></pre></div>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="showcase-2-multi-omics-completion-diploid-snp-imputation--evolutionary-traits">Showcase 2: Multi-Omics Completion, Diploid SNP Imputation &amp; Evolutionary Traits<a class="anchor" aria-label="anchor" href="#showcase-2-multi-omics-completion-diploid-snp-imputation--evolutionary-traits"></a>
+</h2>
+<p>Leave missing entries natively as <code>NA</code>—no ad-hoc zero filling or listwise deletion. For incomplete Gaussian matrices, <code>autoGMF</code> runs <strong>Stagewise Regularised EM-SVD</strong> (screening each rank increment on observed-only residuals with Gavish–Donoho shrinkage), achieving <strong>100% exact rank recovery all the way to 60% missingness</strong> in under 0.2 s while preventing block-missing explosion on multi-omics assays.</p>
+<ul>
+<li>
+<strong>Multi-omics completion (<code>breast.TCGA</code>, <code>nutrimouse</code>):</strong> Automatic rank selection nearly doubles 20% MCAR <span class="math inline">R^2</span> on TCGA (<code>0.393</code> vs. <code>0.200</code> for 2-PC) and more than doubles whole-lipidomics block imputation on <code>nutrimouse</code> (<code>0.288</code> vs. <code>0.136</code>).</li>
+<li>
+<strong>Diploid SNP imputation (<span class="math inline">240 \times 300</span>, 4-population admixture):</strong> Binomial-logit <code><a href="reference/gmf.html">gmf()</a></code> (<code>trials = 2</code>) recovers exact ancestry rank <span class="math inline">k = 3</span> in <strong>100%</strong> of runs up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability <span class="math inline">R^2</span> (<code>0.943</code>), hard-called 0/1/2 accuracy (<code>61.3%</code>), and binomial log-likelihood.</li>
+<li>
+<strong>Evolutionary comparative biology (<code><a href="https://rdrr.io/pkg/ape/man/carnivora.html" class="external-link">ape::carnivora</a></code>, 23.8% natural NAs):</strong> Imputes missing life-history traits across all 112 carnivore species at standardised 5-fold CV <span class="math inline">R^2 = \mathbf{0.702}</span> (log <span class="math inline">R^2 = 0.945</span>) vs. taxonomic family mean (<code>0.339</code>), unlocking full-sample Revell phylogenetic GLS PCA without discarding 80% of species!</li>
+</ul>
+<div class="float">
+<img src="reference/figures/completion_multiomics.png" alt="Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits"><div class="figcaption">Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits</div>
+</div>
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (A) Matrix completion with 30% missing entries (Stagewise Regularised EM-SVD)</span></span>
+<span><span class="va">U</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">100</span> <span class="op">*</span> <span class="fl">3</span><span class="op">)</span>, <span class="fl">100</span>, <span class="fl">3</span><span class="op">)</span>; <span class="va">V</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">80</span> <span class="op">*</span> <span class="fl">3</span><span class="op">)</span>, <span class="fl">80</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">Y</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/crossprod.html" class="external-link">tcrossprod</a></span><span class="op">(</span><span class="va">U</span>, <span class="va">V</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">matrix</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">8000</span>, sd <span class="op">=</span> <span class="fl">0.8</span><span class="op">)</span>, <span class="fl">100</span>, <span class="fl">80</span><span class="op">)</span></span>
+<span><span class="va">mask</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/sample.html" class="external-link">sample.int</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fl">0.30</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">Y</span><span class="op">)</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">Y_na</span> <span class="op">&lt;-</span> <span class="va">Y</span>; <span class="va">Y_na</span><span class="op">[</span><span class="va">mask</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="cn">NA</span></span>
+<span><span class="va">fit_na</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">Y_na</span>, center <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>selected_rank <span class="op">=</span> <span class="va">fit_na</span><span class="op">$</span><span class="va">k</span>, heldout_r2 <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/cor.html" class="external-link">cor</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit_na</span>, shrink <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">[</span><span class="va">mask</span><span class="op">]</span>, <span class="va">Y</span><span class="op">[</span><span class="va">mask</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (B) Diploid SNP imputation (allele dosages G in {0, 1, 2} with missing calls)</span></span>
+<span><span class="va">fit_snp</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">G_with_na</span> <span class="op">/</span> <span class="fl">2</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="st">"logit"</span><span class="op">)</span>, trials <span class="op">=</span> <span class="fl">2</span>, column_intercept <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="showcase-3-extreme-speed-single-cell-scale--chemometrics">Showcase 3: Extreme Speed, Single-Cell Scale &amp; Chemometrics<a class="anchor" aria-label="anchor" href="#showcase-3-extreme-speed-single-cell-scale--chemometrics"></a>
+</h2>
+<p>Avoiding cross-validation grids and cubic <span class="math inline">O(k^3)</span> inversions delivers order-of-magnitude speedups with bit-for-bit deterministic OpenMP C++17 parallelism:</p>
+<ul>
+<li>
+<strong>Single-cell RNA-seq scale (94,655 Zheng PBMC cells × 32,738 genes):</strong> Matrix-free sparse correlation PCA executes in <strong>2.07 s</strong> (<code>18.2 MB</code> sparse vs. <code>23.6 GB</code> dense OOM; <code>0.49 s</code> centred, <code>0.36 s</code> uncentred), while 64 KL metagenes + nonnegative NB2 <code>autoGMF</code> lift cell-type purity from <code>46.4%</code> to <strong>70.8%</strong> (and within-T-cell purity from <code>25.9%</code> to <strong>54.7%</strong>).</li>
+<li>
+<strong>Benchmark speedups:</strong> <strong>11–14×</strong> faster than full SVD, <strong>9–15×</strong> faster than <code>sgdGMF</code> 3-fold CV, <strong>36×</strong> faster than <code>NNLM</code>, and <strong>139×</strong> faster than <code>NMF</code> stability surveys, with <strong>2.8–3.9×</strong> deterministic OpenMP speedups on 8 cores.</li>
+<li>
+<strong>Chemometrics (8,000-peak GC/MS deconvolution):</strong> Single <span class="math inline">10{,}000\text{ scans} \times 550\text{ mass channels}</span> chromatogram deconvolved without peak-shape assumptions in <strong>5.0 s</strong>, matching <strong>7,995/8,000</strong> planted peaks (<span class="math inline">F_1 = 0.9977</span>).</li>
+</ul>
+<div class="float">
+<img src="reference/figures/scaling.png" alt="Computational Scaling Across Dense SVD, Sparse PCA, Exponential-Family GMF, and NMF"><div class="figcaption">Computational Scaling Across Dense SVD, Sparse PCA, Exponential-Family GMF, and NMF</div>
+</div>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="showcase-4-exact-finite-sample-split-sample-universal-inference">Showcase 4: Exact Finite-Sample Split-Sample Universal Inference<a class="anchor" aria-label="anchor" href="#showcase-4-exact-finite-sample-split-sample-universal-inference"></a>
+</h2>
+<p>Because adaptive rank selection invalidates naïve in-sample p-values, <code>autoGMF</code> pairs estimation with exact finite-sample <strong>split-sample universal inference</strong> (<code><a href="reference/validate_terms.html">validate_terms()</a></code>, <code><a href="reference/validate_rank.html">validate_rank()</a></code>) controlling <strong>FWER</strong> (weighted Bonferroni) or <strong>FDR</strong> (weighted e-BH) under composite nulls (<code>"fixed"</code>, <code>"scale"</code>/<code>"size"</code>, <code>"subspace"</code>):</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">329</span><span class="op">)</span></span>
 <span><span class="va">signal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">train</span> <span class="op">&lt;-</span> <span class="va">signal</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">signal</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="va">test</span> <span class="op">&lt;-</span> <span class="va">signal</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">signal</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">train</span>  <span class="op">&lt;-</span> <span class="va">signal</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">signal</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="va">val</span>    <span class="op">&lt;-</span> <span class="va">signal</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/length.html" class="external-link">length</a></span><span class="op">(</span><span class="va">signal</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
 <span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">train</span>, dispersion <span class="op">=</span> <span class="fl">1</span>, ic <span class="op">=</span> <span class="st">"prediction"</span><span class="op">)</span></span>
-<span><span class="va">fit</span><span class="op">$</span><span class="va">k</span></span>
-<span><span class="fu"><a href="https://rdrr.io/r/base/mean.html" class="external-link">mean</a></span><span class="op">(</span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span> <span class="op">-</span> <span class="va">test</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/validate_terms.html">validate_terms</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">test</span>, control <span class="op">=</span> <span class="st">"FWER"</span><span class="op">)</span></span>
-<span><span class="fu"><a href="reference/validate_rank.html">validate_rank</a></span><span class="op">(</span><span class="va">test</span>, <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, <span class="fl">0</span><span class="op">:</span><span class="fl">2</span>, dispersion <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
-<p>The <code>prediction</code> criterion targets reconstruction. The <code>support</code> criterion targets detection of components and active entries. A selected rank is conditional on the model, noise calibration, criterion and search limit. It can change when the scientific question changes.</p>
+<span><span class="fu"><a href="reference/validate_terms.html">validate_terms</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">val</span>, null <span class="op">=</span> <span class="st">"subspace"</span>, control <span class="op">=</span> <span class="st">"FWER"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/validate_terms.html">validate_terms</a></span><span class="op">(</span><span class="va">fit</span>, <span class="va">val</span>, null <span class="op">=</span> <span class="st">"subspace"</span>, control <span class="op">=</span> <span class="st">"FDR"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="reference/validate_rank.html">validate_rank</a></span><span class="op">(</span><span class="va">val</span>, <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span><span class="op">)</span>, ranks <span class="op">=</span> <span class="fl">0</span><span class="op">:</span><span class="fl">2</span>, dispersion <span class="op">=</span> <span class="fl">1</span><span class="op">)</span></span></code></pre></div>
+<hr>
 </div>
 <div class="section level2">
-<h2 id="cancer-cell-line-expression-and-held-out-gene-predictions">Cancer cell line expression and held-out gene predictions<a class="anchor" aria-label="anchor" href="#cancer-cell-line-expression-and-held-out-gene-predictions"></a>
+<h2 id="the-unified-three-package-suite">The Unified Three-Package Suite<a class="anchor" aria-label="anchor" href="#the-unified-three-package-suite"></a>
 </h2>
-<p>The NCI expression panel illustrates why the outcome matters. On 59 labelled profiles and 6,830 genes the two criteria retained 12 and 23 directions. When half the genes of a new cell line were hidden, the prediction and support rules reduced squared error by 24.2% and 28.6% relative to training means. Keeping all available training directions gave 32.1%. These are repeated split results for a particular prediction task. They do not measure recovery of a known biological rank.</p>
-<div class="float">
-<img src="reference/figures/cancer-lines.png" alt="Cancer cell line expression and held-out gene predictions"><div class="figcaption">Cancer cell line expression and held-out gene predictions</div>
-</div>
-<p><a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/cancer_lines.R" class="external-link">Reproduce the analysis</a> · <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/source/figures/cancer-lines.pdf" class="external-link">Download the vector figure</a> · <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/results" class="external-link">Browse the benchmark tables</a></p>
-</div>
-<div class="section level2">
-<h2 id="what-can-be-tested">What can be tested?<a class="anchor" aria-label="anchor" href="#what-can-be-tested"></a>
-</h2>
-<p><code><a href="reference/validate_terms.html">validate_terms()</a></code> compares the frozen prediction with a deletion on independent observations. <code><a href="reference/validate_rank.html">validate_rank()</a></code> tests Gaussian rank caps while allowing the directions to vary. An independent replicate must cover the same matrix or tensor positions. Set <code>control = "FWER"</code> to bound the probability of any false rejection or <code>control = "FDR"</code> to control the expected false discovery proportion. Choose the rule, weights and split in advance.</p>
-<p>A positive <code>gain</code> favours retention. <code>confirmed</code> reports the decision for the stated null. Unknown nuisance parameters require a valid profile or likelihood upper bound. See the <a href="https://tomwenseleers.github.io/autoGMF/articles/validation.html">inference guide</a> for the assumptions, including the limits of independent-cell likelihoods in biological data.</p>
-</div>
-<div class="section level2">
-<h2 id="related-models">Related models<a class="anchor" aria-label="anchor" href="#related-models"></a>
-</h2>
-<p><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a> fits matrices, <a href="https://tomwenseleers.github.io/autoGTF/" class="external-link">autoGTF</a> fits tensors, and <a href="https://tomwenseleers.github.io/autoGRRR/" class="external-link">autoGRRR</a> relates multivariate responses to predictors. Qualify shared function names with the package namespace if several packages are attached.</p>
+<ul>
+<li>
+<strong><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></strong> — Unsupervised two-way exponential-family matrix factorisation, sparse PCA, compositional GLM-PCA, Bregman NMF, ordered mixtures, and matrix completion.</li>
+<li>
+<strong><a href="https://tomwenseleers.github.io/autoGTF/" class="external-link">autoGTF</a></strong> — Order-<span class="math inline">M</span> exponential-family tensor factorisation (CP/PARAFAC, sparse CP, NTF, ordered 3-way PARAFAC, and complete/masked EM-HOOI Tucker completion).</li>
+<li>
+<strong><a href="https://tomwenseleers.github.io/autoGRRR/" class="external-link">autoGRRR</a></strong> — Supervised exponential-family reduced-rank regression, constrained &amp; partial ordination, <span class="math inline">q &gt; n</span> sparse/ridge multi-omics, discriminant analysis, phylogenetic GLS RRR, and missing-response completion.</li>
+</ul>
 </div>
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>
 </h2>
-<p>Use <code>citation("autoGMF")</code> in R for the package citation. The <a href="https://github.com/tomwenseleers/autoGMF/tree/main/autoGMF-paper" class="external-link">manuscript and source files</a> describe the method, assumptions and case studies.</p>
-</div>
-<div class="section level2">
-<h2 id="acknowledgements">Acknowledgements<a class="anchor" aria-label="anchor" href="#acknowledgements"></a>
-</h2>
-<p>OpenAI Codex and Gemini assisted with code development and drafting the documentation. The author is responsible for the scientific claims and implementation.</p>
+<p>Run <code>citation("autoGMF")</code> in R, or cite the accompanying JMLR preprint: <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf" class="external-link">autoGMF.pdf</a> (<a href="https://github.com/tomwenseleers/autoGMF/tree/main/autoGMF-paper/source" class="external-link">LaTeX source</a>).</p>
 </div>
 </div>
   </main><aside class="col-md-3"><div class="links">

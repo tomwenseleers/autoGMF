@@ -85,14 +85,16 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     double lower=positive?0.:-INFINITY, upper=INFINITY;
     for(int i:rows) {
       int a=idx(i);
-      double e=pe[a],d,m=M.mean(e,d),t=pw[a]*d/M.var(m);
+      double e=pe[a];
+      double base=e-old*x[i];
+      double l=(M.lo-base)/x[i],u=(M.hi-base)/x[i];
+      lower=std::max(lower,std::min(l,u));upper=std::min(upper,std::max(l,u));
+      if(pw[a]<=0.)continue;
+      double d,m=M.mean(e,d),t=pw[a]*d/M.var(m);
       g+=x[i]*t*(py[a]-m);
       h+=x[i]*x[i]*t*d;
       loss+=pw[a]*M.dev(py[a],m);
-      double base=e-old*x[i];
       if(price>0&&old!=0)zero+=M.valid(base)?pw[a]*M.dev(py[a],M.mean(base,d)):INFINITY;
-      double l=(M.lo-base)/x[i],u=(M.hi-base)/x[i];
-      lower=std::max(lower,std::min(l,u));upper=std::min(upper,std::max(l,u));
     }
     if(!(h>0.)||!std::isfinite(g)||lower>upper)return 0.;
     if(old==0)zero=loss;
@@ -103,7 +105,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
         int a=idx(i);
         double t=pe[a]+x[i]*(v-old),d;
         if(!M.valid(t)){value=INFINITY;break;}
-        value+=pw[a]*M.dev(py[a],M.mean(t,d));
+        if(pw[a]>0.)value+=pw[a]*M.dev(py[a],M.mean(t,d));
       }
       if(std::isfinite(value)&&value<=loss)break;
       if(bt==25){v=old;value=loss;break;}
@@ -139,8 +141,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
 
       // Fast path 1: Exact closed-form Gaussian identity (dense, nonnegative, or L0-sparse).
       if(gauss_exact){
-        double maxx=0.;
-        for(int i:rows) maxx=std::max(maxx,std::abs(x[i]));
+        double maxx=0., h_full=0.;
+        for(int i:rows) { maxx=std::max(maxx,std::abs(x[i])); h_full+=x[i]*x[i]; }
         if(score){
           gvec.assign(n,0.); hvec.assign(n,0.);
 #ifdef _OPENMP
@@ -156,8 +158,10 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
               const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
               for(int j=j0;j<j1;++j){
                 double wj=wi[j];
-                gvec[j]+=wj*xi*(yi[j]-ei[j]);
-                hvec[j]+=wj*xi2;
+                if(wj>0.){
+                  gvec[j]+=wj*xi*(yi[j]-ei[j]);
+                  hvec[j]+=wj*xi2;
+                }
               }
             }
           }
@@ -167,8 +171,10 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             const double *yi=py+i*n, *wi=pw+i*n, *ei=pe+i*n;
             for(int j=0;j<n;++j){
               double wj=wi[j];
-              gvec[j]+=wj*xi*(yi[j]-ei[j]);
-              hvec[j]+=wj*xi2;
+              if(wj>0.){
+                gvec[j]+=wj*xi*(yi[j]-ei[j]);
+                hvec[j]+=wj*xi2;
+              }
             }
           }
 #endif
@@ -177,7 +183,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
           for(int j=0;j<n;++j){
             double h=hvec[j];
             if(!(h>0.)||!std::isfinite(gvec[j]))continue;
-            double old=b[j], v=old+gvec[j]/h;
+            double old=b[j];
+            double v=(h_full>0. && h<0.005*h_full) ? (old*h+gvec[j])/(h+0.02*h_full) : (old+gvec[j]/h);
             if(positive && v<0.)v=0.;
             if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;
@@ -219,12 +226,16 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             double g=0., h=0.;
             for(int ri=0;ri<nrows;++ri){
               int i=rows[ri];
-              double xi=x[i], wi=wj[i];
-              g+=wi*xi*(yj[i]-ej[i]);
-              h+=wi*xi*xi;
+              double wi=wj[i];
+              if(wi>0.){
+                double xi=x[i];
+                g+=wi*xi*(yj[i]-ej[i]);
+                h+=wi*xi*xi;
+              }
             }
             if(!(h>0.)||!std::isfinite(g))continue;
-            double old=b[j], v=old+g/h;
+            double old=b[j];
+            double v=(h_full>0. && h<0.005*h_full) ? (old*h+g)/(h+0.02*h_full) : (old+g/h);
             if(positive && v<0.)v=0.;
             if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;

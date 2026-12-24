@@ -1,0 +1,94 @@
+\begin{tikzpicture}[
+  font=\sffamily\footnotesize,
+  >=Stealth,
+  node distance=5mm and 6mm,
+  core/.style={rectangle, rounded corners=4pt, draw=ink, fill=ink!6, line width=1pt,
+               align=center, inner sep=6pt, text width=12.6cm},
+  switch/.style={rectangle, rounded corners=3pt, draw=tealink, fill=tealink!10, line width=0.8pt,
+                 align=center, inner sep=4pt, minimum height=9mm, text width=2.75cm},
+  fam/.style={rectangle, rounded corners=3pt, draw=slateink, fill=white, line width=0.75pt,
+              align=left, inner sep=5pt, text width=2.45cm, minimum height=2.9cm},
+  famtitle/.style={font=\sffamily\scriptsize\bfseries, text=ink},
+  badge/.style={rectangle, rounded corners=2pt, draw=coralink, fill=coralink!10, line width=0.7pt,
+                align=center, inner sep=4pt, text width=12.6cm}
+]
+% Top unified model + objective box
+\node[core] (top) {
+  {\small\bfseries\color{ink} One Exponential-Family Model \& Fisher-Calibrated Penalised Deviance Objective}\\[3pt]
+  $\displaystyle g(\mu_{ij}) = \eta_{ij} = O_{ij} + \alpha_j + \beta_i + (X A^\top)_{ij} + (B Z^\top)_{ij} + \sum_{d=1}^k u_{id} v_{jd}, \qquad (i,j)\in\Omega$ \\[3pt]
+  $\displaystyle Q_\bullet(\mathcal{F}) = \frac{1}{\phi}\sum_{(i,j)\in\Omega} w_{ij}\, d\bigl(Y_{ij}, h(\eta_{ij})\bigr) + \sum_{d=1}^{k} C_\bullet\!\bigl(S_d, a_d, b_d, L_d\bigr), \qquad \bullet\in\{\text{\textbf{prediction}},\;\text{\textbf{support}}\}$
+};
+
+% Four user switches row
+\node[switch, below=7mm of top, xshift=-4.75cm] (sw1) {\textbf{Distribution \& Link}\\ \scriptsize Gaussian, Poisson, NB2,\\[-1pt]\scriptsize Binomial, Gamma, IG};
+\node[switch, right=3.5mm of sw1] (sw2) {\textbf{Factor Constraints}\\ \scriptsize Signed, Nonnegative ($U,V\!\ge\!0$),\\[-1pt]\scriptsize $\ell_0$-Sparse ($U$, $V$, or both)};
+\node[switch, right=3.5mm of sw2] (sw3) {\textbf{Baselines \& Mask}\\ \scriptsize Intercepts ($\alpha_j,\beta_i$), Covariates\\[-1pt]\scriptsize ($X,Z$), Offsets $O$, Missing $\Omega$};
+\node[switch, right=3.5mm of sw3] (sw4) {\textbf{Target Criterion}\\ \scriptsize \code{prediction} (GD/Bregman)\\[-1pt]\scriptsize \code{support} (Wishart/Gordon)};
+
+\draw[->, line width=0.8pt, ink] (top.south -| sw1.north) -- (sw1.north);
+\draw[->, line width=0.8pt, ink] (top.south -| sw2.north) -- (sw2.north);
+\draw[->, line width=0.8pt, ink] (top.south -| sw3.north) -- (sw3.north);
+\draw[->, line width=0.8pt, ink] (top.south -| sw4.north) -- (sw4.north);
+
+% Five unified factorisation families row
+\node[fam, below=8mm of sw1, xshift=-0.1cm, draw=indigoink, fill=indigoink!4] (f1) {
+  {\scriptsize\bfseries\color{indigoink} 1.\;SVD \& Classical PCA}\\[2pt]
+  \scriptsize\textbullet\;Truncated SVD\\
+  \textbullet\;Covariance \& Corr.\ PCA\\
+  \textbullet\;Double-centred / AMMI\\
+  \textbullet\;Revell GLS Phylo-PCA\\[2pt]
+  \tiny\color{muted} \code{gaussian()}, matrix-free\\[-1pt]\tiny\code{dgCMatrix} Krylov SVD
+};
+\node[fam, right=2.4mm of f1, draw=tealink, fill=tealink!4] (f2) {
+  {\scriptsize\bfseries\color{tealink} 2.\;Sparse PCA \& Biclust.}\\[2pt]
+  \scriptsize\textbullet\;Sparse PCA (\code{"loadings"})\\
+  \textbullet\;Corr.\ Sparse PCA\\
+  \textbullet\;Sparse SVD / Biclustering\\
+  \textbullet\;Sub-BBP support recovery\\[2pt]
+  \tiny\color{muted} Kraft-coded $\ell_0$ penalty\\[-1pt]\tiny$L(I,J)$ over active sets
+};
+\node[fam, right=2.4mm of f2, draw=greenink, fill=greenink!5] (f3) {
+  {\scriptsize\bfseries\color{greenink} 3.\;EPCA / GLM-PCA \& CoDA}\\[2pt]
+  \scriptsize\textbullet\;Poisson \& NB2 scRNA-seq\\
+  \textbullet\;Multinomial/NB2 CoDA\\
+  \textbullet\;Logistic PCA / Diploid SNP\\
+  \textbullet\;Gamma / MIRT / GLFMs\\[2pt]
+  \tiny\color{muted} Zero pseudocounts via\\[-1pt]\tiny\code{row+col} intercepts
+};
+\node[fam, right=2.4mm of f3, draw=coralink, fill=coralink!4] (f4) {
+  {\scriptsize\bfseries\color{coralink} 4.\;Bregman \& Binary NMF}\\[2pt]
+  \scriptsize\textbullet\;Euclidean NMF\\
+  \textbullet\;Poisson-KL / I-div.\ NMF\\
+  \textbullet\;Itakura--Saito (Gamma)\\
+  \textbullet\;NB2 \& Logistic Binary NMF\\[2pt]
+  \tiny\color{muted} \code{nonnegative=TRUE},\\[-1pt]\tiny optional sparse parts
+};
+\node[fam, right=2.4mm of f4, draw=goldink, fill=goldink!6] (f5) {
+  {\scriptsize\bfseries\color{goldink} 5.\;Ordered Mixtures}\\[2pt]
+  \scriptsize\textbullet\;Windowed GC/MS decon.\\
+  \textbullet\;Overlapping local peaks\\
+  \textbullet\;8 native EDF families\\
+  \textbullet\;Auto background \& merge\\[2pt]
+  \tiny\color{muted} \code{ordered=TRUE},\\[-1pt]\tiny $K$ can exceed $\min(n,p)$
+};
+
+% Clean horizontal bus connecting switches to families
+\coordinate (busY) at ($(sw1.south)!0.48!(f1.north)$);
+\draw[line width=0.75pt, tealink] (sw1.south) -- (sw1.south |- busY)
+  (sw2.south) -- (sw2.south |- busY)
+  (sw3.south) -- (sw3.south |- busY)
+  (sw4.south) -- (sw4.south |- busY);
+\draw[line width=0.85pt, tealink] (f1.north |- busY) -- (f5.north |- busY);
+\foreach \x in {f1,f2,f3,f4,f5} {
+  \draw[->, line width=0.75pt, tealink] (\x.north |- busY) -- (\x.north);
+}
+
+% Bottom matrix completion & universal inference strip
+\node[badge, below=5mm of f3] (bot) {
+  {\scriptsize\bfseries\color{coralink} Native Matrix Completion (\code{NA} $\Rightarrow w_{ij}=0$) \;\&\; Split-Sample Universal Inference (\code{validate\_terms}, \code{validate\_rank})}\\[1pt]
+  \scriptsize Missing-entry Fisher calibration across all five families \;\textbullet\; Multi-omics block \& SNP imputation \;\textbullet\; Finite-sample FWER (Bonferroni) \& FDR (e-BH) e-values
+};
+\foreach \x in {f1,f2,f3,f4,f5} {
+  \draw[->, line width=0.65pt, coralink!80] (\x.south) -- (\x.south |- bot.north);
+}
+\end{tikzpicture}

@@ -241,3 +241,35 @@ collect_atlas()
 ```
 
 See [Benchmarks](benchmarks.html#reproducible-gcms-deconvolution) for per-sample peak counts, one-to-one spectral/elution matching, and crowding diagnostics.
+
+---
+
+## 6. Native Matrix Completion (`NA`) & Diploid SNP Genotype Imputation
+
+Missing entries (`NA`) are supported natively across **every** `gmf()` model without zero filling or listwise deletion. For incomplete dense signed Gaussian matrices, `gmf()` runs **Stagewise Regularised EM-SVD** (screening each rank increment strictly on the observed-only residual with Gavish–Donoho optimal shrinkage), while exponential-family, sparse, nonnegative, and ordered models zero out missing cells in their C++17 Fisher-weighted updates.
+
+```{r completion-and-snp}
+set.seed(42)
+
+# (A) Incomplete Gaussian matrix completion (30% missing)
+U_c <- matrix(rnorm(80 * 3), 80, 3)
+V_c <- matrix(rnorm(60 * 3), 60, 3)
+M_c <- tcrossprod(U_c, V_c)
+Y_c <- M_c + matrix(rnorm(length(M_c), sd = 0.8), nrow(M_c), ncol(M_c))
+mask <- sample.int(length(Y_c), round(0.30 * length(Y_c)))
+Y_na <- Y_c; Y_na[mask] <- NA
+
+fit_na <- gmf(Y_na, center = TRUE, ic = "prediction")
+pred_na <- predict(fit_na, shrink = TRUE)
+c(selected_k = fit_na$k, heldout_r2 = round(cor(pred_na[mask], M_c[mask])^2, 3))
+
+# (B) Diploid SNP genotype imputation (G in {0, 1, 2}, trials = 2, 20% missing)
+p_true <- plogis(0.4 * M_c)
+G_obs <- matrix(rbinom(length(p_true), 2L, p_true), nrow(M_c), ncol(M_c))
+snp_mask <- sample.int(length(G_obs), round(0.20 * length(G_obs)))
+G_na <- G_obs; G_na[snp_mask] <- NA
+
+fit_snp <- gmf(G_na / 2, family = binomial("logit"), trials = 2L,
+               column_intercept = TRUE, ic = "prediction")
+c(snp_k = fit_snp$k, prob_r2 = round(cor(predict(fit_snp)[snp_mask], p_true[snp_mask])^2, 3))
+```

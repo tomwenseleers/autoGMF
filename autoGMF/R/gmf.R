@@ -53,7 +53,7 @@ gmf_nb <- function(theta=NULL,link="log") {
 # Standard models use the compiled sweep. Other regular family objects
 # can supply their own dev.resids, linkinv, mu.eta and variance functions.
 .model <- function(f,y,trials,offset,nn,ic,sparse,intercept,phi,compiled,
-                    sweeps,cycles,anchors,tol,bounds) {
+                    sweeps,cycles,anchors,tol,bounds,obs=NULL) {
   sp <- .parse_sparse(sparse)
   sparse_u <- sp[1L]; sparse_v <- sp[2L]; any_sparse <- sparse_u || sparse_v
   key <- f$family;link <- f$link
@@ -73,19 +73,25 @@ gmf_nb <- function(theta=NULL,link="log") {
   if(key=="quasipoisson")id <- 1L
   if(key=="quasibinomial")id <- 2L
   lid <- match(link,c("identity","log","inverse","sqrt","logit","probit","cloglog","cauchit","1/mu^2"),0L)-1L
+  if(is.null(obs)) obs <- trials > 0
+  if(!any(obs)) stop("Matrix y has no observed entries.")
+  all_obs <- all(obs)
+  y_obs <- if(all_obs) y else y[obs]
+  w_obs <- if(all_obs) trials else trials[obs]
   if(id==2L) {
-    if(any(y<0|y>1) || (!quasi && any(abs(y*trials-round(y*trials))>1.e-6)))
+    if(any(y_obs<0|y_obs>1) || (!quasi && any(abs(y_obs*w_obs-round(y_obs*w_obs))>1.e-6)))
        stop("Binomial y must contain proportions with compatible trial totals.")
-  } else if(any(trials!=1))stop("Use trial totals only with binomial or quasibinomial.")
-  if(id %in% c(1L,5L) && (any(y<0)||(!quasi && any(abs(y-round(y))>1.e-6))))
+  } else if(any(w_obs!=1))stop("Use trial totals only with binomial or quasibinomial.")
+  if(id %in% c(1L,5L) && (any(y_obs<0)||(!quasi && any(abs(y_obs-round(y_obs))>1.e-6))))
       stop("Use nonnegative counts, or quasipoisson for noninteger intensities.")
-  if(id %in% 3:4 && min(y)<=0)stop("Positive responses required.")
+  if(id %in% 3:4 && min(y_obs)<=0)stop("Positive responses required.")
   if(!quasi && id %in% c(1,2,5) && !is.null(phi) && phi!=1)stop("Unit dispersion is required.")
   autoPhi <- is.null(phi) && (quasi||id %in% c(0,3,4))
   if(is.null(phi))phi <- 1
+  if(!all_obs) y[!obs] <- if(id %in% 3:4) 1.0 else 0.0
   n <- nrow(y);p <- ncol(y)
-  ll <- log(log(sum(trials)))
-  s <- list(y=y,w=trials,offset=offset,f=f,id=id,nn=nn,
+  ll <- log(log(max(3,sum(w_obs))))
+  s <- list(y=y,w=trials,obs=obs,n_obs=sum(obs),has_na=!all_obs,offset=offset,f=f,id=id,nn=nn,
             sparse=any_sparse,sparse_u=sparse_u,sparse_v=sparse_v,
             intercept=intercept,ic=ic,phi=phi,theta=theta,autoNB=autoNB,autoPhi=autoPhi,
             quasi=quasi,sweeps=sweeps,cycles=cycles,tol=tol,anchors=anchors,
@@ -109,7 +115,7 @@ gmf_nb <- function(theta=NULL,link="log") {
   s$lo <- lo;s$hi <- hi
   s$cfg <- c(id,lid,theta,lo,hi,phi)
   if(compiled && id>=0 && lid>=0)s$native <- coordinate_sweep
-  if(compiled && id==1L && link=="log"){
+  if(compiled && id==1L && link=="log" && all_obs){
     positive <- y[y>0]
     s$constant <- sum(positive*(log(positive)-1))
   }
@@ -120,20 +126,27 @@ gmf_nb <- function(theta=NULL,link="log") {
 .estimate <- function(P,cap) {
   A <- P
   n <- nrow(P$y);p <- ncol(P$y)
-  k <- min(cap,6L,max(1L,floor(min(n,p)/12)))
+  nr <- n-ncol(A$X);nc <- p-ncol(A$Z)
+  k <- min(cap,6L,max(1L,floor(min(nr,nc)/12)))
+  if(!all(P$obs)){
+    df_nuis <- n*p - nr*nc + as.integer(A$intercept)
+    while(k > 1L && (P$n_obs - df_nuis - k*(nr+nc-k)) < max(10, 0.70*P$n_obs)) k <- k - 1L
+  }
   A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$sparse_u <- FALSE;A$sparse_v <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE
   A$sweeps <- min(P$sweeps,3L);A$cycles <- 1L;A$anchors <- min(A$anchors,1L)
   z <- .search(A,k,pilot=TRUE)
   mu <- A$f$linkinv(c(z$eta))
-  nr <- n-ncol(A$X);nc <- p-ncol(A$Z)
-  df <- max(1,(nr-z$k)*(nc-z$k)-as.integer(A$intercept))
+  df <- if(all(P$obs)) max(1,(nr-z$k)*(nc-z$k)-as.integer(A$intercept)) else
+    max(1,P$n_obs-(n*p-(nr-z$k)*(nc-z$k))-as.integer(A$intercept))
+  obs_v <- c(P$obs)
   if(P$autoNB) {
-     obj <- function(a) -sum(dnbinom(P$y,mu=mu,size=exp(a),log=TRUE))
+     yo <- c(P$y)[obs_v]; mo <- mu[obs_v]
+     obj <- function(a) -sum(dnbinom(yo,mu=mo,size=exp(a),log=TRUE))
      th <- exp(optimize(obj,log(c(1e-4,1e6)))$minimum)
      P$f <- MASS::negative.binomial(th,link=P$f$link)
      P$theta <- P$cfg[3] <- th
   }else{
-     v <- sum(c(P$w)*(c(P$y)-mu)^2/P$f$variance(mu))/df
+     v <- sum(c(P$w)[obs_v]*(c(P$y)[obs_v]-mu[obs_v])^2/P$f$variance(mu[obs_v]))/df
      if(!is.finite(v))stop("Cannot estimate dispersion. Supply a positive dispersion.")
      P$phi <- P$cfg[6] <- max(if(P$quasi)1 else 1e-10,v)
   }
@@ -193,6 +206,12 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'     inverse Gaussian, binomial, quasi-binomial) for localised, possibly
 #'     overlapping and multimodal profiles where the component count can exceed
 #'     the matrix rank.
+#'   \item \strong{Matrix Completion with Missing Entries (\code{NA})}:
+#'     native missing-entry (\code{NA}) handling across all models---including
+#'     stagewise regularised EM-SVD with Gavish--Donoho shrinkage for incomplete
+#'     dense signed Gaussian matrices and masked Fisher-weighted cyclic scoring
+#'     for exponential-family, sparse, nonnegative, and ordered models---with
+#'     missing-entry calibration invariance up to high missingness.
 #' }
 #'
 #' With inverse link \eqn{h}, the structured mean model is \eqn{\mu = h(\eta)},
@@ -208,11 +227,13 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' the component count can exceed the ordinary algebraic matrix rank, and exact
 #' recovery of individual nonzero entries requires further assumptions.
 #'
-#' @param y Numeric matrix. Use proportions for binomial responses. Sparse
-#'   input (\code{Matrix::dgCMatrix}) is supported on the Gaussian SVD/PCA path,
-#'   including \code{center = TRUE}, \code{scale = TRUE}, and \code{X}/\code{Z}
-#'   designs via matrix-free operators without densifying \code{y}.
-#'   Ordered input is densified.
+#' @param y Numeric matrix. Missing entries (\code{NA}) are supported natively
+#'   across Gaussian (stagewise regularised EM-SVD), exponential-family, sparse,
+#'   nonnegative, and ordered fits. Use proportions for binomial responses. Sparse
+#'   input (\code{Matrix::dgCMatrix}) is supported on the complete Gaussian
+#'   SVD/PCA path, including \code{center = TRUE}, \code{scale = TRUE}, and
+#'   \code{X}/\code{Z} designs via matrix-free operators without densifying
+#'   \code{y}. Ordered input is densified.
 #' @param family A scalar R family or constructor, or \code{\link{gmf_nb}}.
 #' @param nonnegative Constrain both latent factor matrices to be nonnegative.
 #' @param sparse Entrywise sparsity specification: \code{FALSE} or \code{"none"}
@@ -441,7 +462,9 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   thin <- inherits(y,"sparseMatrix")
   if(thin && !inherits(y,"dgCMatrix"))y <- methods::as(y,"dgCMatrix")
   if(!thin){y <- as.matrix(y);storage.mode(y)<-"double"}
-  if(!all(is.finite(if(thin)y@x else y)))stop("All observations must be finite.")
+  has_na <- if(thin) anyNA(y@x) else anyNA(y)
+  if(if(thin) any(is.infinite(y@x)|is.nan(y@x)) else any(is.infinite(y)|is.nan(y)))
+    stop("Observed entries of y must be finite (use NA for missing).")
   whole <- function(x,low=0)length(x)==1L&&is.finite(x)&&x>=low&&x==floor(x)
   if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else if(nonnegative)min(n,p) else
     min(n-if(sparse_u)0L else ncol(dx$Q)+as.integer(center_col),
@@ -493,10 +516,16 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     if(ic=="fgd")stop("Ordered fits support prediction, support or chen_li.")
     if(sparse_u!=sparse_v)stop("Ordered fits use sparse time profiles and spectra together.")
     if(thin)y <- as.matrix(y)
+    obs_ord <- !is.na(y)
+    if(!any(obs_ord))stop("Matrix y has no observed entries.")
     if(length(trials)!=1L && !identical(dim(trials),dim(y)))
       stop("Use a scalar trial count or a matrix matching y.")
-    if(!is.numeric(trials)||any(!is.finite(trials))||any(trials<1|trials!=floor(trials)))
+    w_ord <- if(length(trials)==1L) matrix(as.numeric(trials),n,p) else {
+      tm <- as.matrix(trials); storage.mode(tm) <- "double"; tm
+    }
+    if(!is.numeric(w_ord)||any(!is.finite(w_ord[obs_ord]))||any(w_ord[obs_ord]<1|w_ord[obs_ord]!=floor(w_ord[obs_ord])))
       stop("Supply positive integer trial counts.")
+    if(has_na) w_ord[!obs_ord] <- 0
     if(length(peak_cutoff)!=1L || !is.finite(peak_cutoff) || peak_cutoff<=0)
       stop("Use a positive peak_cutoff.")
     method <- "fixed"
@@ -505,15 +534,16 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     if(!count && is.null(offset))
       stop("Supply a fixed nonnegative background via offset for this ordered family.")
     if(is.null(dispersion) && family$family=="quasipoisson"){
-      unit <- if(any(y>0))min(y[y>0]) else 1
+      yo <- y[obs_ord]
+      unit <- if(any(yo>0))min(yo[yo>0]) else 1
       if(unit>1 && abs(unit-round(unit))>1.e-6 &&
-         max(abs(y/unit-round(y/unit)))<1.e-6){
+         max(abs(yo/unit-round(yo/unit)))<1.e-6){
         dispersion <- unit; method <- "observed lattice"
       } else stop("Supply dispersion for ordered quasi-counts unless scaled by a verifiable noninteger count unit.")
     }
     # Reuse the response-domain, dispersion and NB2 checks of the general path.
-    P <- .model(family,y,trials,offset,TRUE,ic,TRUE,FALSE,dispersion,TRUE,
-                sweeps,cycles,anchors,tol,bounds)
+    P <- .model(family,y,w_ord,offset,TRUE,ic,TRUE,FALSE,dispersion,TRUE,
+                sweeps,cycles,anchors,tol,bounds,obs=obs_ord)
     if(P$autoNB) stop("Specify the negative-binomial size for ordered data.")
     if(P$autoPhi || (P$id<0L && is.null(dispersion)))
       stop("Supply dispersion for this ordered family.")
@@ -526,10 +556,12 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
                      !isTRUE(P$f$valideta(c(min(offset),P$hi)))))
         stop("Provide finite, admissible mean bounds for an ordered custom family.")
     }
-    price <- if(scope=="global")c(log(c(n,p))*log(log(n*p)),max(n,p)*log(min(n,p))) else NULL
-    ans <- .ordered(y,P$phi,offset,max_rank,radius,sweeps,rounds,cutoff=peak_cutoff,
+    price <- if(scope=="global")c(log(c(n,p))*log(log(max(3,sum(w_ord[obs_ord])))),max(n,p)*log(min(n,p))) else NULL
+    ans <- .ordered(P$y,P$phi,offset,max_rank,radius,sweeps,rounds,cutoff=peak_cutoff,
                  prices=price,materialize=materialize,ic=ic,scope=scope,alpha=alpha,P=P,ncores=ncores)
     ans$dispersion_method <- method
+    ans$has_na <- has_na
+    ans$missing_fraction <- mean(!obs_ord)
     if(P$id==5L){ ans$theta <- P$theta; ans$theta_estimated <- FALSE }
     return(finish(ans,P$f))
   }
@@ -543,29 +575,63 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(thin && (length(off)>1||off!=0))
       stop("Nonzero offsets require a dense response.")
   if(spectral_ok && !nn && !any_sparse && !intercept && is.null(init) && is.null(bounds)){
-    stopifnot(all(trials==1))
-    if(center_row){
-      if(center_col) dx <- .basis(matrix(1,n,1),n)
-      dz <- .basis(matrix(1,p,1),p)
-      ans <- spectral(y,max_rank,dispersion,ic,materialize,FALSE,FALSE,alpha,dx,dz,off,null_draws,ncores=ncores)
-    } else {
-      ans <- spectral(y,max_rank,dispersion,ic,materialize,center_col,scale,alpha,dx,dz,off,null_draws,ncores=ncores)
+    if(!has_na){
+      stopifnot(all(trials==1))
+      if(center_row){
+        if(center_col) dx <- .basis(matrix(1,n,1),n)
+        dz <- .basis(matrix(1,p,1),p)
+        ans <- spectral(y,max_rank,dispersion,ic,materialize,FALSE,FALSE,alpha,dx,dz,off,null_draws,ncores=ncores)
+      } else {
+        ans <- spectral(y,max_rank,dispersion,ic,materialize,center_col,scale,alpha,dx,dz,off,null_draws,ncores=ncores)
+      }
+      ans$dispersion_method <- if(is.null(dispersion))"spectral" else "fixed"
+      ans$has_na <- FALSE
+      ans$missing_fraction <- 0
+      return(finish(ans))
+    } else if(is.null(blocks)){
+      if(thin){ y <- as.matrix(y); storage.mode(y) <- "double"; thin <- FALSE }
+      obs_tr <- !is.na(y)
+      if(length(trials)==1L) stopifnot(trials==1) else stopifnot(all(trials[obs_tr]==1))
+      if(center_row){
+        if(center_col) dx <- .basis(matrix(1,n,1),n)
+        dz <- .basis(matrix(1,p,1),p)
+        ans <- spectral_masked(y,max_rank,dispersion,ic,materialize,FALSE,FALSE,alpha,dx,dz,off,null_draws,ncores=ncores)
+      } else {
+        ans <- spectral_masked(y,max_rank,dispersion,ic,materialize,center_col,scale,alpha,dx,dz,off,null_draws,ncores=ncores)
+      }
+      return(finish(ans))
     }
-    ans$dispersion_method <- if(is.null(dispersion))"spectral" else "fixed"
-    return(finish(ans))
   }
-  if(thin)stop("For non-SVD fits supply an in-memory dense response matrix.")
+  if(thin){
+    if(has_na){
+      y <- as.matrix(y); storage.mode(y) <- "double"; thin <- FALSE
+    } else stop("For non-SVD fits supply an in-memory dense response matrix.")
+  }
   shift_vec <- 0; scale_vec <- 1
   if(scale){
-    if(center_col){
-      shift_vec <- colMeans(y)
-      y <- sweep(y,2,shift_vec,"-")
+    if(has_na){
+      obs_sc <- !is.na(y)
+      n_col <- colSums(obs_sc)
+      if(center_col){
+        shift_vec <- ifelse(n_col>0L, colSums(ifelse(obs_sc,y,0))/pmax(1L,n_col), 0)
+        y <- sweep(y,2,shift_vec,"-")
+      }
+      ssq <- colSums(ifelse(obs_sc,y*y,0))
+      sc_raw <- sqrt(ssq/pmax(1,n_col-1))
+      active <- is.finite(sc_raw) & sc_raw>0 & n_col>=2L
+      scale_vec <- ifelse(active,sc_raw,1)
+      y <- sweep(y,2,ifelse(active,1/scale_vec,0),"*")
+    } else {
+      if(center_col){
+        shift_vec <- colMeans(y)
+        y <- sweep(y,2,shift_vec,"-")
+      }
+      ssq <- colSums(y*y)
+      sc_raw <- sqrt(ssq/(n-1))
+      active <- is.finite(sc_raw) & sc_raw>0
+      scale_vec <- ifelse(active,sc_raw,1)
+      y <- sweep(y,2,ifelse(active,1/scale_vec,0),"*")
     }
-    ssq <- colSums(y*y)
-    sc_raw <- sqrt(ssq/(n-1))
-    active <- is.finite(sc_raw) & sc_raw>0
-    scale_vec <- ifelse(active,sc_raw,1)
-    y <- sweep(y,2,ifelse(active,1/scale_vec,0),"*")
   }
   if(any_center){
     if(nn)stop("Row/column centring is defined only for signed models.")
@@ -579,16 +645,19 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     if(length(x)==1L)return(matrix(as.numeric(x),n,p))
     stopifnot(identical(dim(x),dim(y)));x <- as.matrix(x);storage.mode(x)<-"double";x
   }
+  obs <- !is.na(y)
+  if(!any(obs))stop("Matrix y has no observed entries.")
   w <- mat(trials)
   off <- mat(if(is.null(offset))0 else offset)
-  stopifnot(all(is.finite(w)),all(w>0),all(w==floor(w)),all(is.finite(off)))
+  stopifnot(all(is.finite(w[obs])),all(w[obs]>0),all(w[obs]==floor(w[obs])),all(is.finite(off)))
+  if(has_na) w[!obs] <- 0
   if(!intercept && family$link=="identity" && family$family %in% c("poisson","quasipoisson") && nn)
       off[off==0] <- 1e-10
   P <- .model(family,y,w,off,nn,ic,sp,intercept,dispersion,compiled,
-              sweeps,cycles,anchors,tol,bounds)
+              sweeps,cycles,anchors,tol,bounds,obs=obs)
   P$X <- dx$Q;P$Z <- dz$Q;P$design <- design;P$alpha <- alpha
   P$blocks <- blocks;P$permutations <- permutations;P$ncores <- ncores
-  if(P$autoPhi && P$id==2L && all(w==1)){
+  if(P$autoPhi && P$id==2L && all(w[obs]==1)){
     P$autoPhi <- FALSE
     warning("Single Bernoulli observations cannot identify extra-binomial dispersion. Using one.")
   }
@@ -599,6 +668,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(P$id==5){z$theta <- P$theta;z$theta_estimated <- P$autoNB}
   z$pilot_rank <- P$pilot_rank
   z$offset <- off; z$constrained <- nn
+  z$has_na <- has_na; z$missing_fraction <- mean(!obs)
   if(scale){ z$center <- shift_vec; z$scale <- scale_vec }
   if(materialize){
     if(scale) z$mu <- z$eta <- predict.autoGMF(z,type="link") else
@@ -656,7 +726,10 @@ predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link")
 #' @export
 print.autoGMF <- function(x,...) {
   cat("autoGMF  ",x$family$family," / ",x$family$link,"\n",sep="")
-  cat(x$k,"components |",x$criterion,"|",x$solver,"\n")
+  cat(x$k,"components |",x$criterion,"|",x$solver)
+  if(!is.null(x$missing_fraction) && x$missing_fraction>0)
+    cat(sprintf(" | %.1f%% missing",100*x$missing_fraction))
+  cat("\n")
   cat("Scaled deviance",format(x$loss),"  penalty",format(x$penalty),
       "  criterion",format(x$gic),"\n")
   if(isTRUE(x$cap_reached))cat("Search ceiling reached. Check max_rank.\n")

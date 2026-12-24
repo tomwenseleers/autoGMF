@@ -1,0 +1,13 @@
+"dataset","task","method","k_hat","r2","rmse","median_feat_cor"
+"TCGA Breast (150x526)","20% random MCAR","autoGMF (prediction)",12,0.389156076166577,0.7789933800099,0.624077816439052
+"Nutrimouse (40x141)","Whole lipidomics block (5-fold)","autoGMF (prediction)",5,0.287739911532625,0.910607370664923,0.536382908530884
+"TCGA Breast (150x526)","Whole proteomics block (5-fold)","autoGMF (prediction)",14.2,0.0767465228444339,0.980996992987448,0.33505054181368
+"TCGA Breast (150x526)","20% random MCAR","autoGMF (support)",14.4,0.393209835906978,0.776392766740705,0.634233958610488
+"Nutrimouse (40x141)","Whole lipidomics block (5-fold)","autoGMF (support)",5.4,0.237730826197134,0.941240946656839,0.515330441736275
+"TCGA Breast (150x526)","Whole proteomics block (5-fold)","autoGMF (support)",17.2,0.0228772976830247,1.00883490679257,0.32316207221541
+"TCGA Breast (150x526)","20% random MCAR","Feature mean",0,-0.0151561171716712,1.00425473280655,0
+"Nutrimouse (40x141)","Whole lipidomics block (5-fold)","Feature mean",0,-0.000885388435143009,1.08209307289449,0
+"TCGA Breast (150x526)","Whole proteomics block (5-fold)","Feature mean",0,-0.000328671354395205,1.02297356021962,0
+"TCGA Breast (150x526)","20% random MCAR","Fixed 2-PC GMF",2,0.200216129108368,0.891378044413771,0.448127158504138
+"Nutrimouse (40x141)","Whole lipidomics block (5-fold)","Fixed 2-PC GMF",2,0.136427626613561,1.00547748551313,0.381998282271933
+"TCGA Breast (150x526)","Whole proteomics block (5-fold)","Fixed 2-PC GMF",2,0.0875204263262247,0.97722271462079,0.273419122101722
