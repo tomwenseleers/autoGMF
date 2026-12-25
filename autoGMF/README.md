@@ -139,3 +139,7 @@ validate_rank(val, predict(fit), ranks = 0:2, dispersion = 1)
 ## Citation
 
 Run `citation("autoGMF")` in R, or cite the accompanying JMLR preprint: [autoGMF.pdf](https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf) ([LaTeX source](https://github.com/tomwenseleers/autoGMF/tree/main/autoGMF-paper/source)).
+
+## Acknowledgements
+
+Antigravity (Google Gemini 4 Neon) and OpenAI Codex (GPT-6.3 Astra) were used to optimize and refactor code and help draft the documentation. The key ideas and methodological decisions are the authors' own, and the authors take full responsibility for the work presented here.
