@@ -438,6 +438,21 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!is.numeric(ncores)||length(ncores)!=1L||!is.finite(ncores)||ncores<1||ncores!=floor(ncores))
     stop("ncores must be a positive integer.")
   ncores <- as.integer(ncores)
+  # Direct 10x Genomics (.mtx/.mtx.gz/dir/.h5) or AnnData (.h5ad) sparse single-cell input
+  if (is.character(y) && length(y) == 1L) {
+    y <- read_10x(y)
+    if (missing(family)) family <- gmf_nb()
+    if (missing(row_intercept) && is.null(offset) && is.null(center)) row_intercept <- TRUE
+    fam_chk <- if (is.function(family)) family() else family
+    is_gauss_svd <- inherits(fam_chk, "family") && identical(fam_chk$family, "gaussian") &&
+                    identical(fam_chk$link, "identity") && !isTRUE(nonnegative) && !isTRUE(ordered)
+    if (!is_gauss_svd) {
+      if (as.double(nrow(y)) * as.double(ncol(y)) > 2e8) {
+        stop("Non-Gaussian dense GMF on >2e8 entries exceeds dense RAM budget; filter with read_10x(..., min_cells=...) or use family = gaussian() (matrix-free sparse SVD).")
+      }
+      y <- as.matrix(y)
+    }
+  }
   # Dispatch extended GLRM families (ZIP, ZINB, DM, Student-t, Tobit, Ordinal, Mixed-Type),
   # continuous entrywise weights, simplex/topic NMF, and archetypal analysis
   is_ext_fam <- (is.list(family) && !inherits(family,"family")) ||

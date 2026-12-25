@@ -24,7 +24,7 @@ Description: A unified, scalable framework for low-rank matrix factorisation
     scoring, spectral shrinkage, and split-sample deletion tests.
 Depends: R (>= 4.1.0)
 Imports: Matrix, Rcpp, MASS, ggplot2, grDevices, grid, methods, parallel, rlang, stats, utils
-Suggests: digest, RSpectra, ggrepel, testthat (>= 3.0.0), mgcv, pkgdown, knitr, rmarkdown
+Suggests: digest, RSpectra, ggrepel, rhdf5, testthat (>= 3.0.0), mgcv, pkgdown, knitr, rmarkdown
 LinkingTo: Rcpp
 VignetteBuilder: knitr
 SystemRequirements: C++17

@@ -122,11 +122,11 @@
 </tr>
 <tr>
 <td><strong>8. Extended GLRMs &amp; Harmonised Families</strong></td>
-<td>ZIP/ZINB scRNA-seq (<code><a href="reference/gmf_extended_families.html">gmf_zinb()</a></code>), overdispersed DM microbiome (<code><a href="reference/gmf_extended_families.html">gmf_dm()</a></code>), Student-<span class="math inline">t</span> (<code><a href="reference/gmf_extended_families.html">gmf_student_t()</a></code>), Tobit LOD (<code><a href="reference/gmf_extended_families.html">gmf_tobit()</a></code>), ordinal (<code><a href="reference/gmf_extended_families.html">gmf_ordinal()</a></code>), mixed-type <code>data.frame</code>/<code>list</code>, entrywise <code>weights</code>, <code>simplex</code>/<code>archetypal</code> NMF</td>
+<td>ZIP/ZINB scRNA-seq (<code><a href="reference/gmf_extended_families.html">gmf_zinb()</a></code>), overdispersed DM microbiome (<code><a href="reference/gmf_extended_families.html">gmf_dm()</a></code>), Student-<span class="math inline">t</span> (<code><a href="reference/gmf_extended_families.html">gmf_student_t()</a></code>), Tobit LOD (<code><a href="reference/gmf_extended_families.html">gmf_tobit()</a></code>), ordinal (<code><a href="reference/gmf_extended_families.html">gmf_ordinal()</a></code>), mixed-type <code>data.frame</code>/<code>list</code>, entrywise <code>weights</code>, <code>simplex</code>/<code>archetypal</code> NMF, direct 10x <code>.mtx</code>/<code>.mtx.gz</code>/<code>.h5</code>/<code>.h5ad</code> I/O (<code><a href="reference/read_10x.html">read_10x()</a></code>)</td>
 <td>
-<code>gmf(df, family = list(...))</code> / <code>gmf(Y, gmf_zinb())</code>
+<code>gmf("filtered_feature_bc_matrix.h5", gmf_nb())</code> / <code>gmf(df, family = list(...))</code>
 </td>
-<td>scRNA-seq dropout, clinical mixed tables, metabolomics LOD, topic modelling</td>
+<td>scRNA-seq dropout, 10x Genomics atlases, clinical mixed tables, metabolomics LOD</td>
 </tr>
 </tbody>
 </table>
