@@ -62,3 +62,49 @@ Any combination of standard GLM and extended families can also be supplied as
 a length-\code{ncol(y)} \code{list()} to \code{\link{gmf}} for mixed-type
 data table factorisation with native missing values (\code{NA}).
 }
+\examples{
+set.seed(1)
+n <- 50; p <- 24
+U <- matrix(rnorm(n * 2), n, 2); V <- matrix(rnorm(p * 2), p, 2)
+eta <- tcrossprod(U, V)
+
+# 1. Zero-Inflated NB2 (scRNA-seq dropout) & Zero-Inflated Poisson
+Y_zinb <- matrix(rnbinom(n * p, mu = exp(1 + 0.5 * eta), size = 3), n, p)
+Y_zinb[runif(n * p) < 0.35] <- 0
+fit_zinb <- gmf(Y_zinb, family = gmf_zinb(), max_rank = 3, ncores = 1)
+c(rank = fit_zinb$k, mean_pi0 = round(mean(fit_zinb$pi0), 2))
+
+Y_zip <- matrix(rpois(n * p, exp(1 + 0.5 * eta)), n, p)
+Y_zip[runif(n * p) < 0.30] <- 0
+gmf(Y_zip, family = gmf_zip(), max_rank = 3, ncores = 1)$k
+
+# 2. Overdispersed Dirichlet-Multinomial (pseudocount-free microbiome)
+A <- exp(0.6 + 0.5 * eta)
+Y_dm <- t(apply(A, 1, function(a) { g <- rgamma(p, a, 1); rmultinom(1, 300, g / sum(g)) }))
+fit_dm <- gmf(Y_dm, family = gmf_dm(), max_rank = 3, ncores = 1)
+c(dm_rank = fit_dm$k, max_rowsum_err = max(abs(rowSums(fit_dm$mu) - 1)))
+
+# 3. Outlier-robust Student-t & Left-censored Tobit (LOD = 0)
+Y_out <- 1.5 * eta + matrix(rnorm(n * p, sd = 0.4), n, p)
+Y_out[sample.int(n * p, 35)] <- Y_out[sample.int(n * p, 35)] + 25
+gmf(Y_out, family = gmf_student_t(df = 4), max_rank = 3, ncores = 1)$k
+
+Y_tob <- pmax(1.2 + eta + matrix(rnorm(n * p, sd = 0.4), n, p), 0)
+gmf(Y_tob, family = gmf_tobit(lod = 0), max_rank = 3, ncores = 1)$k
+
+# 4. Mixed-type table (Gaussian + Poisson + Binomial + Ordinal + NA)
+df_mix <- data.frame(
+  g1 = 1 + eta[, 1] + rnorm(n, sd = 0.4), g2 = eta[, 2] + rnorm(n, sd = 0.4),
+  p1 = rpois(n, exp(1 + 0.5 * eta[, 3])),  b1 = rbinom(n, 1, plogis(eta[, 4])),
+  o1 = as.integer(cut(eta[, 5] + rnorm(n, sd = 0.4), c(-Inf, -1, 0, 1, Inf)))
+)
+df_mix$g1[1:5] <- NA
+fams <- list(gaussian(), gaussian(), poisson(), binomial(), gmf_ordinal())
+gmf(df_mix, family = fams, max_rank = 3, ncores = 1)$k
+
+# 5. Simplex / Topic NMF and Archetypal Analysis
+W_s <- matrix(rexp(n * 2), n, 2); W_s <- W_s / rowSums(W_s)
+Y_s <- tcrossprod(W_s, matrix(runif(p * 2, 1, 8), p, 2)) + matrix(rnorm(n * p, sd = 0.2), n, p)
+fit_arch <- gmf(Y_s, archetypal = TRUE, max_rank = 3, ncores = 1)
+max(abs(rowSums(fit_arch$U) - 1))
+}

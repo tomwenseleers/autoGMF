@@ -42,3 +42,10 @@ and \eqn{Y_{\mathrm{val}} = Y - Y_{\mathrm{tr}}} (Neufeld et al. 2024), fits
 component validation (\code{\link{validate_terms}}) on \eqn{Y_{\mathrm{val}}}
 with exact FWER or FDR control.
 }
+\examples{
+set.seed(42)
+eta <- outer(rnorm(40), rnorm(20))
+Y <- matrix(rpois(800, exp(1.5 + 0.6 * eta)), 40, 20)
+res <- confirm_thinning(Y, train_frac = 0.5, max_rank = 3, control = "FWER", ncores = 1)
+res$confirmed_terms
+}

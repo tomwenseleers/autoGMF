@@ -39,3 +39,10 @@ into two independent copies \eqn{Y_{\mathrm{tr}} = Y + \gamma Z} and
 \eqn{Y_{\mathrm{tr}}}, and runs exact universal component validation on
 \eqn{Y_{\mathrm{val}}}.
 }
+\examples{
+set.seed(42)
+eta <- 2.2 * outer(rnorm(40), rnorm(20))
+Y <- eta + matrix(rnorm(800, sd = 1.0), 40, 20)
+res <- gmf_fission(Y, dispersion = 1.0, max_rank = 3, control = "FWER", ncores = 1)
+res$confirmed_terms
+}

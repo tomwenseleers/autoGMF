@@ -277,15 +277,49 @@ c(snp_k = fit_snp$k, prob_r2 = round(cor(predict(fit_snp)[snp_mask], p_true[snp_
 
 ---
 
-## 7. Extended GLRM Modalities & Single-Matrix Count Thinning
+## 7. Extended GLRM Modalities & Single-Matrix Confirmation
 
-`autoGMF` also unifies zero-inflated single-cell dropout (`gmf_zinb()`, `gmf_zip()`), overdispersed Dirichlet–Multinomial compositions (`gmf_dm()`), outlier-robust Student-$t$ completion (`gmf_student_t()`), left-censored Tobit LOD assays (`gmf_tobit()`), cumulative-logit ordinal columns (`gmf_ordinal()`), mixed-type `data.frame`/`list` tables, entrywise `weights`, simplex/topic NMF (`simplex = TRUE`), archetypal analysis (`archetypal = TRUE`), and single-matrix confirmatory inference (`confirm_thinning()`, `gmf_fission()`):
+`autoGMF` natively covers the full Udell et al. (2016) Generalised Low-Rank Model (GLRM) spectrum and harmonises noise families and single-matrix confirmatory inference with the rest of the five-package `auto`-suite (`autoGMF`, `autoGTF`, `autoGRRR`, `autoSelect`, `autoCluster`).
 
-```{r extended-glrm-demo}
+### 7.1 Zero-Inflated Counts (`gmf_zinb()` & `gmf_zip()`) and Overdispersed Dirichlet–Multinomial (`gmf_dm()`)
+
+For single-cell RNA-seq counts with technical dropout zeros (`gmf_zinb()`, `gmf_zip()`) or overdispersed compositional microbiome counts without pseudocounts (`gmf_dm()`), exact structural-zero EM and Chinese-Restaurant-Table (CRT) Poisson MM reuse the compiled OpenMP C++17 Fisher kernels:
+
+```{r extended-glrm-counts}
 set.seed(2026)
-n <- 70; p <- 30
+n <- 80; p <- 30
 Z <- matrix(rnorm(n * 2), n, 2); V <- matrix(rnorm(p * 2), p, 2)
-M <- tcrossprod(Z, V)
+eta_true <- 1.2 + 0.6 * tcrossprod(Z, V)
+
+# (A) Zero-Inflated Negative Binomial (35% technical dropout + 10% NA)
+Y_zinb <- matrix(rnbinom(n * p, mu = exp(eta_true), size = 3), n, p)
+Y_zinb[matrix(runif(n * p) < 0.35, n, p)] <- 0
+na_m <- matrix(runif(n * p) < 0.10, n, p); Y_zinb[na_m] <- NA
+fit_zinb <- gmf(Y_zinb, family = gmf_zinb(), max_rank = 4L, ncores = 2L)
+c(zinb_k = fit_zinb$k, mean_pi0 = round(mean(fit_zinb$pi0), 2),
+  heldout_eta_r = round(cor(fit_zinb$eta[na_m], eta_true[na_m]), 3))
+
+# (B) Zero-Inflated Poisson (30% structural zeros)
+Y_zip <- matrix(rpois(n * p, exp(eta_true)), n, p)
+Y_zip[matrix(runif(n * p) < 0.30, n, p)] <- 0
+fit_zip <- gmf(Y_zip, family = gmf_zip(), max_rank = 4L, ncores = 2L)
+c(zip_k = fit_zip$k, mean_pi0 = round(mean(fit_zip$pi0), 2))
+
+# (C) Overdispersed Dirichlet-Multinomial microbiome (zero pseudocounts)
+A_dm <- exp(0.8 + 0.55 * tcrossprod(Z, V))
+P_true <- sweep(A_dm, 1L, rowSums(A_dm), "/")
+Y_dm <- t(apply(A_dm, 1L, function(a) { g <- rgamma(p, a, 1); rmultinom(1, 500, g / sum(g)) }))
+fit_dm <- gmf(Y_dm, family = gmf_dm(), max_rank = 4L, ncores = 2L)
+c(dm_k = fit_dm$k, simplex_r = round(cor(as.numeric(fit_dm$mu), as.numeric(P_true)), 3))
+```
+
+### 7.2 Outlier-Robust Student-*t* (`gmf_student_t()`), Tobit LOD (`gmf_tobit()`), and Entrywise `weights`
+
+Heavy-tailed Student-*t* weighting resists gross technical spikes during matrix completion, left-censored Tobit EM handles below-detection metabolomics/proteomics limits of detection (`lod`), and `weights` accepts arbitrary entrywise measurement precision matrices:
+
+```{r extended-glrm-robust}
+set.seed(2027)
+M <- 1.4 * tcrossprod(Z, V)
 
 # (A) Student-t robust completion under 8% gross spikes + 10% NA
 Y_out <- M + matrix(rnorm(n * p, sd = 0.4), n, p)
@@ -294,18 +328,70 @@ Y_out[sp] <- Y_out[sp] + sample(c(-1, 1), length(sp), TRUE) * 25
 na_idx <- sample.int(n * p, round(0.10 * n * p))
 Y_out[na_idx] <- NA
 fit_rob <- gmf(Y_out, family = gmf_student_t(df = 4), max_rank = 4L, ncores = 2L)
-c(robust_k = fit_rob$k, imputed_rmse = round(sqrt(mean((fit_rob$eta[na_idx] - M[na_idx])^2)), 3))
+fit_gau <- gmf(Y_out, family = gaussian(), max_rank = 4L, ncores = 2L)
+c(student_t_k = fit_rob$k,
+  student_t_rmse = round(sqrt(mean((fit_rob$eta[na_idx] - M[na_idx])^2)), 3),
+  gaussian_rmse  = round(sqrt(mean((fit_gau$eta[na_idx] - M[na_idx])^2)), 3))
 
-# (B) Simplex / Topic NMF (exact row-stochastic mixtures)
+# (B) Left-censored Tobit metabolomics (LOD = 0)
+Y_tob <- pmax(1.0 + M + matrix(rnorm(n * p, sd = 0.4), n, p), 0)
+fit_tob <- gmf(Y_tob, family = gmf_tobit(lod = 0), max_rank = 4L, ncores = 2L)
+c(tobit_k = fit_tob$k, latent_eta_r = round(cor(as.numeric(fit_tob$eta), as.numeric(1.0 + M)), 3))
+
+# (C) Entrywise measurement precision weights
+W_prec <- matrix(runif(n * p, 0.25, 4.0), n, p)
+Y_het <- M + matrix(rnorm(n * p, sd = 0.5 / sqrt(W_prec)), n, p)
+fit_wt <- gmf(Y_het, family = gaussian(), weights = W_prec, max_rank = 4L, ncores = 2L)
+c(weighted_k = fit_wt$k, signal_r = round(cor(as.numeric(fit_wt$eta), as.numeric(M)), 3))
+```
+
+### 7.3 Mixed-Type Data Tables (`family = list(...)`, `gmf_ordinal()`), Simplex NMF & Archetypal Analysis
+
+Pass a heterogeneous `data.frame` with a per-column `family = list(...)` to integrate Gaussian, Poisson, binomial, cumulative-logit ordinal (`gmf_ordinal()`), and Tobit columns with native `NA`s into one shared latent space; or constrain sample loadings to the probability simplex (`simplex = TRUE`) and archetypes to the convex hull of observed samples (`archetypal = TRUE`):
+
+```{r extended-glrm-mixed-simplex}
+set.seed(2028)
+df_mix <- data.frame(
+  g1 = 2 + 1.4 * Z[, 1] + rnorm(n, sd = 0.4),
+  g2 = -1 + 1.4 * Z[, 2] + rnorm(n, sd = 0.4),
+  p1 = rpois(n, exp(1.2 + 0.7 * Z[, 1])),
+  p2 = rpois(n, exp(1.0 - 0.7 * Z[, 2])),
+  b1 = rbinom(n, 1, plogis(2.0 * Z[, 1])),
+  b2 = rbinom(n, 1, plogis(-2.0 * Z[, 2])),
+  o1 = as.integer(cut(1.7 * Z[, 1] + rnorm(n, sd = 0.4), c(-Inf, -1, 0, 1, Inf))),
+  o2 = as.integer(cut(1.7 * Z[, 2] + rnorm(n, sd = 0.4), c(-Inf, -1, 0, 1, Inf))),
+  t1 = pmax(0.8 + 1.3 * Z[, 1] + rnorm(n, sd = 0.4), 0),
+  t2 = pmax(0.8 + 1.3 * Z[, 2] + rnorm(n, sd = 0.4), 0)
+)
+df_mix$g1[1:8] <- NA; df_mix$p1[9:16] <- NA
+fams <- list(gaussian(), gaussian(), poisson(), poisson(), binomial(), binomial(),
+             gmf_ordinal(), gmf_ordinal(), gmf_tobit(lod = 0), gmf_tobit(lod = 0))
+fit_mix <- gmf(df_mix, family = fams, max_rank = 4L, ncores = 2L)
+c(mixed_k = fit_mix$k, mean_canon_r = round(mean(cancor(fit_mix$U, Z)$cor), 3))
+
+# Simplex / Topic NMF (Poisson-KL) & Archetypal Analysis
 W_s <- matrix(rgamma(n * 3, 0.5, 1), n, 3); W_s <- W_s / rowSums(W_s)
 H_s <- matrix(rgamma(3 * p, 0.5, 1), 3, p); H_s <- H_s / rowSums(H_s)
 Y_top <- matrix(rpois(n * p, 200 * (W_s %*% H_s)), n, p)
 fit_top <- gmf(Y_top, family = poisson("identity"), nonnegative = TRUE,
                simplex = TRUE, max_rank = 4L, ncores = 2L)
-c(topics_k = fit_top$k, max_rowsum_err = max(abs(rowSums(fit_top$U) - 1)))
+Y_arc <- tcrossprod(W_s, matrix(runif(p * 3, 1, 8), p, 3)) + matrix(rnorm(n * p, sd = 0.2), n, p)
+fit_arc <- gmf(Y_arc, archetypal = TRUE, max_rank = 4L, ncores = 2L)
+c(topics_k = fit_top$k, topic_rowsum_err = max(abs(rowSums(fit_top$U) - 1)),
+  arch_k = fit_arc$k, arch_hull_err = max(abs(rowSums(fit_arc$archetype_weights) - 1)))
+```
 
-# (C) Single-matrix Poisson count thinning confirmation (no replicate needed)
-Y_cnt <- matrix(rpois(n * p, exp(1.4 + 0.5 * M)), n, p)
-ct <- confirm_thinning(Y_cnt, train_frac = 0.5, max_rank = 3L, control = "FWER", ncores = 2L)
+### 7.4 Single-Matrix Confirmation: Poisson Count Thinning (`confirm_thinning()`) & Gaussian Data Fission (`gmf_fission()`)
+
+When no independent validation matrix exists, `confirm_thinning()` splits a single Poisson count matrix and `gmf_fission()` splits a single Gaussian matrix into strictly independent training and validation matrices for exact finite-sample FWER/FDR component confirmation:
+
+```{r extended-glrm-thin-fiss}
+set.seed(2029)
+Y_cnt <- matrix(rpois(n * p, exp(1.5 + 0.55 * tcrossprod(Z, V))), n, p)
+ct <- confirm_thinning(Y_cnt, train_frac = 0.5, max_rank = 4L, control = "FWER", ncores = 2L)
 ct$confirmed_terms
+
+Y_g <- 2.2 * tcrossprod(Z, V) + matrix(rnorm(n * p, sd = 1.0), n, p)
+gf <- gmf_fission(Y_g, dispersion = 1.0, gamma = 1.0, max_rank = 4L, control = "FWER", ncores = 2L)
+gf$confirmed_terms
 ```
