@@ -39,7 +39,10 @@ gmf(
   compiled = TRUE,
   bounds = NULL,
   peak_cutoff = 6,
-  ncores = NULL
+  ncores = NULL,
+  weights = NULL,
+  simplex = FALSE,
+  archetypal = FALSE
 )
 }
 \arguments{
@@ -189,6 +192,17 @@ calibration, and ordered baseline estimation). Leave \code{NULL} to use
 \code{max(1L, round(parallel::detectCores() / 2))} (capped at 2 when
 \code{_R_CHECK_LIMIT_CORES_} is set). Results are deterministic across
 thread counts.}
+
+\item{weights}{Optional nonnegative observation weight matrix (or row/column
+vector) for weighted PCA and weighted GLRM factorisation.}
+
+\item{simplex}{Logical; constrain rows of \code{U} to lie on the probability
+simplex (\eqn{u_{iq} \ge 0,\; \sum_q u_{iq} = 1}) for topic models and
+admixture factorisation.}
+
+\item{archetypal}{Logical; fit Cutler--Breiman archetypal analysis
+(\eqn{U \in \Delta^{k-1}} and prototypes constrained to convex combinations
+of observed rows).}
 }
 \value{
 An object of class \code{autoGMF}. Components include count

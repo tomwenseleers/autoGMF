@@ -91,3 +91,32 @@ The ordered implementation uses a different, explicit entry charge in addition t
 For correlated blocks of columns a sensitivity analysis assigns an independent random sign to each row--block pair in the nuisance Pearson residuals. After projection let $\tau$ be the median largest squared singular value of the randomised residual matrices divided by $E_0$, floored at one. The fit uses strength $S/\tau$ and multiplies the resulting charge by $\tau$. The default is 39 draws. This empirical inflation cannot establish the symmetry or independence required by an exact randomisation test.
 
 A sweep with $q+r$ nuisance directions and $k$ terms costs order $np(k+q+r)$ for bounded scalar work. Visiting every rank up to $K$ with fixed numbers of sweeps and starts already incurs a term of order $npK^2$. A sparse matrix--vector product costs order the number of stored entries plus projection work. Reorthogonalisation, rebuilding candidates, restarts and convergence tolerances affect total time. Timings should therefore be interpreted together with the returned ranks.
+
+
+\section{Exact EM and CRT-Poisson MM Derivations for Harmonised GLRM Families}\label{app:glrm_em}
+
+This appendix establishes that every extended family in Section~\ref{sec:app_glrm} reduces to a provably monotone sequence of weighted exponential-family M-steps reusing our compiled OpenMP Fisher kernel.
+
+\begin{proposition}[Monotone EM and CRT-Poisson MM Ascent for Extended Families]\label{prop:glrm_mm}
+Let $\Omega$ denote the observed entry mask with prior weights $w_{ij} \ge 0$ ($w_{ij}=0$ on $\Omega^c$), and let $\eta^{(t)} = O + \text{baseline} + U^{(t)}V^{(t)\top}$ be the current iterate.
+\begin{enumerate}
+  \item \textbf{Zero-Inflated Poisson and NB2 (\code{gmf\_zip()}, \code{gmf\_zinb()}):} Introducing latent structural-zero indicators $Z_{ij} \sim \mathrm{Bernoulli}(\pi_{0j})$, the exact posterior expectation is $\tau_{ij}^{(t)} = \ind_{\{Y_{ij}=0\}} \pi_{0j}^{(t)} / \{\pi_{0j}^{(t)} + (1-\pi_{0j}^{(t)}) P_{\mathrm{count}}(0 \given \mu_{ij}^{(t)}, \theta^{(t)})\}$. Maximising the expected complete-data log-likelihood updates $\pi_{0j}^{(t+1)} = \sum_{i\in\Omega_j} \tau_{ij}^{(t)} / |\Omega_j|$ and reduces the $(\eta, \theta)$ M-step identically to a weighted Poisson or NB2 factorisation with entrywise weights $\widetilde w_{ij}^{(t)} = w_{ij}(1 - \tau_{ij}^{(t)})$, guaranteeing non-decreasing exact marginal log-likelihood at every iteration.
+  \item \textbf{Overdispersed Dirichlet--Multinomial (\code{gmf\_dm()}):} Let $\alpha_{ij} = \exp(\eta_{ij}) > 0$, $A_i = \sum_{j:(i,j)\in\Omega} \alpha_{ij}$, and $N_i = \sum_{j:(i,j)\in\Omega} Y_{ij}$. Using convexity of $a \mapsto \log\Gamma(y + a) - \log\Gamma(a)$ in $\log a$ and concavity of $A \mapsto \log\Gamma(A) - \log\Gamma(N_i + A)$ \citep{zhou2018crt}, defining the Chinese-Restaurant-Table (CRT) pseudo-counts and row exposures
+  \[
+    \widetilde y_{ij}^{(t)} = \alpha_{ij}^{(t)}\big\{\psi(Y_{ij} + \alpha_{ij}^{(t)}) - \psi(\alpha_{ij}^{(t)})\big\},
+    \qquad
+    \widetilde e_i^{(t)} = \psi(N_i + A_i^{(t)}) - \psi(A_i^{(t)}),
+  \]
+  where $\psi = \Gamma'/\Gamma$ is the digamma function, constructs a tight global minoriser
+  \[
+    \mathcal{L}_{\mathrm{DM}}(\eta) - \mathcal{L}_{\mathrm{DM}}(\eta^{(t)})
+    \;\ge\;
+    \sum_{(i,j)\in\Omega} \Big\{\widetilde y_{ij}^{(t)}(\eta_{ij} - \eta_{ij}^{(t)}) - \widetilde e_i^{(t)}\big(e^{\eta_{ij}} - e^{\eta_{ij}^{(t)}}\big)\Big\},
+  \]
+  which is algebraically identical to a Poisson-log likelihood on response $\widetilde y_{ij}^{(t)}$ with row offset $\log \widetilde e_i^{(t)}$. Any compiled Poisson-log sweep that increases this minoriser strictly increases the exact Dirichlet--Multinomial log-likelihood without pseudocounts.
+  \item \textbf{Student-$t$ (\code{gmf\_student\_t()}) and left-censored Tobit (\code{gmf\_tobit()}):} Representing $Y_{ij} \sim t_\nu(\eta_{ij}, \phi)$ as a Gamma scale mixture of Gaussians gives exact posterior precision weights $\widetilde w_{ij}^{(t)} = w_{ij}(\nu + 1)/\{\nu + (Y_{ij}-\eta_{ij}^{(t)})^2/\phi\}$, reducing the M-step to weighted Gaussian factorisation. For Tobit responses censored at $L_j$, replacing each censored cell ($Y_{ij} \le L_j$) by its truncated-normal conditional expectation $\widetilde Y_{ij}^{(t)} = \eta_{ij}^{(t)} - \sqrt{\phi}\,\varphi(z_{ij}^{(t)})/\Phi(z_{ij}^{(t)})$ with $z_{ij}^{(t)} = (L_j - \eta_{ij}^{(t)})/\sqrt{\phi}$ yields exact monotone EM Gaussian M-steps.
+\end{enumerate}
+\end{proposition}
+\begin{proof}
+Parts~(1) and~(3) follow directly from Jensen's inequality on the latent-variable complete-data log-likelihoods (Dempster--Laird--Rubin EM). For Part~(2), recall that up to data-only constants $\mathcal{L}_{\mathrm{DM}}(\eta) = \sum_i \{\log\Gamma(A_i) - \log\Gamma(N_i + A_i)\} + \sum_{(i,j)\in\Omega} \{\log\Gamma(Y_{ij} + e^{\eta_{ij}}) - \log\Gamma(e^{\eta_{ij}})\}$. For any $y \ge 1$, $\log\Gamma(y + e^\eta) - \log\Gamma(e^\eta) = \sum_{m=0}^{y-1}\log(e^\eta + m)$ has second derivative with respect to $\eta$ equal to $\sum_{m=0}^{y-1} m e^\eta / (e^\eta + m)^2 \ge 0$, so it is convex in $\eta$ and therefore bounded below by its first-order tangent at $\eta_{ij}^{(t)}$ with slope $e^{\eta_{ij}^{(t)}}\{\psi(Y_{ij} + e^{\eta_{ij}^{(t)}}) - \psi(e^{\eta_{ij}^{(t)}})\} = \widetilde y_{ij}^{(t)}$. Meanwhile, $\log\Gamma(A) - \log\Gamma(N_i + A) = -\sum_{m=0}^{N_i - 1}\log(A + m)$ has positive second derivative $\sum_{m=0}^{N_i - 1}(A + m)^{-2} \ge 0$ with respect to $A$, so it is convex in $A$ and bounded below by its linear tangent $-\widetilde e_i^{(t)}(A_i - A_i^{(t)})$ where $\widetilde e_i^{(t)} = \psi(N_i + A_i^{(t)}) - \psi(A_i^{(t)}) > 0$. Summing both tight lower bounds yields the stated exact Poisson-log minoriser with equality at $\eta = \eta^{(t)}$.
+\end{proof}

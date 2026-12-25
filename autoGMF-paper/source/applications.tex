@@ -211,3 +211,38 @@ Finally, we benchmarked Path~4 (\code{ordered = TRUE, nonnegative = TRUE, family
   \caption{Large-scale ordered additive-mixture deconvolution on 8,000-peak NP-Atlas GC/MS chromatograms (\code{atlas\_summary.csv}). Windowed nonnegative Poisson \pkg\ resolves up to 500 overlapping compounds per chromatogram in 5.0\,s/sample with $F_1 = 0.994$--$0.998$ under regular spacing and $0.893$ under crowded retention-index co-elution.}
   \label{fig:chrom}
 \end{figure}
+
+\subsection{Generalised Low-Rank Model (GLRM) Extensions, Harmonised Families, and Single-Matrix Confirmation}\label{sec:app_glrm}
+
+To bridge the remaining data modalities of Generalised Low-Rank Models \citep{udell} and harmonise \pkg\ with the full five-package \code{auto}-suite, \code{gmf()} natively supports six additional likelihood and structural extensions through exact Majorisation--Minimisation (MM) and EM wrappers around our compiled OpenMP Fisher kernels (formal proofs in Appendix~\ref{app:glrm_em}):
+\begin{itemize}
+  \item \textbf{Zero-inflated counts for scRNA-seq dropout (\code{gmf\_zip()}, \code{gmf\_zinb()}):} Separates technical dropout zeros ($\pi_{0j}$) from genuine biological count zeros while profiling NB2 dispersion $\theta$ inside the EM loop, preventing excess zeros from distorting cell-state axes.
+  \item \textbf{Overdispersed Dirichlet--Multinomial compositions (\code{gmf\_dm()}):} Extends pseudocount-free compositional ordination from Poisson--Multinomial to overdispersed Dirichlet--Multinomial count tables via exact Chinese-Restaurant-Table (CRT) Poisson MM \citep{zhou2018crt}, reusing the compiled Poisson-log C++17 sweep without arbitrary pseudocounts.
+  \item \textbf{Outlier-robust and limit-of-detection models (\code{gmf\_student\_t()}, \code{gmf\_tobit()}):} Heavy-tailed Student-$t$ scale-mixture weighting neutralises gross technical spikes in matrix completion, while left-censored Tobit EM imputes below-detection metabolomics or assay measurements using exact inverse Mills ratios.
+  \item \textbf{Mixed-type clinical/multi-modal tables (\code{family = list(...)}, \code{gmf\_ordinal()}, \code{weights}):} Fits heterogeneous \code{data.frame} tables mixing Gaussian, Poisson, binomial, cumulative-logit ordinal, Student-$t$, and Tobit columns simultaneously with arbitrary entrywise precision \code{weights} and native \code{NA}s.
+  \item \textbf{Simplex/topic NMF and archetypal analysis (\code{simplex = TRUE}, \code{archetypal = TRUE}):} Constrains sample loadings to the probability simplex ($\sum_d U_{id} = 1, U_{id} \ge 0$) for topic/signature modelling and optionally constrains basis archetypes to the convex hull of observed samples ($V^\top = W_{\mathrm{arch}} Y$).
+  \item \textbf{Single-matrix confirmatory inference (\code{confirm\_thinning()}, \code{gmf\_fission()}):} When an external replicate matrix is unavailable, exact Poisson binomial count thinning \citep{neufeld2024thin} and Gaussian data fission split a single observed matrix into strictly independent training and validation matrices for exact finite-sample FWER/FDR component confirmation via \code{validate\_terms()}.
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Verification of GLRM extensions, harmonised noise families, and single-matrix count thinning in \pkg\ (\code{cross\_suite\_harmonisation.csv}). All runs execute in $<0.3$\,s on 2 OpenMP threads.}
+\label{tab:glrm_harm}
+\scriptsize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}llrrl@{}}
+\toprule
+Task / Modality & Specification & Metric & Result & Details \\
+\midrule
+scRNA-seq dropout (40\% zeros + 10\% NA) & \code{gmf\_zinb()} & Held-out $\eta$ $r$ & \textbf{0.8744} & $\widehat{\bar\pi}_0 = 0.39$ (true $0.40$), $0.28$\,s \\
+Microbiome DM (zero pseudocounts) & \code{gmf\_dm()} & Simplex $r$ & \textbf{0.9631} & Zero pseudocounts, $0.07$\,s \\
+Outlier completion (8\% spikes + 10\% NA) & \code{gmf\_student\_t(4)} & Imputed RMSE & \textbf{0.1590} & Exact $\widehat k=2$ (vs.\ Gaussian $2.08$, $13.1\times$ lower) \\
+Metabolomics LOD (22\% left-censored) & \code{gmf\_tobit(lod=0)} & Latent $\eta$ $r$ & \textbf{0.9889} & Exact inverse-Mills EM, $0.03$\,s \\
+Mixed-type table (20 cols, 5 types + NA) & \code{family = list(...)} & Latent canon.\ $r$ & \textbf{0.9764} & Gauss+Pois+Bin+Ord+Tobit, $0.24$\,s \\
+Simplex/Topic NMF (Poisson-KL) & \code{simplex = TRUE} & Mean matrix $r$ & \textbf{0.9974} & Exact $\widehat k=3$, $\max|\sum_d U_{id}-1|=2.2\times 10^{-16}$ \\
+Single-matrix Poisson thinning & \code{confirm\_thinning()} & Confirmed terms & \textbf{2 / 2} & FWER $= 0.05$ on single matrix, $0.06$\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:glrm_harm} summarises these benchmarks: Student-$t$ matrix completion cuts missing-entry RMSE by \textbf{13.1$\times$} relative to Gaussian GMF under $8\%$ gross spikes ($0.159$ vs.\ $2.08$), ZINB recovers the true $40\%$ technical dropout rate accurately ($\widehat{\bar\pi}_0 = 0.39$) alongside held-out expression structure ($r = 0.8744$), mixed-type GLRM achieves $0.9764$ canonical correlation with the true 2-D latent space across five data modalities with missing entries, and simplex NMF satisfies exact row-stochasticity to machine precision ($2.2 \times 10^{-16}$).

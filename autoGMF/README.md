@@ -19,6 +19,7 @@ PCA, sparse PCA, biclustering, GLM-PCA, compositional microbiome ordination, Bre
 | **5. Bregman NMF & Binary Parts** | Euclidean, KL/I-divergence, Itakura–Saito, NB2, and sparse binary logit NMF | `gmf(Y, poisson("identity"), nonnegative = TRUE)` | Metagenes, mutational signatures, spectroscopy, parts-based imaging |
 | **6. Native Matrix Completion (`NA`)** | Stagewise regularised EM-SVD (Gaussian) & masked Fisher scoring across EDF/NMF/sparse/ordered | `gmf(Y_with_NA, ...)` | Multi-omics block imputation, missing traits, SNP imputation |
 | **7. Ordered Additive Mixtures** | Localised shape-free peak deconvolution ($K > p$) across 8 native exponential families | `gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE)` | 10,000-scan GC/MS & LC/MS chemometrics, time series |
+| **8. Extended GLRMs & Harmonised Families** | ZIP/ZINB scRNA-seq (`gmf_zinb()`), overdispersed DM microbiome (`gmf_dm()`), Student-$t$ (`gmf_student_t()`), Tobit LOD (`gmf_tobit()`), ordinal (`gmf_ordinal()`), mixed-type `data.frame`/`list`, entrywise `weights`, `simplex`/`archetypal` NMF | `gmf(df, family = list(...))` / `gmf(Y, gmf_zinb())` | scRNA-seq dropout, clinical mixed tables, metabolomics LOD, topic modelling |
 
 Choose `ic = "prediction"` (default) to minimise mean-matrix reconstruction error (exact Gavish–Donoho equivalence on Gaussian SVD, paired with `predict(fit, shrink = TRUE)`), or `ic = "support"` to detect latent components and sparse supports above noise (with analytic Gordon or finite-sample bidiagonal Wishart calibration via `null_draws`).
 
@@ -99,7 +100,16 @@ Avoiding cross-validation grids and cubic $O(k^3)$ inversions delivers order-of-
 
 ---
 
-## Showcase 4: Exact Finite-Sample Split-Sample Universal Inference
+## Showcase 4: Extended GLRM Modalities & Single-Matrix Confirmation
+
+Beyond classical exponential-family GMF, `autoGMF` natively covers the remaining Generalised Low-Rank Model (GLRM) modalities and single-matrix confirmatory inference:
+* **Zero-inflated scRNA-seq (`gmf_zinb()`, `gmf_zip()`):** Recovers true 40% technical dropout (`mean_pi0 = 0.39`) and held-out expression structure (`r = 0.8744`) in `0.28 s`.
+* **Overdispersed Dirichlet–Multinomial (`gmf_dm()`):** Pseudocount-free compositional ordination (`simplex r = 0.9631` in `0.07 s`) via exact CRT-Poisson MM.
+* **Outlier-robust (`gmf_student_t()`) & LOD-censored (`gmf_tobit()`):** Under 8% gross spikes + 10% NA, Student-$t$ cuts imputation RMSE **13.1×** vs. Gaussian GMF (`0.159` vs. `2.08`, exact $\widehat k = 2$).
+* **Mixed-type tables (`family = list(...)`, `gmf_ordinal()`), entrywise `weights`, `simplex` & `archetypal` NMF:** Recovers latent spaces across 5 simultaneous data modalities + NA at canonical `r = 0.9764`, and fits exact simplex/topic NMF (`r = 0.9974`, `max|rowSum-1| = 2.2e-16`).
+* **Single-matrix confirmation (`confirm_thinning()`, `gmf_fission()`):** Exact finite-sample FWER/FDR component validation from a single count or Gaussian matrix when no external replicate exists.
+
+## Showcase 5: Exact Finite-Sample Split-Sample Universal Inference
 
 Because adaptive rank selection invalidates naïve in-sample p-values, `autoGMF` pairs estimation with exact finite-sample **split-sample universal inference** (`validate_terms()`, `validate_rank()`) controlling **FWER** (weighted Bonferroni) or **FDR** (weighted e-BH) under composite nulls (`"fixed"`, `"scale"`/`"size"`, `"subspace"`):
 
@@ -118,11 +128,13 @@ validate_rank(val, predict(fit), ranks = 0:2, dispersion = 1)
 
 ---
 
-## The Unified Three-Package Suite
+## The Unified Five-Package Suite
 
-* **[autoGMF](https://tomwenseleers.github.io/autoGMF/)** — Unsupervised two-way exponential-family matrix factorisation, sparse PCA, compositional GLM-PCA, Bregman NMF, ordered mixtures, and matrix completion.
-* **[autoGTF](https://tomwenseleers.github.io/autoGTF/)** — Order-$M$ exponential-family tensor factorisation (CP/PARAFAC, sparse CP, NTF, ordered 3-way PARAFAC, and complete/masked EM-HOOI Tucker completion).
+* **[autoGMF](https://tomwenseleers.github.io/autoGMF/)** — Unsupervised two-way exponential-family matrix factorisation, mixed-type GLRMs, sparse PCA, compositional GLM-PCA, Bregman/simplex/archetypal NMF, ordered mixtures, and matrix completion.
+* **[autoGTF](https://tomwenseleers.github.io/autoGTF/)** — Order-$M$ exponential-family tensor factorisation (CP/PARAFAC, sparse CP, sparse COO tensors, NTF, ordered 3-way PARAFAC, and complete/masked EM-HOOI Tucker completion).
 * **[autoGRRR](https://tomwenseleers.github.io/autoGRRR/)** — Supervised exponential-family reduced-rank regression, constrained & partial ordination, $q > n$ sparse/ridge multi-omics, discriminant analysis, phylogenetic GLS RRR, and missing-response completion.
+* **[autoSelect](https://tomwenseleers.github.io/autoSelect/)** — Unified best subset and best subset of groups selection across GLMs, phylogenetic GLS, clustered/phylogenetic GEEs, and sparse deconvolution with selective and universal inference.
+* **[autoCluster](https://tomwenseleers.github.io/autoCluster/)** — Exponential-family mixture clustering, sparse feature-selecting clustering, Latent Block Model co-clustering, and Bregman hierarchical channel aggregation unified as constrained matrix factorisation.
 
 ## Citation
 

@@ -91,7 +91,10 @@ grids or cubic \(O(k^3)\) factor inversions.</p>
 <span>  compiled <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  bounds <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  peak_cutoff <span class="op">=</span> <span class="fl">6</span>,</span>
-<span>  ncores <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  ncores <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  weights <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  simplex <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  archetypal <span class="op">=</span> <span class="cn">FALSE</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -310,6 +313,23 @@ calibration, and ordered baseline estimation). Leave <code>NULL</code> to use
 <code>max(1L, round(parallel::detectCores() / 2))</code> (capped at 2 when
 <code>_R_CHECK_LIMIT_CORES_</code> is set). Results are deterministic across
 thread counts.</p></dd>
+
+
+<dt id="arg-weights">weights<a class="anchor" aria-label="anchor" href="#arg-weights"></a></dt>
+<dd><p>Optional nonnegative observation weight matrix (or row/column
+vector) for weighted PCA and weighted GLRM factorisation.</p></dd>
+
+
+<dt id="arg-simplex">simplex<a class="anchor" aria-label="anchor" href="#arg-simplex"></a></dt>
+<dd><p>Logical; constrain rows of <code>U</code> to lie on the probability
+simplex (\(u_{iq} \ge 0,\; \sum_q u_{iq} = 1\)) for topic models and
+admixture factorisation.</p></dd>
+
+
+<dt id="arg-archetypal">archetypal<a class="anchor" aria-label="anchor" href="#arg-archetypal"></a></dt>
+<dd><p>Logical; fit Cutler–Breiman archetypal analysis
+(\(U \in \Delta^{k-1}\) and prototypes constrained to convex combinations
+of observed rows).</p></dd>
 
 </dl></div>
     <div class="section level2">

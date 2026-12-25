@@ -1,5 +1,9 @@
 # autoGMF 0.3.0
 
+* Added **Generalised Low-Rank Model (GLRM) & Cross-Suite Harmonisation Extensions**:
+  * Harmonised noise families via exact EM and CRT-Poisson Majorisation–Minimisation: Zero-Inflated Poisson (`gmf_zip()`), Zero-Inflated Negative Binomial (`gmf_zinb()` with EM $\theta$ profiling for scRNA-seq dropout), Overdispersed Dirichlet–Multinomial (`gmf_dm()`, zero pseudocounts), outlier-robust Student-$t$ (`gmf_student_t()`), left-censored Tobit (`gmf_tobit()`), and cumulative-logit ordinal (`gmf_ordinal()`).
+  * Mixed-type data table factorisation (`family = list(...)` or direct `data.frame` input combining Gaussian, Poisson, binomial, ordinal, Student-$t$, and Tobit columns with native `NA`s), arbitrary entrywise precision `weights`, Simplex/Topic NMF (`simplex = TRUE`), and Archetypal Analysis (`archetypal = TRUE`).
+  * Single-matrix confirmatory inference: `confirm_thinning()` (exact Poisson binomial count thinning) and `gmf_fission()` (exact Gaussian data fission) paired with `validate_terms()`.
 * Added native matrix completion (`NA` support) across all factorisation families: **Stagewise Regularised EM-SVD** (screening rank increments on observed-only residuals with Gavish–Donoho optimal shrinkage) for incomplete dense signed Gaussian matrices, plus masked Fisher-weighted cyclic scoring for exponential-family GMF, Bregman NMF, sparse PCA, `scale = TRUE`, and ordered models.
 * Added multi-omics completion (`breast.TCGA`, `nutrimouse`), diploid SNP genotype imputation (`binomial("logit"), trials = 2`), and naturally incomplete evolutionary comparative trait benchmarks (`ape::carnivora` + Revell phylogenetic GLS PCA).
 * Rewrote the accompanying manuscript in JMLR format unifying classical, sparse, nonnegative, compositional, ordered, and missing-data matrix factorisations with a general product-of-simplices theorem and cross-disciplinary Rosetta Stone.

@@ -273,3 +273,39 @@ fit_snp <- gmf(G_na / 2, family = binomial("logit"), trials = 2L,
                column_intercept = TRUE, ic = "prediction")
 c(snp_k = fit_snp$k, prob_r2 = round(cor(predict(fit_snp)[snp_mask], p_true[snp_mask])^2, 3))
 ```
+
+
+---
+
+## 7. Extended GLRM Modalities & Single-Matrix Count Thinning
+
+`autoGMF` also unifies zero-inflated single-cell dropout (`gmf_zinb()`, `gmf_zip()`), overdispersed Dirichlet–Multinomial compositions (`gmf_dm()`), outlier-robust Student-$t$ completion (`gmf_student_t()`), left-censored Tobit LOD assays (`gmf_tobit()`), cumulative-logit ordinal columns (`gmf_ordinal()`), mixed-type `data.frame`/`list` tables, entrywise `weights`, simplex/topic NMF (`simplex = TRUE`), archetypal analysis (`archetypal = TRUE`), and single-matrix confirmatory inference (`confirm_thinning()`, `gmf_fission()`):
+
+```{r extended-glrm-demo}
+set.seed(2026)
+n <- 70; p <- 30
+Z <- matrix(rnorm(n * 2), n, 2); V <- matrix(rnorm(p * 2), p, 2)
+M <- tcrossprod(Z, V)
+
+# (A) Student-t robust completion under 8% gross spikes + 10% NA
+Y_out <- M + matrix(rnorm(n * p, sd = 0.4), n, p)
+sp <- sample.int(n * p, round(0.08 * n * p))
+Y_out[sp] <- Y_out[sp] + sample(c(-1, 1), length(sp), TRUE) * 25
+na_idx <- sample.int(n * p, round(0.10 * n * p))
+Y_out[na_idx] <- NA
+fit_rob <- gmf(Y_out, family = gmf_student_t(df = 4), max_rank = 4L, ncores = 2L)
+c(robust_k = fit_rob$k, imputed_rmse = round(sqrt(mean((fit_rob$eta[na_idx] - M[na_idx])^2)), 3))
+
+# (B) Simplex / Topic NMF (exact row-stochastic mixtures)
+W_s <- matrix(rgamma(n * 3, 0.5, 1), n, 3); W_s <- W_s / rowSums(W_s)
+H_s <- matrix(rgamma(3 * p, 0.5, 1), 3, p); H_s <- H_s / rowSums(H_s)
+Y_top <- matrix(rpois(n * p, 200 * (W_s %*% H_s)), n, p)
+fit_top <- gmf(Y_top, family = poisson("identity"), nonnegative = TRUE,
+               simplex = TRUE, max_rank = 4L, ncores = 2L)
+c(topics_k = fit_top$k, max_rowsum_err = max(abs(rowSums(fit_top$U) - 1)))
+
+# (C) Single-matrix Poisson count thinning confirmation (no replicate needed)
+Y_cnt <- matrix(rpois(n * p, exp(1.4 + 0.5 * M)), n, p)
+ct <- confirm_thinning(Y_cnt, train_frac = 0.5, max_rank = 3L, control = "FWER", ncores = 2L)
+ct$confirmed_terms
+```

@@ -410,6 +410,14 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' @seealso \code{\link{component_price}}, \code{\link{validate_terms}},
 #'   \code{\link{ordplot}}, \code{\link{clr_loadings}},
 #'   \code{\link{fitted_compositions}}
+#' @param weights Optional nonnegative observation weight matrix (or row/column
+#'   vector) for weighted PCA and weighted GLRM factorisation.
+#' @param simplex Logical; constrain rows of \code{U} to lie on the probability
+#'   simplex (\eqn{u_{iq} \ge 0,\; \sum_q u_{iq} = 1}) for topic models and
+#'   admixture factorisation.
+#' @param archetypal Logical; fit Cutler--Breiman archetypal analysis
+#'   (\eqn{U \in \Delta^{k-1}} and prototypes constrained to convex combinations
+#'   of observed rows).
 #' @export
 #' @example examples/gmf.R
 gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
@@ -421,7 +429,8 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
        cycles=2L,anchors=3L,rounds=1L,
        init=NULL,tol=1.e-6,column_intercept=FALSE,row_intercept=FALSE,
        center=NULL,scale=FALSE,materialize=NULL,compiled=TRUE,
-       bounds=NULL,peak_cutoff=6,ncores=NULL) {
+       bounds=NULL,peak_cutoff=6,ncores=NULL,
+       weights=NULL,simplex=FALSE,archetypal=FALSE) {
   ic <- match.arg(ic)
   scope <- match.arg(scope)
   stopifnot(length(alpha)==1L,alpha>0,alpha<1)
@@ -429,6 +438,20 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!is.numeric(ncores)||length(ncores)!=1L||!is.finite(ncores)||ncores<1||ncores!=floor(ncores))
     stop("ncores must be a positive integer.")
   ncores <- as.integer(ncores)
+  # Dispatch extended GLRM families (ZIP, ZINB, DM, Student-t, Tobit, Ordinal, Mixed-Type),
+  # continuous entrywise weights, simplex/topic NMF, and archetypal analysis
+  is_ext_fam <- (is.list(family) && !inherits(family,"family")) ||
+                (!is.function(family) && !is.null(attr(family,"gmf_ext"))) ||
+                is.data.frame(y)
+  if(is_ext_fam || !is.null(weights) || isTRUE(simplex) || isTRUE(archetypal)) {
+    return(.gmf_extended(y=y,family=family,nonnegative=nonnegative,sparse=sparse,
+                         max_rank=max_rank,intercept=intercept,offset=offset,
+                         trials=trials,dispersion=dispersion,ic=ic,X=X,Z=Z,
+                         alpha=alpha,sweeps=sweeps,cycles=cycles,tol=tol,
+                         column_intercept=column_intercept,row_intercept=row_intercept,
+                         center=center,scale=scale,weights=weights,
+                         simplex=simplex,archetypal=archetypal,ncores=ncores))
+  }
   for(x in list(ordered,scale,compiled,nonnegative,column_intercept,row_intercept))
     if(!is.logical(x)||length(x)!=1L||is.na(x))stop("Switches must be TRUE or FALSE.")
   if(!is.null(center)) {

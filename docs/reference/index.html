@@ -37,9 +37,9 @@
     </div>
 
     <div class="section level2">
-      <h2 id="core-unified-matrix-factorisation-engine">Core Unified Matrix Factorisation Engine<a class="anchor" aria-label="anchor" href="#core-unified-matrix-factorisation-engine"></a></h2>
+      <h2 id="core-unified-matrix-factorisation-glrm-engine">Core Unified Matrix Factorisation &amp; GLRM Engine<a class="anchor" aria-label="anchor" href="#core-unified-matrix-factorisation-glrm-engine"></a></h2>
 
-      <div class="section-desc"><p>Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank selection.</p></div>
+      <div class="section-desc"><p>Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, extended GLRM families (ZIP, ZINB, Dirichlet-Multinomial, Student-t, Tobit, ordinal, mixed-type tables), Bregman/simplex/archetypal NMF, entrywise-weighted completion, and multi-family ordered additive mixtures with automatic rank selection.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -59,6 +59,13 @@
 
         </dt>
         <dd>Negative-binomial family with optional pilot size estimation</dd>
+
+        <dt>
+
+          <code><a href="gmf_extended_families.html">gmf_zip()</a></code> <code><a href="gmf_extended_families.html">gmf_zinb()</a></code> <code><a href="gmf_extended_families.html">gmf_dm()</a></code> <code><a href="gmf_extended_families.html">gmf_student_t()</a></code> <code><a href="gmf_extended_families.html">gmf_tobit()</a></code> <code><a href="gmf_extended_families.html">gmf_ordinal()</a></code>
+
+        </dt>
+        <dd>Extended GLRM and Harmonised Noise Families for autoGMF</dd>
 
         <dt>
 
@@ -132,9 +139,9 @@
         </dt>
         <dd>Compositional Data Transformations (CLR, ILR, ALR, and Centered Arcsine Contrast)</dd>
       </dl></div><div class="section level2">
-      <h2 id="fisher-information-penalties-independent-validation">Fisher-Information Penalties &amp; Independent Validation<a class="anchor" aria-label="anchor" href="#fisher-information-penalties-independent-validation"></a></h2>
+      <h2 id="fisher-information-penalties-confirmatory-inference">Fisher-Information Penalties &amp; Confirmatory Inference<a class="anchor" aria-label="anchor" href="#fisher-information-penalties-confirmatory-inference"></a></h2>
 
-      <div class="section-desc"><p>Evaluate adaptive component penalties directly and test fitted components on independent replicates.</p></div>
+      <div class="section-desc"><p>Evaluate adaptive component penalties directly and confirm fitted components on independent replicates or via single-matrix Poisson count thinning and Gaussian data fission.</p></div>
 
       <dl></dl></div><div class="section level2">
 
@@ -161,6 +168,20 @@
 
         </dt>
         <dd>Test Gaussian rank caps on an independent replicate</dd>
+
+        <dt>
+
+          <code><a href="confirm_thinning.html">confirm_thinning()</a></code>
+
+        </dt>
+        <dd>Single-Matrix Poisson Count Thinning Confirmation for autoGMF</dd>
+
+        <dt>
+
+          <code><a href="gmf_fission.html">gmf_fission()</a></code>
+
+        </dt>
+        <dd>Single-Matrix Gaussian Data Fission Confirmation for autoGMF</dd>
       </dl></div><div class="section level2">
       <h2 id="package-overview">Package Overview<a class="anchor" aria-label="anchor" href="#package-overview"></a></h2>
 

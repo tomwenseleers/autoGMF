@@ -11,7 +11,7 @@ destination: ../docs
 home:
   title: "autoGMF — Unified exponential-family matrix factorisation with automatic rank selection"
   description: >-
-    One unified R/C++17 framework for PCA, sparse PCA, GLM-PCA, zero-pseudocount compositional microbiome ordination, Bregman NMF, matrix completion, ordered GC/MS deconvolution, and split-sample universal inference.
+    One unified R/C++17 framework for PCA, sparse PCA, GLM-PCA, zero-pseudocount compositional microbiome ordination (Poisson/NB2/Dirichlet-Multinomial), ZINB scRNA-seq, Student-t/Tobit/Ordinal mixed-type GLRMs, Bregman/simplex/archetypal NMF, matrix completion, ordered GC/MS deconvolution, and universal/thinning/fission inference.
 template:
   bootstrap: 5
   math-rendering: katex
@@ -50,11 +50,12 @@ navbar:
       text: Benchmarks
       href: articles/benchmarks.html
 reference:
-- title: Core Unified Matrix Factorisation Engine
-  desc: Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, NMF across Bregman divergences, and multi-family ordered additive mixtures with automatic rank selection.
+- title: Core Unified Matrix Factorisation & GLRM Engine
+  desc: Fit truncated SVD, PCA, sparse PCA, exponential-family and compositional GMF, extended GLRM families (ZIP, ZINB, Dirichlet-Multinomial, Student-t, Tobit, ordinal, mixed-type tables), Bregman/simplex/archetypal NMF, entrywise-weighted completion, and multi-family ordered additive mixtures with automatic rank selection.
   contents:
   - gmf
   - gmf_nb
+  - gmf_extended_families
   - gcms_id_spectra
   - predict.autoGMF
   - print.autoGMF
@@ -67,12 +68,14 @@ reference:
   - clr_loadings
   - fitted_compositions
   - coda_transform
-- title: Fisher-Information Penalties & Independent Validation
-  desc: Evaluate adaptive component penalties directly and test fitted components on independent replicates.
+- title: Fisher-Information Penalties & Confirmatory Inference
+  desc: Evaluate adaptive component penalties directly and confirm fitted components on independent replicates or via single-matrix Poisson count thinning and Gaussian data fission.
   contents:
   - component_price
   - validate_terms
   - validate_rank
+  - confirm_thinning
+  - gmf_fission
 - title: Package Overview
   contents:
   - autoGMF-package
