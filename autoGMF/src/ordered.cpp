@@ -2,6 +2,7 @@
 // [[Rcpp::plugins(cpp17)]]
 #include <Rcpp.h>
 #include "penalty.h"
+#include "shape_project.h"
 #include <vector>
 #include <cmath>
 #include <algorithm>
@@ -125,6 +126,7 @@ struct Workspace {
  NumericMatrix Y,eta,base;
  const Noise& noise;
  int mode=0;bool local=true;double alpha=.05;
+ int shape_u=0, shape_v=0;
  int n,p,R,ncores=1;
  double tu,tv,charge;
  Workspace(NumericMatrix y,NumericMatrix b,int radius,double su,double sv,double tax,const Noise& law,int nc=1):
@@ -132,7 +134,11 @@ struct Workspace {
  double pen(const Part& a,double* diag=nullptr) const {
    int s=nnz(a.u),t=nnz(a.v);
    if(!s||!t)return 0.;
-   if(!mode)return charge+tu*s+tv*t;
+   int s_eff = (shape_u == autoshape::SHAPE_LOGCONCAVE)
+     ? std::min(s, autoshape::count_logconcave_df(a.u.data(), static_cast<int>(a.u.size()))) : s;
+   int t_eff = (shape_v == autoshape::SHAPE_LOGCONCAVE)
+     ? std::min(t, autoshape::count_logconcave_df(a.v.data(), static_cast<int>(a.v.size()))) : t;
+   if(!mode)return charge+tu*s_eff+tv*t_eff;
    // Fisher information at the isolated component plus fixed background.
    // A term's penalty is independent of every other term, even in a merge.
    Vec q(a.u.size(),0.);
@@ -152,8 +158,8 @@ struct Workspace {
    double m=local?std::min(n,2*R+1):n;
    auto f=brgmf::charge(mode,m,p,brgmf::fraction(x,x2,s),brgmf::fraction(y,y2,t),
                          energy,local?std::log(n):0.,alpha);
-   if(diag){diag[0]=energy;diag[1]=f.m;diag[2]=f.p;diag[3]=f.value;diag[4]=tu*s+tv*t;}
-   return f.value+tu*s+tv*t;
+   if(diag){diag[0]=energy;diag[1]=f.m;diag[2]=f.p;diag[3]=f.value;diag[4]=tu*s_eff+tv*t_eff;}
+   return f.value+tu*s_eff+tv*t_eff;
  }
  void add(const Part& a,double sign) {
    for(int j=0;j<p;++j) if(a.v[j]>0)
@@ -238,8 +244,186 @@ struct Workspace {
    const int ncoef = static_cast<int>(coef.size());
    const int nact  = static_cast<int>(active.size());
    const double cost = pixel ? tv : tu;
+   const int sh = pixel ? shape_v : shape_u;
    const double *pY = Y.begin(), *pB = base.begin();
    double *pE = eta.begin();
+
+   if (sh > 0) {
+     Vec b_old = coef, b_cur = coef;
+     auto eval_dev_ord = [&](const Vec& bc) -> double {
+       double dval = 0.;
+       for (int j = 0; j < ncoef; ++j) {
+         const double dj = bc[j] - b_old[j];
+         for (int idx_k = 0; idx_k < nact; ++idx_k) {
+           const int k = active[idx_k];
+           const int row = a.l + (pixel ? k : j), col = pixel ? j : k;
+           const double wt = noise.weight(row, col);
+           if (wt <= 0.) continue;
+           const size_t off = static_cast<size_t>(col) * n + row;
+           const double m_cand = std::max(noise.id == 1 ? 1e-12 : pB[off], pE[off] + x[k] * dj);
+           if (!std::isfinite(m_cand) || (std::isfinite(noise.upper) && m_cand > noise.upper)) return INFINITY;
+           dval += wt * noise.dev(pY[off], m_cand);
+         }
+       }
+       return dval;
+     };
+     auto accum_gh_ord = [&](const Vec& bc, Vec& gv, Vec& hv, Vec& ub) {
+       gv.assign(ncoef, 0.); hv.assign(ncoef, 0.); ub.assign(ncoef, INFINITY);
+       for (int j = 0; j < ncoef; ++j) {
+         double g = 0., h = 0., hi = INFINITY;
+         for (int idx_k = 0; idx_k < nact; ++idx_k) {
+           const int k = active[idx_k];
+           const int row = a.l + (pixel ? k : j), col = pixel ? j : k;
+           const double wt = noise.weight(row, col);
+           if (wt <= 0.) continue;
+           const size_t off = static_cast<size_t>(col) * n + row;
+           const double b0 = std::max(noise.id == 1 ? 1e-12 : pB[off], pE[off] - x[k] * b_old[j]);
+           const double mv = std::max(noise.id == 1 ? 1e-12 : pB[off], b0 + x[k] * bc[j]);
+           if (std::isfinite(noise.upper)) hi = std::min(hi, std::max(0., (noise.upper - b0) / x[k]));
+           const double wv = wt / noise.variance(mv);
+           g += x[k] * wv * (pY[off] - mv);
+           h += x[k] * x[k] * wv;
+         }
+         gv[j] = g; hv[j] = h; ub[j] = hi;
+       }
+     };
+     Vec gv, hv, ub, z(ncoef), b_prop(ncoef), b_try(ncoef);
+     double dev_cur = eval_dev_ord(b_cur);
+     if (sh == autoshape::SHAPE_UNIMODAL) {
+       int ap0 = 0;
+       for (int j = 1; j < ncoef; ++j) if (b_cur[j] > b_cur[ap0]) ap0 = j;
+       bool feas = true;
+       for (int j = 0; j < ap0; ++j) if (b_cur[j] > b_cur[j + 1] + 1e-8) feas = false;
+       for (int j = ap0; j + 1 < ncoef; ++j) if (b_cur[j] < b_cur[j + 1] - 1e-8) feas = false;
+       for (int it = 0; it < 2; ++it) {
+         accum_gh_ord(b_cur, gv, hv, ub);
+         for (int j = 0; j < ncoef; ++j) {
+           double v = (hv[j] > 0. && std::isfinite(gv[j])) ? std::max(0., b_cur[j] + gv[j] / hv[j]) : b_cur[j];
+           z[j] = std::min(ub[j], v);
+         }
+         autoshape::project_unimodal(z.data(), hv.data(), ncoef, true, b_prop.data());
+         for (int j = 0; j < ncoef; ++j) b_prop[j] = std::min(ub[j], b_prop[j]);
+         double dp = eval_dev_ord(b_prop);
+         if (std::isfinite(dp) && (!feas || dp <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur)))) {
+           b_cur = b_prop; dev_cur = dp; feas = true;
+         } else if (feas) {
+           int ap = 0;
+           for (int j = 1; j < ncoef; ++j) if (b_cur[j] > b_cur[ap]) ap = j;
+           autoshape::project_unimodal_fixed_apex(z.data(), hv.data(), ncoef, ap, true, b_prop.data());
+           double gam = 1.0;
+           for (int bt = 0; bt < 18; ++bt) {
+             for (int j = 0; j < ncoef; ++j) b_try[j] = (1. - gam) * b_cur[j] + gam * b_prop[j];
+             double d2 = eval_dev_ord(b_try);
+             if (std::isfinite(d2) && d2 <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur))) {
+               b_cur = b_try; dev_cur = d2; break;
+             }
+             gam *= 0.5;
+           }
+         }
+       }
+     } else if (sh == autoshape::SHAPE_LOGCONCAVE) {
+       double peak = 0.;
+       for (int j = 0; j < ncoef; ++j) peak = std::max(peak, b_cur[j]);
+       bool feas = (peak > 0.);
+       if (feas) {
+         int f1 = -1, f2 = -1;
+         for (int j = 0; j < ncoef; ++j) if (b_cur[j] > 0.) { if (f1 < 0) f1 = j; f2 = j; }
+         for (int j = f1; j <= f2; ++j) if (b_cur[j] <= 0.) feas = false;
+         for (int j = f1; feas && j + 2 <= f2; ++j)
+           if (std::log(b_cur[j + 2]) - 2. * std::log(b_cur[j + 1]) + std::log(b_cur[j]) > 1e-6) feas = false;
+       }
+       if (peak <= 0.) {
+         accum_gh_ord(b_cur, gv, hv, ub);
+         for (int j = 0; j < ncoef; ++j) z[j] = (hv[j] > 0.) ? std::min(ub[j], std::max(0., gv[j] / hv[j])) : 0.;
+         autoshape::project_unimodal(z.data(), hv.data(), ncoef, true, b_prop.data());
+         for (int j = 0; j < ncoef; ++j) peak = std::max(peak, b_prop[j]);
+         if (peak <= 0.) return;
+         b_cur = b_prop; feas = false;
+       }
+       int i1 = 0, i2 = ncoef - 1;
+       autoshape::init_logconcave_support(b_cur.data(), 0, ncoef - 1, i1, i2);
+       accum_gh_ord(b_cur, gv, hv, ub);
+       if (i1 > 0 && gv[i1 - 1] > 0.) { --i1; b_cur[i1] = std::max(b_cur[i1], peak * 1e-4); feas = false; }
+       if (i2 + 1 < ncoef && gv[i2 + 1] > 0.) { ++i2; b_cur[i2] = std::max(b_cur[i2], peak * 1e-4); feas = false; }
+       const int qlen = i2 - i1 + 1;
+       Vec eta_lc(qlen), g_eta(qlen), h_eta(qlen), z_eta(qlen), eta_prop(qlen);
+       for (int k = 0; k < qlen; ++k) eta_lc[k] = std::log(std::max(b_cur[i1 + k], peak * 1e-8));
+       if (!feas) {
+         Vec wi(qlen, 1.0);
+         for (int k = 0; k < qlen; ++k) if (hv[i1 + k] > 0.) wi[k] = b_cur[i1 + k] * b_cur[i1 + k] * hv[i1 + k] + 1e-12;
+         autoshape::project_concave_1d(eta_lc.data(), wi.data(), qlen, eta_prop.data());
+         eta_lc = eta_prop;
+         b_cur.assign(ncoef, 0.);
+         for (int k = 0; k < qlen; ++k) b_cur[i1 + k] = std::min(ub[i1 + k], std::exp(std::min(50., eta_lc[k])));
+         double d0 = eval_dev_ord(b_cur);
+         if (std::isfinite(d0)) { dev_cur = d0; feas = true; } else { return; }
+       }
+       for (int it = 0; it < 3; ++it) {
+         accum_gh_ord(b_cur, gv, hv, ub);
+         for (int k = 0; k < qlen; ++k) {
+           const int j = i1 + k;
+           const double bj = b_cur[j];
+           g_eta[k] = bj * gv[j];
+           h_eta[k] = bj * bj * hv[j];
+           double stp = (h_eta[k] > 1e-18 && std::isfinite(g_eta[k])) ? (g_eta[k] / h_eta[k]) : 0.;
+           z_eta[k] = eta_lc[k] + std::max(-4., std::min(4., stp));
+         }
+         autoshape::project_concave_1d(z_eta.data(), h_eta.data(), qlen, eta_prop.data());
+         double gam = 1.0;
+         bool improved = false;
+         for (int bt = 0; bt < 18; ++bt) {
+           b_try.assign(ncoef, 0.);
+           bool ok = true;
+           for (int k = 0; k < qlen; ++k) {
+             double ek = (1. - gam) * eta_lc[k] + gam * eta_prop[k];
+             if (ek > 50.) { ok = false; break; }
+             double v = std::exp(ek);
+             if (v > ub[i1 + k]) { ok = false; break; }
+             b_try[i1 + k] = v;
+           }
+           if (ok) {
+             double dp = eval_dev_ord(b_try);
+             if (std::isfinite(dp) && dp <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur))) {
+               for (int k = 0; k < qlen; ++k) eta_lc[k] = (1. - gam) * eta_lc[k] + gam * eta_prop[k];
+               b_cur = b_try; dev_cur = dp; improved = true; break;
+             }
+           }
+           gam *= 0.5;
+         }
+         if (!improved) break;
+       }
+       peak = 0.;
+       for (int j = i1; j <= i2; ++j) peak = std::max(peak, b_cur[j]);
+       while (i1 < i2 && b_cur[i1] < peak * 1e-6) {
+         b_try = b_cur; b_try[i1] = 0.;
+         double dp = eval_dev_ord(b_try);
+         if (std::isfinite(dp) && dp <= dev_cur + 1e-7 * std::max(1., std::abs(dev_cur))) {
+           b_cur[i1] = 0.; dev_cur = dp; ++i1;
+         } else break;
+       }
+       while (i2 > i1 && b_cur[i2] < peak * 1e-6) {
+         b_try = b_cur; b_try[i2] = 0.;
+         double dp = eval_dev_ord(b_try);
+         if (std::isfinite(dp) && dp <= dev_cur + 1e-7 * std::max(1., std::abs(dev_cur))) {
+           b_cur[i2] = 0.; dev_cur = dp; --i2;
+         } else break;
+       }
+     }
+     for (int j = 0; j < ncoef; ++j) {
+       const double st = b_cur[j] - b_old[j];
+       if (st != 0.) {
+         for (int idx_k = 0; idx_k < nact; ++idx_k) {
+           const int k = active[idx_k];
+           const int row = a.l + (pixel ? k : j), col = pixel ? j : k;
+           const size_t off = static_cast<size_t>(col) * n + row;
+           const double b0 = std::max(noise.id == 1 ? 1e-12 : pB[off], pE[off] - x[k] * b_old[j]);
+           pE[off] = b0 + x[k] * b_cur[j];
+         }
+         coef[j] = b_cur[j];
+       }
+     }
+     return;
+   }
    const bool par = (ncores > 1 && noise.id >= 0 && ncoef >= 32 && ncoef * nact >= 1024);
 #ifdef _OPENMP
    #pragma omp parallel num_threads(ncores) if(par)
@@ -402,6 +586,28 @@ struct Workspace {
    }
    return out;
  }
+ void shape_seed(Part& a) const {
+   if (shape_u == autoshape::SHAPE_UNIMODAL) {
+     const int m = static_cast<int>(a.u.size());
+     Vec ones(m, 1.0), out(m, 0.0);
+     autoshape::project_unimodal(a.u.data(), ones.data(), m, true, out.data());
+     a.u = std::move(out);
+   } else if (shape_u == autoshape::SHAPE_LOGCONCAVE) {
+     const int m = static_cast<int>(a.u.size());
+     int i1 = 0, i2 = m - 1;
+     autoshape::init_logconcave_support(a.u.data(), 0, m - 1, i1, i2);
+     double pk = 0.;
+     for (int i = i1; i <= i2; ++i) pk = std::max(pk, a.u[i]);
+     if (pk > 0.) {
+       const int ql = i2 - i1 + 1;
+       Vec elc(ql), wi(ql, 1.0), ep(ql);
+       for (int k = 0; k < ql; ++k) elc[k] = std::log(std::max(a.u[i1 + k], pk * 1e-6));
+       autoshape::project_concave_1d(elc.data(), wi.data(), ql, ep.data());
+       a.u.assign(m, 0.);
+       for (int k = 0; k < ql; ++k) a.u[i1 + k] = std::exp(std::min(50., ep[k]));
+     }
+   }
+ }
  // Test a two-to-one refit in overlapping windows. Compare with
  // exactly the same background and all remaining components in place.
  int merge(std::vector<Part>& parts) {
@@ -469,12 +675,13 @@ struct Workspace {
 List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int radius,int cap,
                  double priceU,double priceV,double charge,int sweeps,int rounds,double cutoff,bool merge,int mode,bool local,double alpha,
                  int family,double phi,double theta,double upper,NumericMatrix trials,List callbacks,
-                 int ncores=1) {
+                 int ncores=1,int shape_u=0,int shape_v=0) {
  if(ncores<1)ncores=1;
  Noise law(family,phi,theta,upper,trials,callbacks);
  if(automatic)floor_est(y,background,trials,ncores);
  Workspace w(y,background,radius,priceU,priceV,charge,law,ncores);
  w.mode=mode;w.local=local;w.alpha=alpha;
+ w.shape_u=shape_u;w.shape_v=shape_v;
  std::vector<Part> parts;
  Vec obj,ranks,stage,born;
  auto record=[&](int what,int num) {
@@ -483,6 +690,7 @@ List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int rad
  };
  record(0,0);
  parts=w.seed(cap,cutoff);
+ if(shape_u>0) for(auto &a:parts) w.shape_seed(a);
  w.init(parts);
  record(1,parts.size());
  for(int pass=0;pass<=rounds;pass++) {
@@ -491,6 +699,7 @@ List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int rad
      int nnew=0;
      for(auto &a:pool){
        if(int(parts.size())>=cap)break;
+       if(shape_u>0) w.shape_seed(a);
        for(int l=0;l<2;l++){w.update(a,true);w.update(a,false);}
        if(nnz(a.v)>0 && nnz(a.u)>0 && w.worth(a)>1e-6){
          parts.push_back(a);nnew++;
@@ -503,9 +712,10 @@ List ordered_fit(NumericMatrix y,NumericMatrix background,bool automatic,int rad
      if(it%2)std::reverse(parts.begin(),parts.end());
      for(auto &a:parts) {
        Part prev=a;
-       double old=mode?w.worth(a):0.;
+       const bool guard = (mode > 0) || (it > 0 && (shape_u > 0 || shape_v > 0));
+       double old = guard ? w.worth(a) : 0.;
        w.update(a,true);w.update(a,false);
-       if(mode && old>0. && w.worth(a)<old){
+       if(guard && old>0. && w.worth(a)<old){
          w.add(a,-1.);a=std::move(prev);w.add(a,1.);
        }
        if(nnz(a.u)==0||nnz(a.v)==0||w.worth(a)<=0){

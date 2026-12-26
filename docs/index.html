@@ -115,10 +115,10 @@
 <td>Multi-omics block imputation, missing traits, SNP imputation</td>
 </tr>
 <tr>
-<td><strong>7. Ordered Additive Mixtures</strong></td>
-<td>Localised shape-free peak deconvolution (<span class="math inline">K &gt; p</span>) across 8 native exponential families</td>
-<td><code>gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE)</code></td>
-<td>10,000-scan GC/MS &amp; LC/MS chemometrics, time series</td>
+<td><strong>7. Ordered &amp; Shape-Constrained Mixtures</strong></td>
+<td>Localised peak deconvolution (<span class="math inline">K &gt; p</span>) across 8 native EDFs + per-mode exact <span class="math inline">O(n)</span> unimodal &amp; <span class="math inline">O(q)</span> log-concave shape constraints (<code>shape</code>)</td>
+<td><code>gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE, shape = c("logconcave", "none"))</code></td>
+<td>10,000-scan GC/MS &amp; LC/MS chemometrics, smooth unimodal time series</td>
 </tr>
 <tr>
 <td><strong>8. Extended GLRMs &amp; Harmonised Families</strong></td>

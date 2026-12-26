@@ -93,6 +93,19 @@ For correlated blocks of columns a sensitivity analysis assigns an independent r
 A sweep with $q+r$ nuisance directions and $k$ terms costs order $np(k+q+r)$ for bounded scalar work. Visiting every rank up to $K$ with fixed numbers of sweeps and starts already incurs a term of order $npK^2$. A sparse matrix--vector product costs order the number of stored entries plus projection work. Reorthogonalisation, rebuilding candidates, restarts and convergence tolerances affect total time. Timings should therefore be interpreted together with the returned ranks.
 
 
+\subsection{Exact \texorpdfstring{$O(n)$}{O(n)} Unimodal and \texorpdfstring{$O(q)$}{O(q)} Discrete Log-Concave Mode Projections}\label{app:shape}
+
+When a mode specifies \code{shape = "unimodal"} or \code{"logconcave"}, each cyclic Fisher update replaces the coordinate-wise update of $b \in \R^n$ (with current slice score $g_j$ and curvature $h_j \ge 0$) by a deviance-monotone Gauss--Newton step projected onto the corresponding shape cone in linear time:
+\begin{enumerate}
+  \item \textbf{Exact $O(n)$ weighted unimodal projection (\code{"unimodal"}):} Given working vector $z_j = b_j + g_j/h_j$ and weights $h_j \ge 0$ (skipping missing entries with $h_j = 0$), prefix non-decreasing PAVA and suffix non-increasing PAVA compute the exact optimal weighted squared error $L_{\mathrm{pre}}[k]$ and $R_{\mathrm{suf}}[k]$ for every candidate apex $k \in \{1,\dots,n\}$ in $O(n)$ time \citep{stout2008}, yielding the globally optimal unimodal projection in $O(n)$ total flops. When \code{nonnegative = TRUE}, merging adjacent PAVA blocks whenever their \emph{clamped} means $\max(0, \sum h_j z_j / \sum h_j)$ violate monotonicity (while pooling raw sufficient statistics $\sum h_j, \sum h_j z_j, \sum h_j z_j^2$) preserves exact KKT optimality on the nonnegative unimodal cone. For non-Gaussian deviances, if a free-apex Newton jump increases deviance, damped free-apex proposals and convex fixed-apex backtracking guarantee monotone deviance descent.
+  \item \textbf{Exact $O(q)$ discrete concavity and log-concavity (\code{"logconcave"}):} On a contiguous grid of length $q$ with step spacings $\Delta_j > 0$, discrete concavity requires $(u_{j+1}-u_j)/\Delta_j \ge (u_{j+2}-u_{j+1})/\Delta_{j+1}$ ($D u \le 0$). Minimising $\tfrac12 \sum_{j=1}^q w_j (u_j - z_j)^2$ subject to $D u \le 0$ via primal--dual active-set iteration solves a strictly positive-definite tridiagonal system $(W + D_A^\top \text{constraint})$ in $O(q)$ time via $\mathrm{LDL}^\top$ factorisation (using block-wise piecewise-linear projection over active constraints). At each candidate active set, stationarity $D^\top \lambda = -r$ (where $r_j = w_j(u_j - z_j)$) yields the exact $2q$-flop KKT dual multiplier recurrence
+  \[
+    p_i = -\sum_{j=0}^{i} r_j, \qquad
+    \lambda_i = \lambda_{i-1} + \Delta_i\, p_i \qquad (i = 0, \dots, q - 3,\; \lambda_{-1} = 0),
+  \]
+  certifying global optimality whenever $\lambda_i \ge 0$ on all active knots and $Du \le 0$ everywhere. For log-link signed factors this projects $u$ directly; for nonnegative identity-link profiles $b_j = \exp(\eta_j)$ on an adaptively expanded/trimmed contiguous support $[i_1, i_2]$, it projects the log-profile $\eta$ using Gauss--Newton curvature $h_{\eta,j} = b_j^2 h_j + \max(0, -b_j g_j)$ with exact deviance backtracking.
+\end{enumerate}
+
 \section{Exact EM and CRT-Poisson MM Derivations for Harmonised GLRM Families}\label{app:glrm_em}
 
 This appendix establishes that every extended family in Section~\ref{sec:app_glrm} reduces to a provably monotone sequence of weighted exponential-family M-steps reusing our compiled OpenMP Fisher kernel.

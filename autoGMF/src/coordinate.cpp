@@ -1,5 +1,6 @@
 // [[Rcpp::plugins(cpp17)]]
 #include <Rcpp.h>
+#include "shape_project.h"
 #include <vector>
 #include <cmath>
 #include <limits>
@@ -60,8 +61,14 @@ struct Model {
 Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     Rcpp::NumericMatrix eta0,Rcpp::NumericMatrix U0,Rcpp::NumericMatrix V0,
     Rcpp::NumericVector cfg,Rcpp::NumericVector prices,bool positive,int cycles,int side=0,
-    int ncores=1) {
+    int ncores=1,Rcpp::Nullable<Rcpp::IntegerVector> shape_in=R_NilValue) {
   Model M(cfg);
+  int sh_u = 0, sh_v = 0;
+  if (shape_in.isNotNull()) {
+    Rcpp::IntegerVector sh(shape_in);
+    if (sh.size() >= 1) sh_u = sh[0];
+    if (sh.size() >= 2) sh_v = sh[1];
+  }
   auto U=Rcpp::clone(U0),V=Rcpp::clone(V0),eta=Rcpp::clone(eta0);
   if(y.size()>2147483647)Rcpp::stop("Dense coordinate kernel requires fewer than 2^31 cells.");
   int n=y.nrow(),p=y.ncol(),k=U.ncol();
@@ -122,11 +129,276 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     return chg;
   };
 
+  auto shaped_update = [&](bool score, const double* x, double* b, int sh, double price) -> double {
+    const int ncoef = score ? n : p;
+    const int nrows = static_cast<int>(rows.size());
+    auto idx = [&](int i, int j) { return score ? (j + i * n) : (i + j * n); };
+    const bool mode_nonneg = positive || (sh == autoshape::SHAPE_LOGCONCAVE && M.link != 1);
+
+    std::vector<double> b_old(b, b + ncoef);
+    std::vector<double> b_cur = b_old;
+
+    auto eval_dev = [&](const std::vector<double>& bc) -> double {
+      double loss = 0.;
+      for (int j = 0; j < ncoef; ++j) {
+        const double dj = bc[j] - b_old[j];
+        for (int ri = 0; ri < nrows; ++ri) {
+          const int i = rows[ri];
+          const int a = idx(i, j);
+          const double e = pe[a] + x[i] * dj;
+          if (!M.valid(e)) return INFINITY;
+          if (pw[a] > 0.) {
+            double d;
+            loss += pw[a] * M.dev(py[a], M.mean(e, d));
+          }
+        }
+      }
+      return loss;
+    };
+
+    auto accum_gh = [&](const std::vector<double>& bc,
+                        std::vector<double>& gv, std::vector<double>& hv,
+                        std::vector<double>& lb, std::vector<double>& ub) {
+      gv.assign(ncoef, 0.);
+      hv.assign(ncoef, 0.);
+      lb.assign(ncoef, mode_nonneg ? 0. : -INFINITY);
+      ub.assign(ncoef, INFINITY);
+      for (int j = 0; j < ncoef; ++j) {
+        const double dj = bc[j] - b_old[j];
+        double g = 0., h = 0., lo = lb[j], hi = ub[j];
+        for (int ri = 0; ri < nrows; ++ri) {
+          const int i = rows[ri];
+          const int a = idx(i, j);
+          const double e = pe[a] + x[i] * dj;
+          const double base = pe[a] - b_old[j] * x[i];
+          const double l = (M.lo - base) / x[i], u = (M.hi - base) / x[i];
+          lo = std::max(lo, std::min(l, u));
+          hi = std::min(hi, std::max(l, u));
+          if (pw[a] <= 0.) continue;
+          double d, m = M.mean(e, d), t = pw[a] * d / M.var(m);
+          g += x[i] * t * (py[a] - m);
+          h += x[i] * x[i] * t * d;
+        }
+        gv[j] = g; hv[j] = h; lb[j] = lo; ub[j] = hi;
+      }
+    };
+
+    auto is_unimodal_vec = [&](const std::vector<double>& v) -> bool {
+      int ap = 0;
+      for (int j = 1; j < ncoef; ++j) if (v[j] > v[ap]) ap = j;
+      for (int j = 0; j < ap; ++j) if (v[j] > v[j + 1] + 1e-8) return false;
+      for (int j = ap; j + 1 < ncoef; ++j) if (v[j] < v[j + 1] - 1e-8) return false;
+      if (mode_nonneg) for (int j = 0; j < ncoef; ++j) if (v[j] < -1e-10) return false;
+      return true;
+    };
+
+    auto is_concave_vec = [&](const std::vector<double>& v) -> bool {
+      for (int j = 0; j + 2 < ncoef; ++j)
+        if (v[j + 2] - 2. * v[j + 1] + v[j] > 1e-7) return false;
+      return true;
+    };
+
+    auto is_logconcave_vec = [&](const std::vector<double>& v) -> bool {
+      int first = -1, last = -1;
+      for (int j = 0; j < ncoef; ++j) {
+        if (v[j] < -1e-10) return false;
+        if (v[j] > 0.) { if (first < 0) first = j; last = j; }
+      }
+      if (first < 0) return true;
+      for (int j = first; j <= last; ++j) if (v[j] <= 0.) return false;
+      for (int j = first; j + 2 <= last; ++j) {
+        double d2 = std::log(v[j + 2]) - 2. * std::log(v[j + 1]) + std::log(v[j]);
+        if (d2 > 1e-6) return false;
+      }
+      return true;
+    };
+
+    std::vector<double> gv, hv, lb, ub, z(ncoef), b_prop(ncoef), b_try(ncoef);
+    double dev_cur = eval_dev(b_cur);
+
+    if (sh == autoshape::SHAPE_UNIMODAL) {
+      bool feas = is_unimodal_vec(b_cur);
+      const int n_inner = (M.family == 0 && M.link == 0) ? 1 : 2;
+      for (int it = 0; it < n_inner; ++it) {
+        accum_gh(b_cur, gv, hv, lb, ub);
+        for (int j = 0; j < ncoef; ++j) {
+          double v = (hv[j] > 0. && std::isfinite(gv[j])) ? (b_cur[j] + gv[j] / hv[j]) : b_cur[j];
+          if (lb[j] <= ub[j]) v = std::max(lb[j], std::min(ub[j], v));
+          z[j] = v;
+        }
+        autoshape::project_unimodal(z.data(), hv.data(), ncoef, mode_nonneg, b_prop.data());
+        for (int j = 0; j < ncoef; ++j) {
+          if (lb[j] <= ub[j]) b_prop[j] = std::max(lb[j], std::min(ub[j], b_prop[j]));
+        }
+        double dev_p = eval_dev(b_prop);
+        if (std::isfinite(dev_p) && (!feas || dev_p <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur)))) {
+          b_cur = b_prop; dev_cur = dev_p; feas = true;
+        } else if (feas) {
+          int ap = 0;
+          for (int j = 1; j < ncoef; ++j) if (b_cur[j] > b_cur[ap]) ap = j;
+          autoshape::project_unimodal_fixed_apex(z.data(), hv.data(), ncoef, ap, mode_nonneg, b_prop.data());
+          double gam = 1.0;
+          for (int bt = 0; bt < 20; ++bt) {
+            for (int j = 0; j < ncoef; ++j) b_try[j] = (1. - gam) * b_cur[j] + gam * b_prop[j];
+            double dp = eval_dev(b_try);
+            if (std::isfinite(dp) && dp <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur))) {
+              b_cur = b_try; dev_cur = dp; break;
+            }
+            gam *= 0.5;
+          }
+        }
+      }
+    } else if (sh == autoshape::SHAPE_LOGCONCAVE && M.link == 1 && !positive) {
+      // Log-link signed mode: concave b yields log-concave exp(b) on the mean scale.
+      bool feas = is_concave_vec(b_cur);
+      for (int it = 0; it < 2; ++it) {
+        accum_gh(b_cur, gv, hv, lb, ub);
+        for (int j = 0; j < ncoef; ++j) {
+          double v = (hv[j] > 0. && std::isfinite(gv[j])) ? (b_cur[j] + gv[j] / hv[j]) : b_cur[j];
+          if (lb[j] <= ub[j]) v = std::max(lb[j], std::min(ub[j], v));
+          z[j] = v;
+        }
+        autoshape::project_concave_1d(z.data(), hv.data(), ncoef, b_prop.data());
+        for (int j = 0; j < ncoef; ++j) {
+          if (lb[j] <= ub[j]) b_prop[j] = std::max(lb[j], std::min(ub[j], b_prop[j]));
+        }
+        double gam = 1.0;
+        for (int bt = 0; bt < 20; ++bt) {
+          for (int j = 0; j < ncoef; ++j) b_try[j] = feas ? ((1. - gam) * b_cur[j] + gam * b_prop[j]) : b_prop[j];
+          double dp = eval_dev(b_try);
+          if (std::isfinite(dp) && (!feas || dp <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur)))) {
+            b_cur = b_try; dev_cur = dp; feas = true; break;
+          }
+          if (!feas) {
+            for (int j = 0; j < ncoef; ++j) b_prop[j] *= 0.5;
+          } else gam *= 0.5;
+        }
+      }
+    } else if (sh == autoshape::SHAPE_LOGCONCAVE) {
+      // Nonnegative discrete log-concave mode on a contiguous positive interval [i1, i2].
+      double peak = 0.;
+      for (int j = 0; j < ncoef; ++j) peak = std::max(peak, b_cur[j]);
+      bool feas = (peak > 0.) && is_logconcave_vec(b_cur);
+      if (peak <= 0.) {
+        accum_gh(b_cur, gv, hv, lb, ub);
+        for (int j = 0; j < ncoef; ++j) {
+          double v = (hv[j] > 0. && std::isfinite(gv[j])) ? std::max(0., gv[j] / hv[j]) : 0.;
+          if (lb[j] <= ub[j]) v = std::max(0., std::min(ub[j], v));
+          z[j] = v;
+        }
+        autoshape::project_unimodal(z.data(), hv.data(), ncoef, true, b_prop.data());
+        peak = 0.;
+        for (int j = 0; j < ncoef; ++j) peak = std::max(peak, b_prop[j]);
+        if (peak <= 0.) return 0.;
+        b_cur = b_prop;
+        feas = false;
+      }
+      int i1 = 0, i2 = ncoef - 1;
+      autoshape::init_logconcave_support(b_cur.data(), 0, ncoef - 1, i1, i2);
+      // Allow support expansion by 1 step at boundaries with positive Fisher score
+      accum_gh(b_cur, gv, hv, lb, ub);
+      if (i1 > 0 && gv[i1 - 1] > 0.) { --i1; b_cur[i1] = std::max(b_cur[i1], peak * 1e-4); feas = false; }
+      if (i2 + 1 < ncoef && gv[i2 + 1] > 0.) { ++i2; b_cur[i2] = std::max(b_cur[i2], peak * 1e-4); feas = false; }
+
+      const int qlen = i2 - i1 + 1;
+      std::vector<double> eta_lc(qlen), g_eta(qlen), h_eta(qlen), z_eta(qlen), eta_prop(qlen);
+      for (int k = 0; k < qlen; ++k) {
+        eta_lc[k] = std::log(std::max(b_cur[i1 + k], peak * 1e-8));
+      }
+      if (!feas) {
+        std::vector<double> w_init(qlen, 1.0);
+        for (int k = 0; k < qlen; ++k) if (hv[i1 + k] > 0.) w_init[k] = b_cur[i1 + k] * b_cur[i1 + k] * hv[i1 + k] + 1e-12;
+        autoshape::project_concave_1d(eta_lc.data(), w_init.data(), qlen, eta_prop.data());
+        eta_lc = eta_prop;
+        b_cur.assign(ncoef, 0.);
+        for (int k = 0; k < qlen; ++k) {
+          double v = std::exp(std::min(50., eta_lc[k]));
+          if (lb[i1 + k] <= ub[i1 + k]) v = std::min(ub[i1 + k], v);
+          b_cur[i1 + k] = v;
+        }
+        double d0 = eval_dev(b_cur);
+        if (std::isfinite(d0)) { dev_cur = d0; feas = true; }
+        else { b_cur = b_old; return 0.; }
+      }
+
+      for (int it = 0; it < 3; ++it) {
+        accum_gh(b_cur, gv, hv, lb, ub);
+        for (int k = 0; k < qlen; ++k) {
+          const int j = i1 + k;
+          const double bj = b_cur[j];
+          g_eta[k] = bj * gv[j];
+          h_eta[k] = bj * bj * hv[j];
+          double step = (h_eta[k] > 1e-18 && std::isfinite(g_eta[k])) ? (g_eta[k] / h_eta[k]) : 0.;
+          step = std::max(-4., std::min(4., step));
+          z_eta[k] = eta_lc[k] + step;
+        }
+        autoshape::project_concave_1d(z_eta.data(), h_eta.data(), qlen, eta_prop.data());
+        double gam = 1.0;
+        bool improved = false;
+        for (int bt = 0; bt < 18; ++bt) {
+          b_try.assign(ncoef, 0.);
+          bool ok = true;
+          for (int k = 0; k < qlen; ++k) {
+            double ek = (1. - gam) * eta_lc[k] + gam * eta_prop[k];
+            if (ek > 50.) { ok = false; break; }
+            double v = std::exp(ek);
+            if (lb[i1 + k] <= ub[i1 + k] && v > ub[i1 + k]) { ok = false; break; }
+            b_try[i1 + k] = v;
+          }
+          if (ok) {
+            double dp = eval_dev(b_try);
+            if (std::isfinite(dp) && dp <= dev_cur + 1e-9 * std::max(1., std::abs(dev_cur))) {
+              for (int k = 0; k < qlen; ++k) eta_lc[k] = (1. - gam) * eta_lc[k] + gam * eta_prop[k];
+              b_cur = b_try; dev_cur = dp; improved = true; break;
+            }
+          }
+          gam *= 0.5;
+        }
+        if (!improved) break;
+      }
+
+      // Trim negligible boundary tail entries while preserving contiguous support
+      peak = 0.;
+      for (int j = i1; j <= i2; ++j) peak = std::max(peak, b_cur[j]);
+      while (i1 < i2 && (b_cur[i1] < peak * 1e-7 || price > 0.)) {
+        b_try = b_cur; b_try[i1] = 0.;
+        double dp = eval_dev(b_try);
+        double tol_trim = (price > 0.) ? price : (1e-9 * std::max(1., std::abs(dev_cur)));
+        if (std::isfinite(dp) && dp <= dev_cur + tol_trim && b_cur[i1] < (price > 0. ? peak : peak * 1e-7)) {
+          b_cur[i1] = 0.; dev_cur = dp; ++i1;
+        } else break;
+      }
+      while (i2 > i1 && (b_cur[i2] < peak * 1e-7 || price > 0.)) {
+        b_try = b_cur; b_try[i2] = 0.;
+        double dp = eval_dev(b_try);
+        double tol_trim = (price > 0.) ? price : (1e-9 * std::max(1., std::abs(dev_cur)));
+        if (std::isfinite(dp) && dp <= dev_cur + tol_trim && b_cur[i2] < (price > 0. ? peak : peak * 1e-7)) {
+          b_cur[i2] = 0.; dev_cur = dp; --i2;
+        } else break;
+      }
+    }
+
+    double chg = 0.;
+    for (int j = 0; j < ncoef; ++j) {
+      const double st = b_cur[j] - b_old[j];
+      if (st != 0.) {
+        for (int ri = 0; ri < nrows; ++ri) {
+          const int i = rows[ri];
+          pe[idx(i, j)] += x[i] * st;
+          chg = std::max(chg, std::abs(x[i] * st));
+        }
+        b[j] = b_cur[j];
+      }
+    }
+    return chg;
+  };
+
   for(bool score:{false,true}) for(int pass=0;pass<cycles;++pass) {
     if((side==1 && score)||(side==2 && !score))continue;
     if(pass==0)Rcpp::checkUserInterrupt();
     double maxchange=0.;
     const double price=M.phi*prices[score?0:1];
+    const int sh_side = score ? sh_u : sh_v;
     // Prefer zero at a floating-point tie with the Gaussian L0 penalty.
     const double threshold=price*(1.+8.*std::numeric_limits<double>::epsilon());
     const int ncoef = score ? n : p;
@@ -138,6 +410,11 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
       for(int i=0;i<nlen;++i) if(x[i]!=0.)rows.push_back(i);
       if(rows.empty()){std::fill(b,b+ncoef,0.);continue;}
       const int nrows = static_cast<int>(rows.size());
+
+      if (sh_side > 0) {
+        maxchange = std::max(maxchange, shaped_update(score, x, b, sh_side, price));
+        continue;
+      }
 
       // Fast path 1: Exact closed-form Gaussian identity (dense, nonnegative, or L0-sparse).
       if(gauss_exact){

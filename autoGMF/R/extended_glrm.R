@@ -184,7 +184,7 @@ gmf_ordinal <- function(levels = NULL) {
                           cycles = 2L, tol = 1e-6, column_intercept = FALSE,
                           row_intercept = FALSE, center = NULL, scale = FALSE,
                           weights = NULL, simplex = FALSE, archetypal = FALSE,
-                          ncores = 1L) {
+                          ncores = 1L, shape_id = c(0L, 0L), shape_names = c("none", "none")) {
   is_df <- is.data.frame(y)
   is_mixed <- is.list(family) && !inherits(family, "family")
   if (is_df) {
@@ -433,7 +433,7 @@ gmf_ordinal <- function(levels = NULL) {
         }
         # Compiled OpenMP weighted coordinate sweep on (U_try, V_try)
         sw <- coordinate_sweep(Y0, W_em, eta_try, U_try, V_try, cfg, c(0, 0),
-                               isTRUE(nonnegative), cycles, 0L, ncores)
+                               isTRUE(nonnegative), cycles, 0L, ncores, shape_id)
         U_try <- sw$U; V_try <- sw$V; eta_try <- sw$eta
       }
       loss_k <- eval_zi_nll2(eta_try, pi0_try, th_try)
@@ -499,7 +499,7 @@ gmf_ordinal <- function(levels = NULL) {
         # Exact Poisson-log M-step with offset log(e_crt): eta_shifted = eta_try + log(e_crt)
         eta_sh <- sweep(eta_try, 1, log(e_crt), "+")
         sw <- coordinate_sweep(y_crt, W_base, eta_sh, U_try, V_try, cfg, c(0, 0),
-                               isTRUE(nonnegative), cycles, 0L, ncores)
+                               isTRUE(nonnegative), cycles, 0L, ncores, shape_id)
         U_try <- sw$U; V_try <- sw$V
         eta_try <- sweep(sw$eta, 1, log(e_crt), "-")
       }
@@ -589,7 +589,7 @@ gmf_ordinal <- function(levels = NULL) {
           W_em <- W_base
         }
         sw <- coordinate_sweep(Y_em, W_em, eta_try, U_try, V_try, cfg, c(0, 0),
-                               isTRUE(nonnegative), cycles, 0L, ncores)
+                               isTRUE(nonnegative), cycles, 0L, ncores, shape_id)
         U_try <- sw$U; V_try <- sw$V; eta_try <- sw$eta
       }
       loss_k <- eval_rob_nll2(eta_try, phi_use)

@@ -219,6 +219,32 @@ c(Gaussian = fit_ordered(y1, gaussian(), 0.03^2)$k,
   Gamma    = fit_ordered(y2, Gamma("identity"), 0.01)$k)
 ```
 
+### Per-Mode Unimodal & Log-Concave Shape Constraints (`shape`)
+
+Both general `gmf()` models and `ordered = TRUE` fits accept a length-1 or length-2 `shape` argument (`"none"`, `"unimodal"`, or `"logconcave"`) for rows (`U`) and columns (`V`), enforced inside compiled C++17 via exact $O(n)$ Stout prefix/suffix PAVA (`"unimodal"`) and exact $O(q)$ tridiagonal $\mathrm{LDL}^\top$ discrete log-concave projection (`"logconcave"`):
+
+```{r shape-example}
+set.seed(613)
+t_grid <- seq_len(60)
+U_tr <- cbind(exp(-0.5 * ((t_grid - 18) / 3.5)^2),
+              exp(-0.5 * ((t_grid - 42) / 4.0)^2))
+V_tr <- matrix(runif(16 * 2, 0.3, 1.5), 16, 2)
+mu_sh <- 0.2 + 45 * tcrossprod(U_tr, V_tr)
+Y_sh <- matrix(rpois(length(mu_sh), mu_sh), nrow(mu_sh), ncol(mu_sh))
+
+# Nonnegative Poisson-KL NMF with exact log-concave row profiles & unconstrained loadings
+fit_lc <- gmf(Y_sh, family = poisson("identity"), nonnegative = TRUE,
+              shape = c("logconcave", "none"), max_rank = 4L)
+
+# Ordered deconvolution with unimodal vs log-concave elution profiles
+fit_ord_lc <- gmf(Y_sh, family = poisson("identity"), nonnegative = TRUE,
+                  ordered = TRUE, shape = c("logconcave", "none"),
+                  offset = 0.2, radius = 15L, max_rank = 6L)
+
+c(nmf_k = fit_lc$k, ordered_k = fit_ord_lc$k,
+  recon_r = round(cor(as.numeric(predict(fit_lc)), as.numeric(mu_sh)), 4))
+```
+
 ### Reproducible 16-Sample, 8,000-Peak GC/MS Deconvolution
 
 Our public GC/MS benchmark simulates 16 chromatograms ($10{,}000 \text{ scans} \times 550 \text{ mass channels}$) from 1,000 compounds drawn via `gcms_id_spectra()` from the [GCMS-ID Natural Products Atlas](https://gcms-id.ca/downloads). To fit Sample 1 or reproduce all 16 samples from the repository root (with `digest` and `clue` installed):

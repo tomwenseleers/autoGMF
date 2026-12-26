@@ -42,7 +42,8 @@ gmf(
   ncores = NULL,
   weights = NULL,
   simplex = FALSE,
-  archetypal = FALSE
+  archetypal = FALSE,
+  shape = "none"
 )
 }
 \arguments{
@@ -203,6 +204,15 @@ admixture factorisation.}
 \item{archetypal}{Logical; fit Cutler--Breiman archetypal analysis
 (\eqn{U \in \Delta^{k-1}} and prototypes constrained to convex combinations
 of observed rows).}
+
+\item{shape}{Optional per-mode shape constraint: a character vector of length
+1 (applied to both modes) or length 2 for \code{(U, V)} with values in
+\code{c("none", "unimodal", "logconcave")}. \code{"unimodal"} enforces exact
+\eqn{O(n)} prefix/suffix PAVA unimodality; \code{"logconcave"} enforces
+exact \eqn{O(q)} tridiagonal \eqn{\mathrm{LDL}^\top} discrete log-concavity
+(nonnegative on identity/non-log links, or concave on log links so
+\eqn{\exp(u)} is log-concave). Supported on both general and \code{ordered}
+fits.}
 }
 \value{
 An object of class \code{autoGMF}. Components include count

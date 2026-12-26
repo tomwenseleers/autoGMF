@@ -94,7 +94,8 @@ grids or cubic \(O(k^3)\) factor inversions.</p>
 <span>  ncores <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  weights <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  simplex <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  archetypal <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  archetypal <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  shape <span class="op">=</span> <span class="st">"none"</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -330,6 +331,17 @@ admixture factorisation.</p></dd>
 <dd><p>Logical; fit Cutler–Breiman archetypal analysis
 (\(U \in \Delta^{k-1}\) and prototypes constrained to convex combinations
 of observed rows).</p></dd>
+
+
+<dt id="arg-shape">shape<a class="anchor" aria-label="anchor" href="#arg-shape"></a></dt>
+<dd><p>Optional per-mode shape constraint: a character vector of length
+1 (applied to both modes) or length 2 for <code>(U, V)</code> with values in
+<code>c("none", "unimodal", "logconcave")</code>. <code>"unimodal"</code> enforces exact
+\(O(n)\) prefix/suffix PAVA unimodality; <code>"logconcave"</code> enforces
+exact \(O(q)\) tridiagonal \(\mathrm{LDL}^\top\) discrete log-concavity
+(nonnegative on identity/non-log links, or concave on log links so
+\(\exp(u)\) is log-concave). Supported on both general and <code>ordered</code>
+fits.</p></dd>
 
 </dl></div>
     <div class="section level2">

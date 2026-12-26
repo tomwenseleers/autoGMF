@@ -39,13 +39,14 @@
   A <- if(is.null(parent$A))matrix(0,ncol(P$y),ncol(P$X)) else parent$A
   B <- if(is.null(parent$B))matrix(0,nrow(P$y),ncol(P$Z)) else parent$B
   if(P$design){
+    sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else P$shape_id
     if(!P$nn && ncol(U)){
-      if(ncol(P$X) && !P$sparse_u){
+      if(ncol(P$X) && !P$sparse_u && sh_id[1L] == 0L){
         C <- crossprod(P$X,U)
         A <- A+V%*%t(C)
         U <- U-P$X%*%C
       }
-      if(ncol(P$Z) && !P$sparse_v){
+      if(ncol(P$Z) && !P$sparse_v && sh_id[2L] == 0L){
         C <- crossprod(P$Z,V)
         B <- B+U%*%t(C)
         V <- V-P$Z%*%C
@@ -153,7 +154,8 @@
 }
 .sweep <- function(P,eta,U,V,prices,cycles=1L,block=0L){
   if(!ncol(U))return(list(U=U,V=V,eta=eta))
-  if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block,if(is.null(P$ncores))1L else P$ncores))
+  sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else as.integer(P$shape_id)
+  if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block,if(is.null(P$ncores))1L else P$ncores,sh_id))
   T <- P; T$y <- t(P$y);T$w <- t(P$w)
   if(!is.null(P$obs)) T$obs <- t(P$obs)
   for(side in switch(block+1L,2:1,2L,1L)) for(it in seq_len(cycles))for(q in seq_len(ncol(U))){
@@ -232,8 +234,10 @@
     u0/r
   }
   u <- top_u(B)
-  if(!P$nn){
+  sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else P$shape_id
+  if(!P$nn && !(sh_id[1L] == 2L && P$f$link != "log")){
     ans <- list(u)
+    if (sh_id[1L] == 1L) ans <- c(ans, list(-u, pmax(u, 0), pmax(-u, 0)))
     if(P$sparse_v && ncol(B)>12L){
       # Diagonal-screened starting directions for high-dimensional Sparse PCA.
       ec <- colSums(B*B)
@@ -393,7 +397,7 @@
     }
   }
   z$trace <- do.call(rbind,path)
-  if(P$ic=="prediction" && !P$nn && !P$sparse && z$k>0)
+  if(P$ic=="prediction" && !P$nn && !P$sparse && !isTRUE(P$any_shape) && z$k>0)
     z$shrunken <- .shrunken(P,z)
   z$inflation <- P$inflation
   z$randomized <- P$randomized

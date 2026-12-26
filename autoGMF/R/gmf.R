@@ -33,6 +33,16 @@ gmf_nb <- function(theta=NULL,link="log") {
   }
   stop("Use FALSE/TRUE or one of 'none', 'columns', 'rows', 'both' for center.")
 }
+.parse_shape <- function(shape) {
+  valid <- c("none", "unimodal", "logconcave")
+  if (is.null(shape)) shape <- c("none", "none")
+  if (!is.character(shape) || !(length(shape) %in% 1:2) || anyNA(shape) || !all(shape %in% valid)) {
+    stop("shape must be a character vector of length 1 or 2 with values in c('none', 'unimodal', 'logconcave').")
+  }
+  if (length(shape) == 1L) shape <- c(shape, shape)
+  list(names = unname(shape), id = as.integer(match(shape, valid) - 1L))
+}
+
 .parse_sparse <- function(sparse) {
   if (is.logical(sparse)) {
     if (length(sparse) == 1L && !is.na(sparse)) return(c(sparse, sparse))
@@ -132,7 +142,7 @@ gmf_nb <- function(theta=NULL,link="log") {
     df_nuis <- n*p - nr*nc + as.integer(A$intercept)
     while(k > 1L && (P$n_obs - df_nuis - k*(nr+nc-k)) < max(10, 0.70*P$n_obs)) k <- k - 1L
   }
-  A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$sparse_u <- FALSE;A$sparse_v <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE
+  A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$sparse_u <- FALSE;A$sparse_v <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE;A$shape_id <- c(0L,0L);A$any_shape <- FALSE
   A$sweeps <- min(P$sweeps,3L);A$cycles <- 1L;A$anchors <- min(A$anchors,1L)
   z <- .search(A,k,pilot=TRUE)
   mu <- A$f$linkinv(c(z$eta))
@@ -418,6 +428,14 @@ gmf_nb <- function(theta=NULL,link="log") {
 #' @param archetypal Logical; fit Cutler--Breiman archetypal analysis
 #'   (\eqn{U \in \Delta^{k-1}} and prototypes constrained to convex combinations
 #'   of observed rows).
+#' @param shape Optional per-mode shape constraint: a character vector of length
+#'   1 (applied to both modes) or length 2 for \code{(U, V)} with values in
+#'   \code{c("none", "unimodal", "logconcave")}. \code{"unimodal"} enforces exact
+#'   \eqn{O(n)} prefix/suffix PAVA unimodality; \code{"logconcave"} enforces
+#'   exact \eqn{O(q)} tridiagonal \eqn{\mathrm{LDL}^\top} discrete log-concavity
+#'   (nonnegative on identity/non-log links, or concave on log links so
+#'   \eqn{\exp(u)} is log-concave). Supported on both general and \code{ordered}
+#'   fits.
 #' @export
 #' @example examples/gmf.R
 gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
@@ -430,9 +448,13 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
        init=NULL,tol=1.e-6,column_intercept=FALSE,row_intercept=FALSE,
        center=NULL,scale=FALSE,materialize=NULL,compiled=TRUE,
        bounds=NULL,peak_cutoff=6,ncores=NULL,
-       weights=NULL,simplex=FALSE,archetypal=FALSE) {
+       weights=NULL,simplex=FALSE,archetypal=FALSE,shape="none") {
   ic <- match.arg(ic)
   scope <- match.arg(scope)
+  sh_parsed <- .parse_shape(shape)
+  shape_id <- sh_parsed$id
+  shape_names <- sh_parsed$names
+  any_shape <- any(shape_id > 0L)
   stopifnot(length(alpha)==1L,alpha>0,alpha<1)
   if(is.null(ncores)) ncores <- .default_ncores()
   if(!is.numeric(ncores)||length(ncores)!=1L||!is.finite(ncores)||ncores<1||ncores!=floor(ncores))
@@ -465,7 +487,8 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
                          alpha=alpha,sweeps=sweeps,cycles=cycles,tol=tol,
                          column_intercept=column_intercept,row_intercept=row_intercept,
                          center=center,scale=scale,weights=weights,
-                         simplex=simplex,archetypal=archetypal,ncores=ncores))
+                         simplex=simplex,archetypal=archetypal,ncores=ncores,
+                         shape_id=shape_id,shape_names=shape_names))
   }
   for(x in list(ordered,scale,compiled,nonnegative,column_intercept,row_intercept))
     if(!is.logical(x)||length(x)!=1L||is.na(x))stop("Switches must be TRUE or FALSE.")
@@ -521,7 +544,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     blocks <- match(blocks,unique(blocks))
   }
   if(whole(null_draws) && null_draws>0L &&
-      (!spectral_ok||ordered||any_sparse||nn||isTRUE(intercept)||!is.null(init)||
+      (!spectral_ok||ordered||any_sparse||nn||any_shape||isTRUE(intercept)||!is.null(init)||
        !is.null(bounds)||ic!="support"||alpha*(1+null_draws)<1-1e-12))
     stop("Use null_draws only for support on the Gaussian SVD path with enough draws.")
   if(!whole(null_draws))
@@ -537,6 +560,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
      ans$scope <- if(ordered)scope else NULL
      ans$trials <- trials
      ans$sparse <- if(ordered)c(TRUE,TRUE) else unname(sp)
+     ans$shape <- shape_names
      ans$max_rank <- max_rank
      ans$ncores <- ncores
      ans$column_intercept <- center_col
@@ -596,7 +620,8 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     }
     price <- if(scope=="global")c(log(c(n,p))*log(log(max(3,sum(w_ord[obs_ord])))),max(n,p)*log(min(n,p))) else NULL
     ans <- .ordered(P$y,P$phi,offset,max_rank,radius,sweeps,rounds,cutoff=peak_cutoff,
-                 prices=price,materialize=materialize,ic=ic,scope=scope,alpha=alpha,P=P,ncores=ncores)
+                 prices=price,materialize=materialize,ic=ic,scope=scope,alpha=alpha,P=P,ncores=ncores,
+                 shape_id=shape_id)
     ans$dispersion_method <- method
     ans$has_na <- has_na
     ans$missing_fraction <- mean(!obs_ord)
@@ -612,7 +637,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   }
   if(thin && (length(off)>1||off!=0))
       stop("Nonzero offsets require a dense response.")
-  if(spectral_ok && !nn && !any_sparse && !intercept && is.null(init) && is.null(bounds)){
+  if(spectral_ok && !nn && !any_sparse && !any_shape && !intercept && is.null(init) && is.null(bounds)){
     if(!has_na){
       stopifnot(all(trials==1))
       if(center_row){
@@ -693,6 +718,9 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
       off[off==0] <- 1e-10
   P <- .model(family,y,w,off,nn,ic,sp,intercept,dispersion,compiled,
               sweeps,cycles,anchors,tol,bounds,obs=obs)
+  P$shape_id <- shape_id; P$shape_names <- shape_names; P$any_shape <- any_shape
+  if (any_shape && is.null(P$native))
+    stop("Shape constraints require compiled = TRUE with a built-in exponential family.")
   P$X <- dx$Q;P$Z <- dz$Q;P$design <- design;P$alpha <- alpha
   P$blocks <- blocks;P$permutations <- permutations;P$ncores <- ncores
   if(P$autoPhi && P$id==2L && all(w[obs]==1)){

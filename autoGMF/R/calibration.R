@@ -116,6 +116,7 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
   if(!P$design)return(z)
   tmp <- P
   tmp$nn <- FALSE
+  tmp$shape_id <- c(0L, 0L)
   # Each fixed block leaves the other design and all factors in the offset.
   E <- z$eta
   A <- z$A;B <- z$B

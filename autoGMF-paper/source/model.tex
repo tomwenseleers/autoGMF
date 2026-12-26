@@ -101,10 +101,10 @@ Factorisation family & Special cases unified & \code{gmf()} specification & Prim
   & \code{nonnegative = TRUE}, \code{gaussian()} | \code{poisson("identity")} | \code{Gamma("identity")} | \code{gmf\_nb(link="identity")} | \code{binomial("logit")}
   & Metagene extraction \citep{brunet}, hyperspectral \& fluorescence unmixing \citep{nmf}, audio/spectral power \citep{fevotte}, additive binary parts \citep{donoho} \\
 \addlinespace[3pt]
-\textbf{5.\;Ordered Additive Mixtures}
-  & Windowed peak deconvolution across 8 native EDF families (automatic baseline estimation \& peak merging)
-  & \code{ordered = TRUE}, \code{nonnegative = TRUE}, identity link, \code{radius}, \code{scope = "local"|"global"}
-  & Large-scale GC/MS \& LC/MS metabolomics deconvolution, overlapping spectroscopic peaks where $K > \min(n,p)$ \\
+\textbf{5.\;Ordered \& Shape-Constrained Mixtures}
+  & Windowed peak deconvolution across 8 native EDFs + per-mode exact unimodal / log-concave shape constraints
+  & \code{ordered = TRUE}, \code{shape = c("logconcave", "none")}, \code{nonnegative = TRUE}, \code{radius}, \code{scope}
+  & Large-scale GC/MS \& LC/MS metabolomics deconvolution, smooth unimodal elution or temporal profiles ($K > \min(n,p)$) \\
 \bottomrule
 \end{tabularx}
 \end{table}

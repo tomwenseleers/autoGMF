@@ -1,5 +1,8 @@
 # autoGMF 0.3.0
 
+* Added **Per-Mode Shape Constraints (`shape = c("none", "unimodal", "logconcave")`)**:
+  * Supports arbitrary per-mode combinations of unconstrained (`"none"`), exact $O(n)$ Stout prefix/suffix PAVA unimodal (`"unimodal"`), and exact $O(q)$ primal-dual active-set tridiagonal $\mathrm{LDL}^\top$ discrete log-concave / concave (`"logconcave"`) factors on both general cyclic EDF/NMF/GLRM fits and `ordered = TRUE` additive mixtures (including missing entries `NA`).
+  * Automatically matches link geometry: enforces signed discrete concavity on log-link natural parameters ($\Delta^2 u \le 0$) and contiguous nonnegative discrete log-concavity ($\Delta^2 \log u \le 0$) on identity-link / nonnegative profiles, with exact deviance-safeguarded backtracking and full compatibility with split-sample universal inference (`validate_terms()`).
 * Added **Generalised Low-Rank Model (GLRM) & Cross-Suite Harmonisation Extensions**:
   * Harmonised noise families via exact EM and CRT-Poisson Majorisation–Minimisation: Zero-Inflated Poisson (`gmf_zip()`), Zero-Inflated Negative Binomial (`gmf_zinb()` with EM $\theta$ profiling for scRNA-seq dropout), Overdispersed Dirichlet–Multinomial (`gmf_dm()`, zero pseudocounts), outlier-robust Student-$t$ (`gmf_student_t()`), left-censored Tobit (`gmf_tobit()`), and cumulative-logit ordinal (`gmf_ordinal()`).
   * Mixed-type data table factorisation (`family = list(...)` or direct `data.frame` input combining Gaussian, Poisson, binomial, ordinal, Student-$t$, and Tobit columns with native `NA`s), arbitrary entrywise precision `weights`, Simplex/Topic NMF (`simplex = TRUE`), and Archetypal Analysis (`archetypal = TRUE`).
