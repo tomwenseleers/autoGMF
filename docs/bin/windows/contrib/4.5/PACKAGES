@@ -1,0 +1,11 @@
+Package: autoGMF
+Version: 0.3.0
+Depends: R (>= 4.1.0)
+Imports: Matrix, Rcpp, MASS, ggplot2, grDevices, grid, methods,
+        parallel, rlang, stats, utils
+LinkingTo: Rcpp
+Suggests: digest, RSpectra, ggrepel, rhdf5, testthat (>= 3.0.0), mgcv,
+        pkgdown, knitr, rmarkdown
+License: GPL (>= 2)
+Archs: x64
+MD5sum: 926507260a4a693cb390a90f3c936c5b

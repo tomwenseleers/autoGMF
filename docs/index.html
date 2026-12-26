@@ -136,8 +136,20 @@
 <div class="section level2">
 <h2 id="installation">Installation<a class="anchor" aria-label="anchor" href="#installation"></a>
 </h2>
-<p>Requires R <span class="math inline">\ge 4.1</span> and a C++17 toolchain:</p>
+<p><strong>Windows x64 with R 4.5 or 4.6</strong></p>
+<p>Run this in a fresh R session to install the compiled package and its dependencies without Rtools.</p>
 <div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span></span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"autoGMF"</span>, <span class="st">"RSpectra"</span><span class="op">)</span>,</span>
+<span>  repos <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"https://tomwenseleers.github.io/autoGMF"</span>,</span>
+<span>            <span class="st">"https://cloud.r-project.org"</span><span class="op">)</span>,</span>
+<span>  type <span class="op">=</span> <span class="st">"win.binary"</span></span>
+<span><span class="op">)</span></span>
+<span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span></code></pre></div>
+<p><strong>autoGMF 0.3.0</strong> · <a href="https://tomwenseleers.github.io/autoGMF/bin/windows/contrib/4.5/autoGMF_0.3.0.zip">R 4.5 ZIP</a> · <a href="https://tomwenseleers.github.io/autoGMF/bin/windows/contrib/4.6/autoGMF_0.3.0.zip">R 4.6 ZIP</a> · <a href="https://tomwenseleers.github.io/autoGMF/src/contrib/autoGMF_0.3.0.tar.gz">Source</a></p>
+<p><strong>Build from source</strong></p>
+<p>To install the development version from GitHub, use R 4.1 or later and a C++17 compiler.</p>
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"RSpectra"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"tomwenseleers/autoGMF"</span>, subdir <span class="op">=</span> <span class="st">"autoGMF"</span><span class="op">)</span></span></code></pre></div>
 <hr>
@@ -150,7 +162,7 @@
 <div class="float">
 <img src="reference/figures/hmp_nb2_ordplot.png" alt="HMP 16S Microbiome NB2 Compositional GMF Ordination Biplot"><div class="figcaption">HMP 16S Microbiome NB2 Compositional GMF Ordination Biplot</div>
 </div>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
 <span></span>
 <span><span class="co"># Zero-pseudocount NB2 compositional ordination + publication-ready biplot</span></span>
@@ -179,7 +191,7 @@
 <div class="float">
 <img src="reference/figures/completion_multiomics.png" alt="Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits"><div class="figcaption">Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits</div>
 </div>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">42</span><span class="op">)</span></span>
 <span></span>
@@ -221,7 +233,7 @@
 <h2 id="showcase-5-exact-finite-sample-split-sample-universal-inference">Showcase 5: Exact Finite-Sample Split-Sample Universal Inference<a class="anchor" aria-label="anchor" href="#showcase-5-exact-finite-sample-split-sample-universal-inference"></a>
 </h2>
 <p>Because adaptive rank selection invalidates naïve in-sample p-values, <code>autoGMF</code> pairs estimation with exact finite-sample <strong>split-sample universal inference</strong> (<code><a href="reference/validate_terms.html">validate_terms()</a></code>, <code><a href="reference/validate_rank.html">validate_rank()</a></code>) controlling <strong>FWER</strong> (weighted Bonferroni) or <strong>FDR</strong> (weighted e-BH) under composite nulls (<code>"fixed"</code>, <code>"scale"</code>/<code>"size"</code>, <code>"subspace"</code>):</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">329</span><span class="op">)</span></span>
 <span><span class="va">signal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>
