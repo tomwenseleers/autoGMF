@@ -112,7 +112,14 @@ Avoiding cross-validation grids and cubic $O(k^3)$ inversions delivers order-of-
 
 * **Single-cell RNA-seq scale (94,655 Zheng PBMC cells × 32,738 genes):** Matrix-free sparse correlation PCA executes in **2.07 s** (`18.2 MB` sparse vs. `23.6 GB` dense OOM; `0.49 s` centred, `0.36 s` uncentred), while 64 KL metagenes + nonnegative NB2 `autoGMF` lift cell-type purity from `46.4%` to **70.8%** (and within-T-cell purity from `25.9%` to **54.7%**).
 * **Benchmark speedups:** **11–14×** faster than full SVD, **9–15×** faster than `sgdGMF` 3-fold CV, **36×** faster than `NNLM`, and **139×** faster than `NMF` stability surveys, with **2.8–3.9×** deterministic OpenMP speedups on 8 cores.
-* **Chemometrics (8,000-peak GC/MS deconvolution):** Single $10{,}000\text{ scans} \times 550\text{ mass channels}$ chromatogram deconvolved without peak-shape assumptions in **5.0 s**, matching **7,995/8,000** planted peaks ($F_1 = 0.9977$).
+* **Chemometrics & per-mode shape constraints (`shape = c("unimodal" | "logconcave", "none")`):** Single $10{,}000\text{ scans} \times 550\text{ mass channels}$ chromatogram deconvolved in **5.0 s**, matching **7,995/8,000** planted peaks ($F_1 = 0.9977$). Optional per-mode `"unimodal"` (exact $O(n)$ Stout prefix/suffix PAVA) and `"logconcave"` (exact $O(q)$ tridiagonal $\mathrm{LDL}^\top$ discrete log-concave / concave) shape constraints work natively across general EDF/NMF/GLRM fits and `ordered = TRUE` deconvolution:
+
+```r
+# General Poisson-KL NMF or 10,000-scan ordered GC/MS with exact log-concave / unimodal profiles
+fit_nmf_lc <- gmf(Y, poisson("identity"), nonnegative = TRUE, shape = c("logconcave", "none"))
+fit_ord_lc <- gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE,
+                  shape = c("logconcave", "none"), radius = 40L)
+```
 
 ![Computational Scaling Across Dense SVD, Sparse PCA, Exponential-Family GMF, and NMF](autoGMF/man/figures/scaling.png)
 
