@@ -3,9 +3,9 @@ title: "Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational 
 output: rmarkdown::html_document
 ---
 
-We benchmark `autoGMF` across every regime unified by the framework—progressing from classical **Truncated SVD** and **High-Dimensional Sparse PCA** through **Single-Threaded Computational Scaling**, **Arbitrary Exponential Families & Ablations**, **94,655-Cell Single-Cell RNA-seq**, **Parts-Based Binary NMF**, and **Reproducible 8,000-Peak GC/MS Deconvolution**.
+How accurately does `autoGMF` predict withheld genotypes in [1000 Genomes Phase 3 and the Human Genome Diversity Project](#human-genomes)? We also examine gene expression, single-cell counts, image reconstruction and GC/MS deconvolution.
 
-Across every benchmark we evaluate three distinct metrics—**rank accuracy**, **mean reconstruction error**, and **individual component/support recovery**—because a single metric can obscure important trade-offs. All standalone scripts and verified output tables live in [`benchmarks/`](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks) and are checked automatically by [`benchmarks/check_results.R`](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/check_results.R).
+Simulations let us check rank and component recovery against known values. On real data we evaluate prediction on held-out observations. The [benchmark scripts and results](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks) include the data sources and checks for each analysis.
 
 ---
 
@@ -16,6 +16,122 @@ The [NCI expression analysis](https://github.com/tomwenseleers/autoGMF/blob/main
 The 59 labelled profiles comprise 6,830 gene measurements each. In each of ten repetitions we used five folds of profiles and split the genes into 3,415 anchors and 3,415 targets. The anchors let us estimate scores for the held-out profiles. No target gene from those profiles was used to compute their scores. A higher score here means a larger relative reduction in squared error.
 
 ![Expression patterns, neighbourhood structure and held-out errors in the NCI panel](../reference/figures/cancer-lines.png)
+
+## Predicting genotypes across chromosomes {#human-genomes}
+
+**Which genotypes can we predict from the other chromosomes?** We withheld two whole autosomes per person in [1000 Genomes Phase 3](https://doi.org/10.1038/nature15393) and the [Human Genome Diversity Project](https://doi.org/10.1126/science.aay5012) (HGDP). We fitted the **2,504 Phase 3 and 929 HGDP participants** separately by cohort, using 1,000 common single-nucleotide polymorphisms (SNPs) per autosome. This gave **5,008,000 and 1,851,267 observed test genotypes**, respectively. No population labels entered any fit.
+
+For each chromosome we used [PLINK 2](https://www.cog-genomics.org/plink/2.0/resources) to filter common biallelic SNPs in the training samples (minor allele frequency at least 5%, missingness at most 2%) and prune for linkage disequilibrium ($r^2 = 0.2$ within 200 kb). We used PLINK's default founder rules for filtering and retained all participants for fitting. We computed the reduction in mean squared error (MSE) of predicted allele counts relative to each SNP's training mean. A positive value means that the fitted structure helped predict the missing chromosomes. Local haplotype imputation answers a different question.
+
+### Which rank did the prediction criterion select?
+
+For genotype counts $G_{ij} \in \{0,1,2\}$, the fitted model was $G_{ij}\sim\mathrm{Binomial}(2,p_{ij})$ with $\mathrm{logit}(p_{ij})=b_j+u_i^\top v_j$. A SNP-specific intercept $b_j$ accounts for differences in allele frequency. The remaining factors describe variation among individuals.
+
+The [preparation scripts](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics) write the masked PLINK files used below. This example predicts chromosome 1 for the participants assigned to its test fold.
+
+```r
+# Rows are participants, columns are SNPs and withheld genotypes are NA.
+G <- as.matrix(autoCluster::read_plink("panels/1000/1kg.bed", sparse = TRUE))
+set.seed(20261228L)
+fit <- autoGMF::gmf(
+  G / 2, family = binomial("logit"), trials = 2L,
+  column_intercept = TRUE, ic = "prediction", max_rank = 48L,
+  materialize = FALSE, ncores = 16L
+)
+fit$k
+people <- which(read.csv("panels/1000/1kg.people")$fold == 0L)
+loci <- seq_len(1000L)
+dosage <- 2 * predict(fit, rows = people, cols = loci, type = "response")
+```
+
+The fits stopped at **rank 11** in Phase 3 and **rank 14** in HGDP. Each added factor had to reduce deviance by more than the increase in penalty. The fifteenth factor in HGDP came close, reducing deviance by 44,343 for an additional penalty of 44,404. The true dimension is unknown in both cohorts.
+
+For a Gaussian fit we centred each SNP using the training mean and divided by $\sqrt{2\bar p_j(1-\bar p_j)}$, where $\bar p_j$ is its training allele frequency. Leaving the masked values as `NA` lets `autoGMF` estimate them by regularised EM-SVD. This fit selected **10 factors in Phase 3 and 16 in HGDP**.
+
+![The rank criterion stops at 11 and 14. Test MSE falls relative to the SNP means on every chromosome in both cohorts.](../reference/figures/genomes_gmf.png)
+
+### How accurate and fast were the predictions?
+
+Binomial `autoGMF` reduced test MSE by **13.07%** and **14.14%**. It gave lower test MSE than mean-imputed PLINK PCA with a validation-selected number of components on **43 of the 44 cohort–chromosome comparisons**. The differences were small. Exact PCA gave the quickest predictions and both admixture programs gave similar dosage errors to the binomial fit.
+
+::: {.table-responsive}
+
+| Method | Phase 3 dimension | RMSE | Log loss | Seconds | HGDP dimension | RMSE | Log loss | Seconds |
+|:--|--:|--:|--:|--:|--:|--:|--:|--:|
+| SNP mean | 0 | 0.56253 | 0.73553 | — | 0 | 0.58097 | 0.75037 | — |
+| [PCAone](https://doi.org/10.1101/gr.277525.122), exact | 10 | 0.53040 | 0.67971 | 2.27 | 10 | 0.53913 | 0.67822 | 0.79 |
+| PLINK PCA | 10 | 0.53040 | 0.67971 | 2.55 | 10 | 0.53913 | 0.67822 | 0.57 |
+| PLINK PCA, validation | 4 | 0.52536 | 0.66986 | 2.82 | 7 | 0.54066 | 0.67982 | 0.59 |
+| PLINK PCA, matched | 11 | 0.53166 | 0.68223 | 4.87 | 14 | 0.53803 | 0.67741 | 1.11 |
+| [PCAone EMU](https://doi.org/10.1093/bioinformatics/btab027), matched | 11 | 0.52428 | 0.66990 | 11.32 | 14 | 0.53805 | 0.68148 | 3.40 |
+| PCAone EMU, validation | 10 | 0.52426 | 0.66956 | 14.76 | 16 | 0.53796 | 0.68289 | 2.05 |
+| [Logistic factor analysis](https://bioconductor.org/packages/release/bioc/html/lfa.html), matched | 11 | 0.52928 | 0.67544 | 349.4 | 14 | 0.53900 | 0.67722 | 139.5 |
+| [fastmixture2](https://github.com/MeisnerLab/fastmixture2), validation | 11 | 0.52441 | 0.66776 | 18.81 | 16 | 0.53789 | 0.67907 | 6.35 |
+| [autoCluster](https://tomwenseleers.github.io/autoCluster/articles/benchmarks.html#human-genomes), automatic | 15 | 0.52458 | 0.66815 | 53.91 | 15 | 0.53782 | 0.68031 | 20.23 |
+| Gaussian autoGMF, EM-SVD | 10 | 0.52422 | 0.66937 | 381.5 | 16 | 0.53764 | 0.68043 | 452.4 |
+| **Binomial autoGMF** | **11** | **0.52449** | **0.66778** | **2,480** | **14** | **0.53833** | **0.67555** | **1,502** |
+
+:::
+
+Dimension counts nonconstant factors or PCs and, for the admixture models, mixture components. The latter sum to one per person, leaving at most $K-1$ independent coordinates. RMSE is in allele copies. Log loss is the mean negative log probability of a test genotype in nats under the binomial model. For RMSE we clipped predictions to the possible range of 0–2 allele copies. For log loss we bounded allele probabilities at $10^{-6}$ and $1-10^{-6}$. Smaller values are better for both measures.
+
+Times include fitting and prediction for one run per setting on a Core i9-11950H with up to 16 threads. The validation rows required an additional **5.2 and 6.7 s** for the nested PLINK path (0–48 PCs) and **761 and 105 s** for separate fastmixture2 fits ($K=1,\ldots,16$). We chose the dimension using two additional masked chromosomes per person. In HGDP, ten PLINK PCs gave lower test error than the seven selected by validation.
+
+The PCAone EMU validation sweep took 266.6 and 81.4 s. We fitted EMU separately at each dimension (1–16 PCs, 20 and 24) and included the mean as the zero-PC option. Validation selected **10 and 16 PCs**. Six other candidates reached the 100-iteration limit. All six converged when allowed 400 iterations, without changing either choice. The [validation table](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/population_genetics/results/validation.csv) lists those checks separately.
+
+Gaussian EM-SVD independently chose the same two dimensions. It reduced test MSE by **13.16% and 14.36%** and gave slightly lower RMSE than EMU, by **0.00004 and 0.00033 allele copies**. EMU was faster even including its validation sweep. Both gave higher log loss than the binomial fit.
+
+For the matched comparisons we supplied the ranks chosen by `autoGMF`. Logistic factor analysis (`lfa`) gave larger errors on both measures. PCAone's EMU algorithm estimates PCs in the presence of missing genotypes. We regressed each SNP on these PCs using only its observed training calls. EMU gave slightly smaller errors in expected allele counts than binomial `autoGMF`, by **0.00021 and 0.00029 allele copies** in RMSE. The regressions on EMU scores predicted dosages outside the range 0–2 for **3.49% and 4.55%** of observed test genotypes. The logit link kept every binomial `autoGMF` prediction in range and this model gave lower log loss in both cohorts. Times for these matched fits exclude the cost of obtaining their ranks.
+
+In Phase 3, omitting 14 related participants from scoring changed the MSE reduction for binomial `autoGMF` from 13.07% to 13.08%. The training set stayed the same. The chromosome comparisons share participants and fitted scores.
+
+### Can we reuse the sample scores at other SNPs?
+
+Yes. We froze each method's sample scores and predicted the remaining **269,658 SNPs in Phase 3** and **191,431 in HGDP**. At each new SNP we fitted the same binomial logistic regression to the training calls, using an unpenalised intercept and a unit ridge penalty on the centred, orthogonalised scores. The test still masked two whole chromosomes per person. These are predictions at new loci in the same participants.
+
+| Scores learnt on 22,000 SNPs | Phase 3 MSE reduction | HGDP MSE reduction |
+|:--|--:|--:|
+| Binomial autoGMF | **12.99%** | **14.22%** |
+| PLINK PCs, validation | 12.68% | 13.53% |
+| Logistic factor analysis, 10 factors | 12.20% | 13.88% |
+| Gaussian autoGMF, missing entries | 12.95% | 14.20% |
+| PLINK PCA, matched | 11.99% | 14.17% |
+| Logistic factors, matched | 12.01% | 14.12% |
+| PCAone EMU, matched | 12.95% | 14.20% |
+| autoCluster, automatic | 12.85% | 14.32% |
+| fastmixture2, validation | 12.92% | 14.30% |
+
+This test covered another **61,405,267** and **16,123,985** observed genotypes. Fitting the per-SNP regressions with the frozen `autoGMF` scores took 70 and 26 seconds, respectively, in addition to the initial fit. Those times cover the numerical updates only.
+
+### What happens if we fill in missing genotypes with the SNP mean? {#mask-diagnostic}
+
+Replacing each missing value by the training mean sets its centred value to zero. If a column is entirely missing in one fold, its filled values form a block of zeros. The fitted factors can then describe the pattern of missingness. With our 11 folds, filling the missing cells of a rank-one signal this way can raise its rank to 11.
+
+We checked this directly. Take the leading principal component from mean-imputed PCA and form one copy per fold, setting entries outside that fold to zero. After removing the intercept and the original PC, ten independent contrasts remain. **Mask overlap** measures how much of those ten directions lies in the estimated sample score space. We counted linearly independent directions after centring, so 15 mixture proportions contribute at most 14. We also shuffled the fold labels 200 times with the fitted scores held fixed. This is a diagnostic of the fitted scores. It does not measure the percentage of genotype variance explained.
+
+::: {.table-responsive}
+
+| Method | Phase 3 directions | Mask overlap | MSE reduction | HGDP directions | Mask overlap | MSE reduction |
+|:--|--:|--:|--:|--:|--:|--:|
+| Gaussian autoGMF, SNP mean | 20 | 87.72% | 5.90% | 16 | 4.52% | 14.29% |
+| Gaussian autoGMF, missing entries | 10 | 0.28% | 13.16% | 16 | 2.42% | 14.36% |
+| PLINK PCA, matched | 11 | 33.27% | 10.68% | 14 | 3.99% | 14.24% |
+| Logistic factors, matched | 11 | 34.93% | 11.47% | 14 | 3.86% | 13.93% |
+| PCAone EMU, matched | 11 | 0.31% | 13.14% | 14 | 2.09% | 14.23% |
+| Binomial autoGMF | 11 | 0.28% | 13.07% | 14 | 1.75% | 14.14% |
+| autoCluster | 14 | 0.80% | 13.04% | 14 | 2.30% | 14.30% |
+
+:::
+
+On the 22,000-SNP Phase 3 panel, the mean-imputed Gaussian fit captured **87.72%** of these contrasts, compared with **1.27%** after shuffling the mask. The corresponding figures were **0.28% and 0.39%** for binomial `autoGMF`.
+
+Leaving the entries missing and using the Gaussian EM-SVD in `autoGMF` gave 10 and 16 factors in 382 and 452 s. In Phase 3, mask overlap fell to 0.28% and the reduction in test MSE rose to 13.16%. Gaussian EM-SVD predicted dosages outside 0–2 for 3.33% of Phase 3 and 4.44% of HGDP test calls before clipping.
+
+We also fitted mean-imputed Gaussian `autoGMF` directly to every retained SNP. On the 291,658 Phase 3 SNPs it selected 22 factors in 366 s, with **94.61% mask overlap** and a **5.19%** reduction in test MSE. On the 213,431 HGDP SNPs it selected 16 factors in 42.7 s, with **4.30% overlap** and a **14.45%** reduction in MSE. These full fits reuse the same test observations as the balanced panel and transfer analyses combined.
+
+[Definition and code for the diagnostic](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics#checking-for-structure-induced-by-the-mask) · [Overlap and shuffled controls](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/population_genetics/results/mask_overlap.csv)
+
+[Reproduce these analyses](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics) · [Results by chromosome](https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/population_genetics/results/chromosomes.csv) · [Admixture benchmark](https://tomwenseleers.github.io/autoCluster/articles/benchmarks.html#human-genomes)
 
 ## Testing a rank cap on an independent assay
 
@@ -273,5 +389,5 @@ We benchmarked native `NA` matrix completion across four biological domains ([`b
 | **NB2-log GMF (auto $\xi$)** | 100% / 0.910 | 100% / 0.866 | 75% / 0.783 | 0% / −0.428 |
 
 * **Multi-omics completion (5-fold CV):** On `breast.TCGA` ($150 \times 526$, 20% MCAR), `autoGMF` reached held-out $R^2 = \mathbf{0.393}$ (`support`, $\widehat k = 14.4$) and `0.389` (`prediction`, shrunk, $\widehat k = 12.0$) vs. `0.200` for fixed 2-PC. On `nutrimouse` whole-lipidomics block imputation, `autoGMF` (`prediction`, shrunk, $\widehat k = 5.0$) more than doubled fixed 2-PC (`0.288` vs. `0.136`). On TCGA whole-proteomics block imputation, Stagewise EM-SVD stayed strictly positive (`0.077`) with the highest median per-protein correlation (`0.335` vs. `0.273`).
-* **Diploid SNP genotype imputation ($240 \times 300$, 4-population admixture, $k_0 = 3$):** Binomial-logit `autoGMF` (`trials = 2`) achieved **100% exact ancestry rank** up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability $R^2$ (`0.943 / 0.937 / 0.911`), hard-called 0/1/2 genotype accuracy (`61.3% / 61.2% / 60.5%` vs. `60.1%` Gaussian / `47.4%` mean), and held-out binomial log-likelihood (`-0.784` vs. `-0.819`).
+* **Simulated diploid SNP genotype imputation ($240 \times 300$, 4-population admixture, $k_0 = 3$):** Binomial-logit `autoGMF` (`trials = 2`) achieved **100% exact ancestry rank** up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability $R^2$ (`0.943 / 0.937 / 0.911`), hard-called 0/1/2 genotype accuracy (`61.3% / 61.2% / 60.5%` vs. `60.1%` Gaussian / `47.4%` mean), and held-out binomial log-likelihood (`-0.784` vs. `-0.819`).
 * **Evolutionary comparative traits (`ape::carnivora`, $112 \times 10$, 23.8% natural NAs):** 5-fold imputation achieved standardised $R^2 = \mathbf{0.702}$ (log-scale $R^2 = 0.945$, RMSE `0.439`) vs. taxonomic family mean (`0.339`, RMSE `0.936`), enabling full-sample Revell GLS phylogenetic PCA across all 112 species and 10 traits without listwise deletion.

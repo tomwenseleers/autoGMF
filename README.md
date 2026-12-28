@@ -83,7 +83,7 @@ P_hat <- fitted_compositions(fit_coda)
 Leave missing entries natively as `NA`—no ad-hoc zero filling or listwise deletion. For incomplete Gaussian matrices, `autoGMF` runs **Stagewise Regularised EM-SVD** (screening each rank increment on observed-only residuals with Gavish–Donoho shrinkage), achieving **100% exact rank recovery all the way to 60% missingness** in under 0.2 s while preventing block-missing explosion on multi-omics assays.
 
 * **Multi-omics completion (`breast.TCGA`, `nutrimouse`):** Automatic rank selection nearly doubles 20% MCAR $R^2$ on TCGA (`0.393` vs. `0.200` for 2-PC) and more than doubles whole-lipidomics block imputation on `nutrimouse` (`0.288` vs. `0.136`).
-* **Diploid SNP imputation ($240 \times 300$, 4-population admixture):** Binomial-logit `gmf()` (`trials = 2`) recovers exact ancestry rank $k = 3$ in **100%** of runs up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability $R^2$ (`0.943`), hard-called 0/1/2 accuracy (`61.3%`), and binomial log-likelihood.
+* **Simulated diploid SNP imputation ($240 \times 300$, 4-population admixture):** Binomial-logit `gmf()` (`trials = 2`) recovers exact ancestry rank $k = 3$ in **100%** of runs up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability $R^2$ (`0.943`), hard-called 0/1/2 accuracy (`61.3%`), and binomial log-likelihood.
 * **Evolutionary comparative biology (`ape::carnivora`, 23.8% natural NAs):** Imputes missing life-history traits across all 112 carnivore species at standardised 5-fold CV $R^2 = \mathbf{0.702}$ (log $R^2 = 0.945$) vs. taxonomic family mean (`0.339`), unlocking full-sample Revell phylogenetic GLS PCA without discarding 80% of species!
 
 ![Multi-Family Matrix Completion, Diploid SNP Imputation, Multi-Omics, and Carnivore Traits](autoGMF/man/figures/completion_multiomics.png)
@@ -103,6 +103,16 @@ c(selected_rank = fit_na$k, heldout_r2 = cor(predict(fit_na, shrink = TRUE)[mask
 # (B) Diploid SNP imputation (allele dosages G in {0, 1, 2} with missing calls)
 fit_snp <- gmf(G_with_na / 2, family = binomial("logit"), trials = 2, column_intercept = TRUE)
 ```
+
+### Predicting genotypes across chromosomes
+
+**How well can we predict genotypes on two missing chromosomes per person?** We fitted 22,000 SNPs in 1000 Genomes Phase 3 and the Human Genome Diversity Project (HGDP) and scored **6,859,267 withheld genotypes**. Binomial `autoGMF` selected **11 and 14 factors**. It reduced mean squared dosage error by **13.07% and 14.14%** relative to the SNP means, improving on validation-selected, mean-imputed PLINK PCA on **43 of 44 cohort–chromosome comparisons**.
+
+For predicting allele counts, Gaussian `autoGMF` with missing entries selected **10 and 16 factors**, the same dimensions a separate validation search chose for PCAone EMU. The Gaussian fit gave slightly lower dosage errors. EMU was faster. For predicting genotype probabilities, binomial `autoGMF` gave lower log loss than either of these alternatives in both cohorts.
+
+![Binomial rank selection and held-out chromosome prediction in the two human genotype panels](autoGMF/man/figures/genomes_gmf.png)
+
+[Compare accuracy and computing times](https://tomwenseleers.github.io/autoGMF/articles/benchmarks.html#human-genomes) · [Reproduce the benchmark](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics) · [Read the paper](https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf)
 
 ---
 

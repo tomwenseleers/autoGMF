@@ -184,7 +184,7 @@
 <li>
 <strong>Multi-omics completion (<code>breast.TCGA</code>, <code>nutrimouse</code>):</strong> Automatic rank selection nearly doubles 20% MCAR <span class="math inline">R^2</span> on TCGA (<code>0.393</code> vs. <code>0.200</code> for 2-PC) and more than doubles whole-lipidomics block imputation on <code>nutrimouse</code> (<code>0.288</code> vs. <code>0.136</code>).</li>
 <li>
-<strong>Diploid SNP imputation (<span class="math inline">240 \times 300</span>, 4-population admixture):</strong> Binomial-logit <code><a href="reference/gmf.html">gmf()</a></code> (<code>trials = 2</code>) recovers exact ancestry rank <span class="math inline">k = 3</span> in <strong>100%</strong> of runs up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability <span class="math inline">R^2</span> (<code>0.943</code>), hard-called 0/1/2 accuracy (<code>61.3%</code>), and binomial log-likelihood.</li>
+<strong>Simulated diploid SNP imputation (<span class="math inline">240 \times 300</span>, 4-population admixture):</strong> Binomial-logit <code><a href="reference/gmf.html">gmf()</a></code> (<code>trials = 2</code>) recovers exact ancestry rank <span class="math inline">k = 3</span> in <strong>100%</strong> of runs up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability <span class="math inline">R^2</span> (<code>0.943</code>), hard-called 0/1/2 accuracy (<code>61.3%</code>), and binomial log-likelihood.</li>
 <li>
 <strong>Evolutionary comparative biology (<code><a href="https://rdrr.io/pkg/ape/man/carnivora.html" class="external-link">ape::carnivora</a></code>, 23.8% natural NAs):</strong> Imputes missing life-history traits across all 112 carnivore species at standardised 5-fold CV <span class="math inline">R^2 = \mathbf{0.702}</span> (log <span class="math inline">R^2 = 0.945</span>) vs. taxonomic family mean (<code>0.339</code>), unlocking full-sample Revell phylogenetic GLS PCA without discarding 80% of species!</li>
 </ul>
@@ -205,7 +205,17 @@
 <span></span>
 <span><span class="co"># (B) Diploid SNP imputation (allele dosages G in {0, 1, 2} with missing calls)</span></span>
 <span><span class="va">fit_snp</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">G_with_na</span> <span class="op">/</span> <span class="fl">2</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="st">"logit"</span><span class="op">)</span>, trials <span class="op">=</span> <span class="fl">2</span>, column_intercept <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="predicting-genotypes-across-chromosomes">Predicting genotypes across chromosomes<a class="anchor" aria-label="anchor" href="#predicting-genotypes-across-chromosomes"></a>
+</h3>
+<p><strong>How well can we predict genotypes on two missing chromosomes per person?</strong> We fitted 22,000 SNPs in 1000 Genomes Phase 3 and the Human Genome Diversity Project (HGDP) and scored <strong>6,859,267 withheld genotypes</strong>. Binomial <code>autoGMF</code> selected <strong>11 and 14 factors</strong>. It reduced mean squared dosage error by <strong>13.07% and 14.14%</strong> relative to the SNP means, improving on validation-selected, mean-imputed PLINK PCA on <strong>43 of 44 cohort–chromosome comparisons</strong>.</p>
+<p>For predicting allele counts, Gaussian <code>autoGMF</code> with missing entries selected <strong>10 and 16 factors</strong>, the same dimensions a separate validation search chose for PCAone EMU. The Gaussian fit gave slightly lower dosage errors. EMU was faster. For predicting genotype probabilities, binomial <code>autoGMF</code> gave lower log loss than either of these alternatives in both cohorts.</p>
+<div class="float">
+<img src="reference/figures/genomes_gmf.png" alt="Binomial rank selection and held-out chromosome prediction in the two human genotype panels"><div class="figcaption">Binomial rank selection and held-out chromosome prediction in the two human genotype panels</div>
+</div>
+<p><a href="https://tomwenseleers.github.io/autoGMF/articles/benchmarks.html#human-genomes">Compare accuracy and computing times</a> · <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics" class="external-link">Reproduce the benchmark</a> · <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf" class="external-link">Read the paper</a></p>
 <hr>
+</div>
 </div>
 <div class="section level2">
 <h2 id="showcase-3-extreme-speed-single-cell-scale--chemometrics">Showcase 3: Extreme Speed, Single-Cell Scale &amp; Chemometrics<a class="anchor" aria-label="anchor" href="#showcase-3-extreme-speed-single-cell-scale--chemometrics"></a>

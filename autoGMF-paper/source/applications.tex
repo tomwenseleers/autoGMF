@@ -109,11 +109,11 @@ Table~\ref{tab:coda} and Figure~\ref{fig:coda} demonstrate the dramatic advantag
 
 \subsection{Population Genetics: Diploid SNP Imputation and GWAS Ancestry Adjustment}\label{sec:app_snp}
 
-Diploid SNP matrices record allele counts $G_{ij} \in \{0, 1, 2\}$ (proportions $Y_{ij} = G_{ij}/2$ with \code{trials = 2}) across structured or admixed populations \citep{price2006,hao}. We simulated $n = 240$ admixed individuals drawn from four ancestral populations (Dirichlet $\alpha = 0.4$, true ancestry rank $k_0 = 3$) across $p = 300$ biallelic markers, masking $10\%, 20\%$, and $40\%$ of genotype calls at random (5 replicates per level; \code{snp\_imputation.csv}, Table~\ref{tab:snp}, and Figure~\ref{fig:completion}B).
+Diploid SNP matrices record allele counts $G_{ij} \in \{0, 1, 2\}$ (proportions $Y_{ij} = G_{ij}/2$ with \code{trials = 2}) across structured or admixed populations \citep{price2006,hao}. We simulated $n = 240$ admixed individuals drawn from four ancestral populations (Dirichlet $\alpha = 0.4$, true ancestry rank $k_0 = 3$) across $p = 300$ biallelic markers, masking $10\%, 20\%$, and $40\%$ of genotype calls at random (6 replicates per level, \code{snp\_imputation.csv}, Table~\ref{tab:snp}, and Figure~\ref{fig:completion}B).
 
 \begin{table}[t]
 \centering
-\caption{Diploid SNP genotype imputation and ancestry recovery ($240 \times 300$, 4-population admixture, $k_0 = 3$, 5 replicates per level; \code{snp\_imputation.csv}). Binomial-logit \pkg\ recovers exact ancestry rank $k_0 = 3$ in $100\%$ of runs and outperforms both Gaussian GMF and allele-frequency mean imputation on probability $R^2$, hard-called 0/1/2 genotype accuracy, and held-out binomial log-likelihood.}
+\caption{Diploid SNP genotype imputation and ancestry recovery ($240 \times 300$, 4-population admixture, $k_0 = 3$, 6 replicates per level, \code{snp\_imputation.csv}). Binomial-logit \pkg\ recovers exact ancestry rank $k_0 = 3$ in $100\%$ of runs and outperforms both Gaussian GMF and allele-frequency mean imputation on probability $R^2$, hard-called 0/1/2 genotype accuracy, and held-out binomial log-likelihood.}
 \label{tab:snp}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -136,9 +136,188 @@ Missing \% / Method & Exact $\widehat k$ & Prob.\ $R^2$ & Dosage $R^2$ & Acc. & 
 \end{tabular}
 \end{table}
 
-Binomial-logit \pkg\ (\code{family = binomial("logit"), trials = 2, column\_intercept = TRUE}) recovered the exact ancestry rank $\widehat k = 3$ in \textbf{100\% of runs} under both \code{prediction} and \code{support} criteria even at 40\% missing genotypes, recovering the latent ancestry subspace at $R^2 = 0.939$--$0.961$ and outperforming Gaussian GMF across every missingness level in allele-probability reconstruction ($0.943$ vs.\ $0.931$), hard-called 0/1/2 genotype accuracy ($61.3\%$ vs.\ $60.1\%$, vs.\ $47.4\%$ for allele-frequency mean), and proper binomial log-likelihood ($-0.784$ vs.\ $-0.819$).
+The binomial logit model included a SNP-specific intercept.
+Both \code{prediction} and \code{support} recovered the generating
+rank of three in every simulation, including those with 40\% of
+genotypes missing. The recovered ancestry subspace had
+$R^2=0.939$--$0.961$. At 10\% missingness, binomial and Gaussian
+\pkg\ gave allele-probability $R^2$ values of 0.943 and 0.931,
+genotype accuracies of 61.3\% and 60.1\%, and mean binomial log
+probabilities of $-0.784$ and $-0.819$. Predicting from the SNP
+means alone gave 47.4\% accuracy.
 
-To test downstream GWAS confounding control under linkage disequilibrium (\code{blocks.csv}), we simulated a quantitative trait driven by three latent ancestry axes across 8 strong-signal replicates (180 training markers in 18 LD blocks; 500 independent null test markers $\times$ 20 trait noise draws). Adjusting for batch alone suffered catastrophic false-positive inflation (\textbf{41.94\%} of null markers at $p < 0.05$). Adding the three block-calibrated \pkg\ logistic ancestry factors slashed the false-positive rate to \textbf{7.46\%} (matching three ordinary PCs at $7.16\%$ and closely approaching oracle true-ancestry adjustment at $4.89\%$).
+We also simulated a quantitative trait driven by three ancestry axes
+in eight strong-signal replicates (\code{blocks.csv}). Each used
+180 training markers in 18 linkage blocks and 500 independent null
+test markers with 20 draws of trait noise. Adjusting for batch alone
+gave $p<0.05$ for 41.94\% of the null markers. This fell to 7.46\%
+after adjusting for the three block-calibrated logistic factors,
+7.16\% with three ordinary PCs and 4.89\% with the true axes.
+
+\paragraph{Predicting genotypes across chromosomes in two human cohorts.}
+How much can we predict about a person's genotype at a locus from the other chromosomes?
+We analysed the 2,504 participants in Phase~3 of the 1000 Genomes Project
+and the 929 participants in the Human Genome Diversity Project (HGDP)
+separately \citep{bergstrom2020,genomes2015}. For each person we withheld
+two whole autosomes, 11 chromosomes apart, by assigning people to 11
+balanced folds. Only training individuals for a given chromosome contributed
+to its frequency, missingness and linkage disequilibrium (LD) filters in
+PLINK~2 \citep{chang2015}. We retained common biallelic SNPs (minor allele
+frequency at least 5\%, missingness at most 2\%), pruned at $r^2=0.2$ in
+200\,kb windows and sampled 1,000 markers per autosome. This gave
+5,008,000 and 1,851,267 observed test genotypes, respectively. All fits
+used genotype counts alone. Neither cohort has a known generating rank.
+
+For $G_{ij}\sim\mathrm{Bin}(2,p_{ij})$ we fitted
+$\mathrm{logit}(p_{ij})=b_j+u_i^\top v_j$, with $b_j$ a SNP-specific
+intercept. We measured the reduction in squared dosage error relative to
+the training mean $\bar G_j$ at each SNP on the observed test set $\mathcal T$,
+\[
+  100\left(1-
+  \frac{\sum_{(i,j)\in\mathcal T}(G_{ij}-2\widehat p_{ij})^2}
+       {\sum_{(i,j)\in\mathcal T}(G_{ij}-\bar G_j)^2}\right).
+\]
+The two missing chromosomes per person exclude direct interpolation from
+nearby markers. This tests prediction from genome-wide structure and gives
+a different target from reference-panel imputation using local haplotypes.
+
+\begin{figure}[t]
+  \centering
+  \fig{genomes_gmf.pdf}
+  \caption{\textbf{Selecting the rank and predicting held-out genotypes.}
+  Top, the decrease in binomial deviance per unit increase in penalty on
+  adding a factor (log scale). The first ratio below one ends each search.
+  Bottom, the reduction in test mean squared error (MSE) relative to
+  the SNP means. Each pair uses the same chromosome and participants.
+  A separate validation mask selected four and seven principal components
+  for mean-imputed PLINK PCA.
+  The ranks describe predictive structure in the two panels.}
+  \label{fig:genome_selection}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Prediction on the 22,000-SNP panels. The dimension is the
+number of nonconstant factors or PCs, or the number of mixture components
+$K$ for admixture. Loss is mean negative log probability of the observed
+genotype in nats. Times are seconds for one fit and prediction on a
+Core i9-11950H with up to 16 threads. Asterisks mark dimensions chosen
+on a separate validation mask. A dagger marks dimensions supplied from the
+binomial fit. Neither cost is charged to the corresponding refit.
+EM-SVD uses the Gaussian model with missing genotypes left unfilled.}
+\label{tab:genome_prediction}
+\small
+\setlength{\tabcolsep}{3.4pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+& \multicolumn{4}{c}{1000 Genomes Phase 3} & \multicolumn{4}{c}{HGDP}\\
+\cmidrule(lr){2-5}\cmidrule(l){6-9}
+Method & Dim. & RMSE & Loss & Time & Dim. & RMSE & Loss & Time\\
+\midrule
+Training SNP mean & 0 & 0.56253 & 0.73553 & --- & 0 & 0.58097 & 0.75037 & ---\\
+PCAone & 10 & 0.53040 & 0.67971 & 2.27 & 10 & 0.53913 & 0.67822 & 0.79\\
+PLINK PCA & 10 & 0.53040 & 0.67971 & 2.55 & 10 & 0.53913 & 0.67822 & 0.57\\
+PLINK PCA$^*$ & 4 & 0.52536 & 0.66986 & 2.82 & 7 & 0.54066 & 0.67982 & 0.59\\
+PLINK PCA$^\dagger$ & 11 & 0.53166 & 0.68223 & 4.87 & 14 & 0.53803 & 0.67741 & 1.11\\
+PCAone EMU$^\dagger$ & 11 & 0.52428 & 0.66990 & 11.3 & 14 & 0.53805 & 0.68148 & 3.40\\
+PCAone EMU$^*$ & 10 & 0.52426 & 0.66956 & 14.76 & 16 & 0.53796 & 0.68289 & 2.05\\
+Logistic factors$^\dagger$ & 11 & 0.52928 & 0.67544 & 349.4 & 14 & 0.53900 & 0.67722 & 139.5\\
+fastmixture2$^*$ & 11 & 0.52441 & 0.66776 & 18.8 & 16 & 0.53789 & 0.67907 & 6.35\\
+autoCluster & 15 & 0.52458 & 0.66815 & 53.9 & 15 & 0.53782 & 0.68031 & 20.2\\
+Gaussian \pkg, EM-SVD & 10 & 0.52422 & 0.66937 & 381.5 & 16 & 0.53764 & 0.68043 & 452.4\\
+Binomial \pkg & 11 & 0.52449 & 0.66778 & 2,480 & 14 & 0.53833 & 0.67555 & 1,502\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The prediction criterion retained 11 and 14 factors, well below the
+cap of 48 (Figure~\ref{fig:genome_selection}). In HGDP the decision
+was close. A fifteenth factor reduced deviance by 44,343 at an additional
+penalty of 44,404. The selected fits reduced test MSE by 13.07\% and
+14.14\% relative to the SNP means (Table~\ref{tab:genome_prediction}).
+Binomial \pkg\ improved on mean-imputed PCA with validation-selected rank on 43 of the 44
+cohort--chromosome comparisons. The absolute differences were small.
+Ten PCs actually predicted better than the seven selected on the HGDP
+validation mask. Exact PCA with PLINK or PCAone \citep{li2023pcaone}
+was the quickest approach. At the same rank, binomial \pkg\
+gave both lower RMSE and lower log loss than logistic factor analysis
+\citep{hao}. With PCAone's EMU algorithm for missing genotypes
+\citep{meisner2021emu}, we regressed each SNP on the fitted PCs using
+only observed training calls. EMU reduced RMSE by a further 0.00021
+and 0.00029 allele copies relative to \pkg, but gave higher binomial
+log loss in both cohorts. We clipped predicted dosages to $[0,2]$ before scoring and bounded
+allele probabilities to $[10^{-6},1-10^{-6}]$ for log loss.
+The matched EMU regressions gave predictions outside the dosage
+range for 3.49\% and 4.55\% of test calls. The logit model kept all
+predictions in range.
+The comparisons by chromosome are descriptive as the fits share individuals.
+Admixture estimation with
+fastmixture2 \citep{thunegard2026} gave very similar dosage errors.
+Choosing its $K$ over 1--16 took an additional 761 and 105\,s, compared
+with 5.2 and 6.7\,s to evaluate the nested PLINK PCA path over 0--48 PCs.
+Refitting EMU separately at 1--16, 20 and 24 PCs took 266.6 and
+81.4\,s for validation. Including the mean-only alternative, validation
+selected 10 and 16 PCs, respectively. Six other candidates reached
+the limit of 100 iterations. All six converged with a limit of 400
+iterations, leaving both choices unchanged.
+
+\paragraph{Transfer to new loci.}
+We froze each fitted sample score matrix, centred its columns and
+orthogonalised them to unit root mean square. At every remaining LD-pruned
+SNP we fitted a binomial logistic regression on these scores using only
+the training calls, with a free intercept and penalty $\|\beta\|_2^2/2$
+on the slopes. This common regression tests whether the scores carry
+predictive information beyond the SNPs used to estimate them.
+The 269,658 additional SNPs in Phase~3 and 191,431 in HGDP supplied
+61,405,267 and 16,123,985 test genotypes. Test MSE fell by 12.99\%
+and 14.22\% with the binomial \pkg\ scores, 12.68\% and 13.53\%
+with the validation-selected PLINK PCs and 12.92\% and 14.30\% with the
+validation-selected fastmixture2 scores. At the same dimension as
+binomial \pkg, EMU gave 12.95\% and 14.20\%. The factors learnt on
+22,000 SNPs thus retained nearly all the predictive gain at the other
+loci.
+
+\paragraph{When missingness produces additional factors.}
+A block of mean-imputed genotypes can create low-rank structure of its own.
+For example, consider a centred rank-one signal $qv^\top$.
+Choose $q$ to have mean zero within each fold, so removing one fold
+leaves the training means unchanged. Let $m_f$ indicate the individuals in fold $f$ and $h_f$ the two chromosomes
+withheld in that fold. Setting their entries to zero gives
+\[
+  \sum_{f=1}^{11}(q\odot m_f)\{v\odot(\mathbf{1}-h_f)\}^{\top}.
+\]
+If the signal is nonzero in each fold and chromosome pair, both
+sets of vectors are linearly independent. On the right, the block
+pattern $\mathbf{1}\mathbf{1}^\top-I_{11}$ has eigenvalues 10 and
+$-1$. The filled matrix then has rank 11. To check for this effect,
+we took $q$ to be
+the leading PC of the mean-imputed training matrix. From the 11 vectors
+$q\odot m_f$ we projected out the intercept and $q$, giving ten contrasts
+with orthonormal basis $H$. For a centred sample score space with
+orthonormal basis $U$, we measured the overlap $\|H^\top U\|_F^2/10$.
+
+On the Phase~3 panel of 22,000 SNPs, Gaussian \pkg\ on mean-imputed,
+standardised genotypes selected 20 factors. The estimated score space
+captured 87.72\% of the ten contrasts, against 1.27\% on average after
+200 random permutations of the fold labels. Test MSE fell by just 5.90\%.
+Leaving the entries missing and fitting Gaussian EM-SVD reduced
+the overlap to 0.28\%. On the same panel the overlap was 0.28\% for
+binomial \pkg\ and 0.31\% for EMU at the same dimension.
+
+On the balanced panels, Gaussian EM-SVD selected 10 and 16 factors
+and reduced test MSE by 13.16\% and 14.36\%. Its RMSEs were lower than
+those of validation-selected EMU by 0.00004 and 0.00033 allele copies.
+It took longer even counting the EMU search. Both Gaussian EM-SVD and
+EMU gave higher log loss than binomial \pkg.
+
+The effect of mean imputation differed by cohort.
+Fitting Gaussian \pkg\ directly to all 291,658 and 213,431 pruned SNPs
+with mean imputation gave ranks 22 and 16 in 366 and 43\,s. Overlap was
+94.61\% in Phase~3 and 4.30\% in HGDP, and test MSE fell by 5.19\% and
+14.45\%, respectively.
+
+The \href{https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics}{benchmark scripts}
+give the masking rule, timings and chromosome summaries.
 
 \subsection{Evolutionary Comparative Biology: Incomplete Carnivore Traits and Phylogenetic GLS PCA}\label{sec:app_phylo}
 

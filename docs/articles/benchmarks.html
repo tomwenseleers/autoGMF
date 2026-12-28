@@ -58,28 +58,23 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling</h1>
-            
-      
+
+
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF/vignettes/articles/benchmarks.Rmd" class="external-link"><code>vignettes/articles/benchmarks.Rmd</code></a></small>
       <div class="d-none name"><code>benchmarks.Rmd</code></div>
     </div>
 
-    
-    
-<p>We benchmark <code>autoGMF</code> across every regime unified by the
-framework—progressing from classical <strong>Truncated SVD</strong> and
-<strong>High-Dimensional Sparse PCA</strong> through
-<strong>Single-Threaded Computational Scaling</strong>,
-<strong>Arbitrary Exponential Families &amp; Ablations</strong>,
-<strong>94,655-Cell Single-Cell RNA-seq</strong>, <strong>Parts-Based
-Binary NMF</strong>, and <strong>Reproducible 8,000-Peak GC/MS
-Deconvolution</strong>.</p>
-<p>Across every benchmark we evaluate three distinct
-metrics—<strong>rank accuracy</strong>, <strong>mean reconstruction
-error</strong>, and <strong>individual component/support
-recovery</strong>—because a single metric can obscure important
-trade-offs. All standalone scripts and verified output tables live in <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks" class="external-link"><code>benchmarks/</code></a>
-and are checked automatically by <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/check_results.R" class="external-link"><code>benchmarks/check_results.R</code></a>.</p>
+
+
+<p>How accurately does <code>autoGMF</code> predict withheld genotypes
+in <a href="#human-genomes">1000 Genomes Phase 3 and the Human Genome
+Diversity Project</a>? We also examine gene expression, single-cell
+counts, image reconstruction and GC/MS deconvolution.</p>
+<p>Simulations let us check rank and component recovery against known
+values. On real data we evaluate prediction on held-out observations.
+The <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks" class="external-link">benchmark
+scripts and results</a> include the data sources and checks for each
+analysis.</p>
 <hr>
 <div class="section level2">
 <h2 id="predicting-gene-expression-in-held-out-cancer-cell-lines">Predicting gene expression in held-out cancer cell lines<a class="anchor" aria-label="anchor" href="#predicting-gene-expression-in-held-out-cancer-cell-lines"></a>
@@ -100,6 +95,502 @@ relative reduction in squared error.</p>
 <div class="float">
 <img src="../reference/figures/cancer-lines.png" alt="Expression patterns, neighbourhood structure and held-out errors in the NCI panel"><div class="figcaption">Expression patterns, neighbourhood structure and
 held-out errors in the NCI panel</div>
+</div>
+</div>
+<div class="section level2">
+<h2 id="human-genomes">Predicting genotypes across chromosomes<a class="anchor" aria-label="anchor" href="#human-genomes"></a>
+</h2>
+<p><strong>Which genotypes can we predict from the other
+chromosomes?</strong> We withheld two whole autosomes per person in <a href="https://doi.org/10.1038/nature15393" class="external-link">1000 Genomes Phase 3</a> and
+the <a href="https://doi.org/10.1126/science.aay5012" class="external-link">Human Genome
+Diversity Project</a> (HGDP). We fitted the <strong>2,504 Phase 3 and
+929 HGDP participants</strong> separately by cohort, using 1,000 common
+single-nucleotide polymorphisms (SNPs) per autosome. This gave
+<strong>5,008,000 and 1,851,267 observed test genotypes</strong>,
+respectively. No population labels entered any fit.</p>
+<p>For each chromosome we used <a href="https://www.cog-genomics.org/plink/2.0/resources" class="external-link">PLINK 2</a> to
+filter common biallelic SNPs in the training samples (minor allele
+frequency at least 5%, missingness at most 2%) and prune for linkage
+disequilibrium (<span class="math inline">r^2 = 0.2</span> within 200
+kb). We used PLINK’s default founder rules for filtering and retained
+all participants for fitting. We computed the reduction in mean squared
+error (MSE) of predicted allele counts relative to each SNP’s training
+mean. A positive value means that the fitted structure helped predict
+the missing chromosomes. Local haplotype imputation answers a different
+question.</p>
+<div class="section level3">
+<h3 id="which-rank-did-the-prediction-criterion-select">Which rank did the prediction criterion select?<a class="anchor" aria-label="anchor" href="#which-rank-did-the-prediction-criterion-select"></a>
+</h3>
+<p>For genotype counts <span class="math inline">G_{ij} \in
+\{0,1,2\}</span>, the fitted model was <span class="math inline">G_{ij}\sim\mathrm{Binomial}(2,p_{ij})</span> with
+<span class="math inline">\mathrm{logit}(p_{ij})=b_j+u_i^\top
+v_j</span>. A SNP-specific intercept <span class="math inline">b_j</span> accounts for differences in allele
+frequency. The remaining factors describe variation among
+individuals.</p>
+<p>The <a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics" class="external-link">preparation
+scripts</a> write the masked PLINK files used below. This example
+predicts chromosome 1 for the participants assigned to its test
+fold.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="co"># Rows are participants, columns are SNPs and withheld genotypes are NA.</span></span>
+<span><span class="va">G</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/matrix.html" class="external-link">as.matrix</a></span><span class="op">(</span><span class="fu">autoCluster</span><span class="fu">::</span><span class="fu"><a href="https://tomwenseleers.github.io/autoCluster/reference/read_plink.html" class="external-link">read_plink</a></span><span class="op">(</span><span class="st">"panels/1000/1kg.bed"</span>, sparse <span class="op">=</span> <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">20261228L</span><span class="op">)</span></span>
+<span><span class="va">fit</span> <span class="op">&lt;-</span> <span class="fu">autoGMF</span><span class="fu">::</span><span class="fu"><a href="../reference/gmf.html">gmf</a></span><span class="op">(</span></span>
+<span>  <span class="va">G</span> <span class="op">/</span> <span class="fl">2</span>, family <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/stats/family.html" class="external-link">binomial</a></span><span class="op">(</span><span class="st">"logit"</span><span class="op">)</span>, trials <span class="op">=</span> <span class="fl">2L</span>,</span>
+<span>  column_intercept <span class="op">=</span> <span class="cn">TRUE</span>, ic <span class="op">=</span> <span class="st">"prediction"</span>, max_rank <span class="op">=</span> <span class="fl">48L</span>,</span>
+<span>  materialize <span class="op">=</span> <span class="cn">FALSE</span>, ncores <span class="op">=</span> <span class="fl">16L</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">fit</span><span class="op">$</span><span class="va">k</span></span>
+<span><span class="va">people</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/which.html" class="external-link">which</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/utils/read.table.html" class="external-link">read.csv</a></span><span class="op">(</span><span class="st">"panels/1000/1kg.people"</span><span class="op">)</span><span class="op">$</span><span class="va">fold</span> <span class="op">==</span> <span class="fl">0L</span><span class="op">)</span></span>
+<span><span class="va">loci</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="fl">1000L</span><span class="op">)</span></span>
+<span><span class="va">dosage</span> <span class="op">&lt;-</span> <span class="fl">2</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/stats/predict.html" class="external-link">predict</a></span><span class="op">(</span><span class="va">fit</span>, rows <span class="op">=</span> <span class="va">people</span>, cols <span class="op">=</span> <span class="va">loci</span>, type <span class="op">=</span> <span class="st">"response"</span><span class="op">)</span></span></code></pre></div>
+<p>The fits stopped at <strong>rank 11</strong> in Phase 3 and
+<strong>rank 14</strong> in HGDP. Each added factor had to reduce
+deviance by more than the increase in penalty. The fifteenth factor in
+HGDP came close, reducing deviance by 44,343 for an additional penalty
+of 44,404. The true dimension is unknown in both cohorts.</p>
+<p>For a Gaussian fit we centred each SNP using the training mean and
+divided by <span class="math inline">\sqrt{2\bar p_j(1-\bar
+p_j)}</span>, where <span class="math inline">\bar p_j</span> is its
+training allele frequency. Leaving the masked values as <code>NA</code>
+lets <code>autoGMF</code> estimate them by regularised EM-SVD. This fit
+selected <strong>10 factors in Phase 3 and 16 in HGDP</strong>.</p>
+<div class="float">
+<img src="../reference/figures/genomes_gmf.png" alt="The rank criterion stops at 11 and 14. Test MSE falls relative to the SNP means on every chromosome in both cohorts."><div class="figcaption">The rank criterion stops at 11 and 14. Test MSE
+falls relative to the SNP means on every chromosome in both
+cohorts.</div>
+</div>
+</div>
+<div class="section level3">
+<h3 id="how-accurate-and-fast-were-the-predictions">How accurate and fast were the predictions?<a class="anchor" aria-label="anchor" href="#how-accurate-and-fast-were-the-predictions"></a>
+</h3>
+<p>Binomial <code>autoGMF</code> reduced test MSE by
+<strong>13.07%</strong> and <strong>14.14%</strong>. It gave lower test
+MSE than mean-imputed PLINK PCA with a validation-selected number of
+components on <strong>43 of the 44 cohort–chromosome
+comparisons</strong>. The differences were small. Exact PCA gave the
+quickest predictions and both admixture programs gave similar dosage
+errors to the binomial fit.</p>
+<div class="table-responsive">
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+<col width="11%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Method</th>
+<th align="right">Phase 3 dimension</th>
+<th align="right">RMSE</th>
+<th align="right">Log loss</th>
+<th align="right">Seconds</th>
+<th align="right">HGDP dimension</th>
+<th align="right">RMSE</th>
+<th align="right">Log loss</th>
+<th align="right">Seconds</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">SNP mean</td>
+<td align="right">0</td>
+<td align="right">0.56253</td>
+<td align="right">0.73553</td>
+<td align="right">—</td>
+<td align="right">0</td>
+<td align="right">0.58097</td>
+<td align="right">0.75037</td>
+<td align="right">—</td>
+</tr>
+<tr class="even">
+<td align="left">
+<a href="https://doi.org/10.1101/gr.277525.122" class="external-link">PCAone</a>, exact</td>
+<td align="right">10</td>
+<td align="right">0.53040</td>
+<td align="right">0.67971</td>
+<td align="right">2.27</td>
+<td align="right">10</td>
+<td align="right">0.53913</td>
+<td align="right">0.67822</td>
+<td align="right">0.79</td>
+</tr>
+<tr class="odd">
+<td align="left">PLINK PCA</td>
+<td align="right">10</td>
+<td align="right">0.53040</td>
+<td align="right">0.67971</td>
+<td align="right">2.55</td>
+<td align="right">10</td>
+<td align="right">0.53913</td>
+<td align="right">0.67822</td>
+<td align="right">0.57</td>
+</tr>
+<tr class="even">
+<td align="left">PLINK PCA, validation</td>
+<td align="right">4</td>
+<td align="right">0.52536</td>
+<td align="right">0.66986</td>
+<td align="right">2.82</td>
+<td align="right">7</td>
+<td align="right">0.54066</td>
+<td align="right">0.67982</td>
+<td align="right">0.59</td>
+</tr>
+<tr class="odd">
+<td align="left">PLINK PCA, matched</td>
+<td align="right">11</td>
+<td align="right">0.53166</td>
+<td align="right">0.68223</td>
+<td align="right">4.87</td>
+<td align="right">14</td>
+<td align="right">0.53803</td>
+<td align="right">0.67741</td>
+<td align="right">1.11</td>
+</tr>
+<tr class="even">
+<td align="left">
+<a href="https://doi.org/10.1093/bioinformatics/btab027" class="external-link">PCAone EMU</a>,
+matched</td>
+<td align="right">11</td>
+<td align="right">0.52428</td>
+<td align="right">0.66990</td>
+<td align="right">11.32</td>
+<td align="right">14</td>
+<td align="right">0.53805</td>
+<td align="right">0.68148</td>
+<td align="right">3.40</td>
+</tr>
+<tr class="odd">
+<td align="left">PCAone EMU, validation</td>
+<td align="right">10</td>
+<td align="right">0.52426</td>
+<td align="right">0.66956</td>
+<td align="right">14.76</td>
+<td align="right">16</td>
+<td align="right">0.53796</td>
+<td align="right">0.68289</td>
+<td align="right">2.05</td>
+</tr>
+<tr class="even">
+<td align="left">
+<a href="https://bioconductor.org/packages/release/bioc/html/lfa.html" class="external-link">Logistic
+factor analysis</a>, matched</td>
+<td align="right">11</td>
+<td align="right">0.52928</td>
+<td align="right">0.67544</td>
+<td align="right">349.4</td>
+<td align="right">14</td>
+<td align="right">0.53900</td>
+<td align="right">0.67722</td>
+<td align="right">139.5</td>
+</tr>
+<tr class="odd">
+<td align="left">
+<a href="https://github.com/MeisnerLab/fastmixture2" class="external-link">fastmixture2</a>,
+validation</td>
+<td align="right">11</td>
+<td align="right">0.52441</td>
+<td align="right">0.66776</td>
+<td align="right">18.81</td>
+<td align="right">16</td>
+<td align="right">0.53789</td>
+<td align="right">0.67907</td>
+<td align="right">6.35</td>
+</tr>
+<tr class="even">
+<td align="left">
+<a href="https://tomwenseleers.github.io/autoCluster/articles/benchmarks.html#human-genomes" class="external-link">autoCluster</a>,
+automatic</td>
+<td align="right">15</td>
+<td align="right">0.52458</td>
+<td align="right">0.66815</td>
+<td align="right">53.91</td>
+<td align="right">15</td>
+<td align="right">0.53782</td>
+<td align="right">0.68031</td>
+<td align="right">20.23</td>
+</tr>
+<tr class="odd">
+<td align="left">Gaussian autoGMF, EM-SVD</td>
+<td align="right">10</td>
+<td align="right">0.52422</td>
+<td align="right">0.66937</td>
+<td align="right">381.5</td>
+<td align="right">16</td>
+<td align="right">0.53764</td>
+<td align="right">0.68043</td>
+<td align="right">452.4</td>
+</tr>
+<tr class="even">
+<td align="left"><strong>Binomial autoGMF</strong></td>
+<td align="right"><strong>11</strong></td>
+<td align="right"><strong>0.52449</strong></td>
+<td align="right"><strong>0.66778</strong></td>
+<td align="right"><strong>2,480</strong></td>
+<td align="right"><strong>14</strong></td>
+<td align="right"><strong>0.53833</strong></td>
+<td align="right"><strong>0.67555</strong></td>
+<td align="right"><strong>1,502</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Dimension counts nonconstant factors or PCs and, for the admixture
+models, mixture components. The latter sum to one per person, leaving at
+most <span class="math inline">K-1</span> independent coordinates. RMSE
+is in allele copies. Log loss is the mean negative log probability of a
+test genotype in nats under the binomial model. For RMSE we clipped
+predictions to the possible range of 0–2 allele copies. For log loss we
+bounded allele probabilities at <span class="math inline">10^{-6}</span>
+and <span class="math inline">1-10^{-6}</span>. Smaller values are
+better for both measures.</p>
+<p>Times include fitting and prediction for one run per setting on a
+Core i9-11950H with up to 16 threads. The validation rows required an
+additional <strong>5.2 and 6.7 s</strong> for the nested PLINK path
+(0–48 PCs) and <strong>761 and 105 s</strong> for separate fastmixture2
+fits (<span class="math inline">K=1,\ldots,16</span>). We chose the
+dimension using two additional masked chromosomes per person. In HGDP,
+ten PLINK PCs gave lower test error than the seven selected by
+validation.</p>
+<p>The PCAone EMU validation sweep took 266.6 and 81.4 s. We fitted EMU
+separately at each dimension (1–16 PCs, 20 and 24) and included the mean
+as the zero-PC option. Validation selected <strong>10 and 16
+PCs</strong>. Six other candidates reached the 100-iteration limit. All
+six converged when allowed 400 iterations, without changing either
+choice. The <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/population_genetics/results/validation.csv" class="external-link">validation
+table</a> lists those checks separately.</p>
+<p>Gaussian EM-SVD independently chose the same two dimensions. It
+reduced test MSE by <strong>13.16% and 14.36%</strong> and gave slightly
+lower RMSE than EMU, by <strong>0.00004 and 0.00033 allele
+copies</strong>. EMU was faster even including its validation sweep.
+Both gave higher log loss than the binomial fit.</p>
+<p>For the matched comparisons we supplied the ranks chosen by
+<code>autoGMF</code>. Logistic factor analysis (<code>lfa</code>) gave
+larger errors on both measures. PCAone’s EMU algorithm estimates PCs in
+the presence of missing genotypes. We regressed each SNP on these PCs
+using only its observed training calls. EMU gave slightly smaller errors
+in expected allele counts than binomial <code>autoGMF</code>, by
+<strong>0.00021 and 0.00029 allele copies</strong> in RMSE. The
+regressions on EMU scores predicted dosages outside the range 0–2 for
+<strong>3.49% and 4.55%</strong> of observed test genotypes. The logit
+link kept every binomial <code>autoGMF</code> prediction in range and
+this model gave lower log loss in both cohorts. Times for these matched
+fits exclude the cost of obtaining their ranks.</p>
+<p>In Phase 3, omitting 14 related participants from scoring changed the
+MSE reduction for binomial <code>autoGMF</code> from 13.07% to 13.08%.
+The training set stayed the same. The chromosome comparisons share
+participants and fitted scores.</p>
+</div>
+<div class="section level3">
+<h3 id="can-we-reuse-the-sample-scores-at-other-snps">Can we reuse the sample scores at other SNPs?<a class="anchor" aria-label="anchor" href="#can-we-reuse-the-sample-scores-at-other-snps"></a>
+</h3>
+<p>Yes. We froze each method’s sample scores and predicted the remaining
+<strong>269,658 SNPs in Phase 3</strong> and <strong>191,431 in
+HGDP</strong>. At each new SNP we fitted the same binomial logistic
+regression to the training calls, using an unpenalised intercept and a
+unit ridge penalty on the centred, orthogonalised scores. The test still
+masked two whole chromosomes per person. These are predictions at new
+loci in the same participants.</p>
+<table class="table">
+<colgroup>
+<col width="33%">
+<col width="33%">
+<col width="33%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Scores learnt on 22,000 SNPs</th>
+<th align="right">Phase 3 MSE reduction</th>
+<th align="right">HGDP MSE reduction</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Binomial autoGMF</td>
+<td align="right"><strong>12.99%</strong></td>
+<td align="right"><strong>14.22%</strong></td>
+</tr>
+<tr class="even">
+<td align="left">PLINK PCs, validation</td>
+<td align="right">12.68%</td>
+<td align="right">13.53%</td>
+</tr>
+<tr class="odd">
+<td align="left">Logistic factor analysis, 10 factors</td>
+<td align="right">12.20%</td>
+<td align="right">13.88%</td>
+</tr>
+<tr class="even">
+<td align="left">Gaussian autoGMF, missing entries</td>
+<td align="right">12.95%</td>
+<td align="right">14.20%</td>
+</tr>
+<tr class="odd">
+<td align="left">PLINK PCA, matched</td>
+<td align="right">11.99%</td>
+<td align="right">14.17%</td>
+</tr>
+<tr class="even">
+<td align="left">Logistic factors, matched</td>
+<td align="right">12.01%</td>
+<td align="right">14.12%</td>
+</tr>
+<tr class="odd">
+<td align="left">PCAone EMU, matched</td>
+<td align="right">12.95%</td>
+<td align="right">14.20%</td>
+</tr>
+<tr class="even">
+<td align="left">autoCluster, automatic</td>
+<td align="right">12.85%</td>
+<td align="right">14.32%</td>
+</tr>
+<tr class="odd">
+<td align="left">fastmixture2, validation</td>
+<td align="right">12.92%</td>
+<td align="right">14.30%</td>
+</tr>
+</tbody>
+</table>
+<p>This test covered another <strong>61,405,267</strong> and
+<strong>16,123,985</strong> observed genotypes. Fitting the per-SNP
+regressions with the frozen <code>autoGMF</code> scores took 70 and 26
+seconds, respectively, in addition to the initial fit. Those times cover
+the numerical updates only.</p>
+</div>
+<div class="section level3">
+<h3 id="mask-diagnostic">What happens if we fill in missing genotypes with the SNP mean?<a class="anchor" aria-label="anchor" href="#mask-diagnostic"></a>
+</h3>
+<p>Replacing each missing value by the training mean sets its centred
+value to zero. If a column is entirely missing in one fold, its filled
+values form a block of zeros. The fitted factors can then describe the
+pattern of missingness. With our 11 folds, filling the missing cells of
+a rank-one signal this way can raise its rank to 11.</p>
+<p>We checked this directly. Take the leading principal component from
+mean-imputed PCA and form one copy per fold, setting entries outside
+that fold to zero. After removing the intercept and the original PC, ten
+independent contrasts remain. <strong>Mask overlap</strong> measures how
+much of those ten directions lies in the estimated sample score space.
+We counted linearly independent directions after centring, so 15 mixture
+proportions contribute at most 14. We also shuffled the fold labels 200
+times with the fitted scores held fixed. This is a diagnostic of the
+fitted scores. It does not measure the percentage of genotype variance
+explained.</p>
+<div class="table-responsive">
+<table style="width:100%;" class="table">
+<colgroup>
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+<col width="14%">
+</colgroup>
+<thead><tr class="header">
+<th align="left">Method</th>
+<th align="right">Phase 3 directions</th>
+<th align="right">Mask overlap</th>
+<th align="right">MSE reduction</th>
+<th align="right">HGDP directions</th>
+<th align="right">Mask overlap</th>
+<th align="right">MSE reduction</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td align="left">Gaussian autoGMF, SNP mean</td>
+<td align="right">20</td>
+<td align="right">87.72%</td>
+<td align="right">5.90%</td>
+<td align="right">16</td>
+<td align="right">4.52%</td>
+<td align="right">14.29%</td>
+</tr>
+<tr class="even">
+<td align="left">Gaussian autoGMF, missing entries</td>
+<td align="right">10</td>
+<td align="right">0.28%</td>
+<td align="right">13.16%</td>
+<td align="right">16</td>
+<td align="right">2.42%</td>
+<td align="right">14.36%</td>
+</tr>
+<tr class="odd">
+<td align="left">PLINK PCA, matched</td>
+<td align="right">11</td>
+<td align="right">33.27%</td>
+<td align="right">10.68%</td>
+<td align="right">14</td>
+<td align="right">3.99%</td>
+<td align="right">14.24%</td>
+</tr>
+<tr class="even">
+<td align="left">Logistic factors, matched</td>
+<td align="right">11</td>
+<td align="right">34.93%</td>
+<td align="right">11.47%</td>
+<td align="right">14</td>
+<td align="right">3.86%</td>
+<td align="right">13.93%</td>
+</tr>
+<tr class="odd">
+<td align="left">PCAone EMU, matched</td>
+<td align="right">11</td>
+<td align="right">0.31%</td>
+<td align="right">13.14%</td>
+<td align="right">14</td>
+<td align="right">2.09%</td>
+<td align="right">14.23%</td>
+</tr>
+<tr class="even">
+<td align="left">Binomial autoGMF</td>
+<td align="right">11</td>
+<td align="right">0.28%</td>
+<td align="right">13.07%</td>
+<td align="right">14</td>
+<td align="right">1.75%</td>
+<td align="right">14.14%</td>
+</tr>
+<tr class="odd">
+<td align="left">autoCluster</td>
+<td align="right">14</td>
+<td align="right">0.80%</td>
+<td align="right">13.04%</td>
+<td align="right">14</td>
+<td align="right">2.30%</td>
+<td align="right">14.30%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On the 22,000-SNP Phase 3 panel, the mean-imputed Gaussian fit
+captured <strong>87.72%</strong> of these contrasts, compared with
+<strong>1.27%</strong> after shuffling the mask. The corresponding
+figures were <strong>0.28% and 0.39%</strong> for binomial
+<code>autoGMF</code>.</p>
+<p>Leaving the entries missing and using the Gaussian EM-SVD in
+<code>autoGMF</code> gave 10 and 16 factors in 382 and 452 s. In Phase
+3, mask overlap fell to 0.28% and the reduction in test MSE rose to
+13.16%. Gaussian EM-SVD predicted dosages outside 0–2 for 3.33% of Phase
+3 and 4.44% of HGDP test calls before clipping.</p>
+<p>We also fitted mean-imputed Gaussian <code>autoGMF</code> directly to
+every retained SNP. On the 291,658 Phase 3 SNPs it selected 22 factors
+in 366 s, with <strong>94.61% mask overlap</strong> and a
+<strong>5.19%</strong> reduction in test MSE. On the 213,431 HGDP SNPs
+it selected 16 factors in 42.7 s, with <strong>4.30% overlap</strong>
+and a <strong>14.45%</strong> reduction in MSE. These full fits reuse
+the same test observations as the balanced panel and transfer analyses
+combined.</p>
+<p><a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics#checking-for-structure-induced-by-the-mask" class="external-link">Definition
+and code for the diagnostic</a> · <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/population_genetics/results/mask_overlap.csv" class="external-link">Overlap
+and shuffled controls</a></p>
+<p><a href="https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics" class="external-link">Reproduce
+these analyses</a> · <a href="https://github.com/tomwenseleers/autoGMF/blob/main/benchmarks/population_genetics/results/chromosomes.csv" class="external-link">Results
+by chromosome</a> · <a href="https://tomwenseleers.github.io/autoCluster/articles/benchmarks.html#human-genomes" class="external-link">Admixture
+benchmark</a></p>
 </div>
 </div>
 <div class="section level2">
@@ -1462,7 +1953,7 @@ whole-proteomics block imputation, Stagewise EM-SVD stayed strictly
 positive (<code>0.077</code>) with the highest median per-protein
 correlation (<code>0.335</code> vs. <code>0.273</code>).</li>
 <li>
-<strong>Diploid SNP genotype imputation (<span class="math inline">240 \times 300</span>, 4-population admixture, <span class="math inline">k_0 = 3</span>):</strong> Binomial-logit
+<strong>Simulated diploid SNP genotype imputation (<span class="math inline">240 \times 300</span>, 4-population admixture, <span class="math inline">k_0 = 3</span>):</strong> Binomial-logit
 <code>autoGMF</code> (<code>trials = 2</code>) achieved <strong>100%
 exact ancestry rank</strong> up to 40% missing genotypes, outperforming
 Gaussian GMF and allele-frequency mean on allele probability <span class="math inline">R^2</span> (<code>0.943 / 0.937 / 0.911</code>),

@@ -6,6 +6,10 @@ Run the scripts from the repository root with `autoGMF` installed. See [the data
 Rscript --vanilla benchmarks/check_results.R
 ```
 
+## Predicting genotypes across chromosomes
+
+[1000 Genomes Phase 3 and HGDP](population_genetics/README.md) includes the PLINK filters, exact masks, two-stage rank comparisons and a transfer test at additional loci. For the figures alone, run `Rscript --vanilla benchmarks/population_genetics/figures.R benchmarks/population_genetics/results runs/genomes`. Use a private working directory outside the repository to analyse genotypes.
+
 ## Predicting gene expression in the NCI panel
 
 ```sh

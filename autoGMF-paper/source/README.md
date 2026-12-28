@@ -4,7 +4,11 @@ Research preprint using the official [JMLR style](https://github.com/JmlrOrg/jml
 
 ## Build
 
-In this directory run `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`. The inputs include a local BibTeX database and all figures. A clean TeX Live installation with the usual mathematics and graphics collections, BibTeX and latexmk is sufficient. The archive `autoGMF-LaTeX.zip` contains a flattened main file and only its required inputs. The repository keeps separate source sections for editing.
+In this directory run `latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex`. The inputs include a local BibTeX database and all figures. A clean TeX Live installation with the usual mathematics and graphics collections, BibTeX and latexmk is sufficient. The archive `autoGMF-LaTeX.zip` contains the main file, editable sections, figures, style file and bibliography.
+
+## Human genotype panels
+
+See the [1000 Genomes and HGDP scripts](https://github.com/tomwenseleers/autoGMF/tree/main/benchmarks/population_genetics) for versions, masks, fitting commands and chromosome summaries. The aggregate tables suffice to recreate the manuscript figure.
 
 ## Reproduce the main analyses
 
