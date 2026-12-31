@@ -305,7 +305,7 @@ c(snp_k = fit_snp$k, prob_r2 = round(cor(predict(fit_snp)[snp_mask], p_true[snp_
 
 ## 7. Extended GLRM Modalities & Single-Matrix Confirmation
 
-`autoGMF` natively covers the full Udell et al. (2016) Generalised Low-Rank Model (GLRM) spectrum and harmonises noise families and single-matrix confirmatory inference with the rest of the five-package `auto`-suite (`autoGMF`, `autoGTF`, `autoGRRR`, `autoSelect`, `autoCluster`).
+`autoGMF` natively covers the full Udell et al. (2016) Generalised Low-Rank Model (GLRM) spectrum and harmonises noise families and single-matrix confirmatory inference with the rest of the `auto`-suite (including `autoGMF`, `autoGTF`, `autoGRRR`, `autoGLM`, `autoCluster`, and specialised companions).
 
 ### 7.1 Zero-Inflated Counts (`gmf_zinb()` & `gmf_zip()`) and Overdispersed Dirichlet–Multinomial (`gmf_dm()`)
 

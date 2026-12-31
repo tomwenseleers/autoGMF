@@ -393,7 +393,7 @@ Finally, we benchmarked Path~4 (\code{ordered = TRUE, nonnegative = TRUE, family
 
 \subsection{Generalised Low-Rank Model (GLRM) Extensions, Harmonised Families, and Single-Matrix Confirmation}\label{sec:app_glrm}
 
-To bridge the remaining data modalities of Generalised Low-Rank Models \citep{udell} and harmonise \pkg\ with the full five-package \code{auto}-suite, \code{gmf()} natively supports six additional likelihood and structural extensions through exact Majorisation--Minimisation (MM) and EM wrappers around our compiled OpenMP Fisher kernels (formal proofs in Appendix~\ref{app:glrm_em}):
+To bridge the remaining data modalities of Generalised Low-Rank Models \citep{udell} and harmonise \pkg\ with the broader \code{auto}-suite, \code{gmf()} natively supports six additional likelihood and structural extensions through exact Majorisation--Minimisation (MM) and EM wrappers around our compiled OpenMP Fisher kernels (formal proofs in Appendix~\ref{app:glrm_em}):
 \begin{itemize}
   \item \textbf{Zero-inflated counts for scRNA-seq dropout (\code{gmf\_zip()}, \code{gmf\_zinb()}):} Separates technical dropout zeros ($\pi_{0j}$) from genuine biological count zeros while profiling NB2 dispersion $\theta$ inside the EM loop, preventing excess zeros from distorting cell-state axes.
   \item \textbf{Overdispersed Dirichlet--Multinomial compositions (\code{gmf\_dm()}):} Extends pseudocount-free compositional ordination from Poisson--Multinomial to overdispersed Dirichlet--Multinomial count tables via exact Chinese-Restaurant-Table (CRT) Poisson MM \citep{zhou2018crt}, reusing the compiled Poisson-log C++17 sweep without arbitrary pseudocounts.
