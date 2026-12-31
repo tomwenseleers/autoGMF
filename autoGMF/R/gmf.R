@@ -753,7 +753,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
 #' @param ... Reserved for S3 compatibility.
 #' @return A dense numeric matrix.
 #' @export
-#' @example examples/predict.R
+#' @example examples/predict.autoGMF.R
 predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link"),
                                shrink=FALSE,...) {
   type <- match.arg(type)
@@ -789,6 +789,7 @@ predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link")
 #' @param ... Reserved for S3 compatibility.
 #' @return The fit, invisibly.
 #' @usage \method{print}{autoGMF}(x, ...)
+#' @example examples/print.autoGMF.R
 #' @export
 print.autoGMF <- function(x,...) {
   cat("autoGMF  ",x$family$family," / ",x$family$link,"\n",sep="")

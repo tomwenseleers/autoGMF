@@ -13,6 +13,7 @@
 #'   column sums equal to zero.
 #' @seealso \code{\link{fitted_compositions}}, \code{\link{coda_transform}},
 #'   \code{\link{ordplot}}
+#' @example examples/clr_loadings.R
 #' @export
 clr_loadings <- function(object, shrink = FALSE) {
   stopifnot(inherits(object, "autoGMF"))
@@ -44,6 +45,7 @@ clr_loadings <- function(object, shrink = FALSE) {
 #'   each row.
 #' @seealso \code{\link{clr_loadings}}, \code{\link{coda_transform}},
 #'   \code{\link{gmf}}
+#' @example examples/fitted_compositions.R
 #' @export
 fitted_compositions <- function(object, rows = NULL, cols = NULL, shrink = FALSE) {
   stopifnot(inherits(object, "autoGMF"))
@@ -91,6 +93,7 @@ fitted_compositions <- function(object, rows = NULL, cols = NULL, shrink = FALSE
 #' of compositional data transformation: A new framework combining proportion
 #' conversion and contrast transformation. \emph{Computational and Structural
 #' Biotechnology Journal}, 23, 4195--4208.
+#' @example examples/coda_transform.R
 #' @export
 coda_transform <- function(y, method = c("clr", "ilr", "cac", "alr"),
                            pseudocount = 0.5, ref = ncol(y)) {

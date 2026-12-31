@@ -78,6 +78,7 @@
 #' @param x A fitted ordination object (e.g. \code{autoGMF}).
 #' @param ... Additional arguments passed to methods.
 #' @return A \code{ggplot2} object.
+#' @example examples/ordplot.R
 #' @export
 ordplot <- function(x, ...) UseMethod("ordplot")
 
@@ -131,6 +132,7 @@ ordplot <- function(x, ...) UseMethod("ordplot")
 #'   \pkg{ggplot2} layers and themes.
 #' @seealso \code{\link{gmf}}, \code{\link{clr_loadings}},
 #'   \code{\link{fitted_compositions}}
+#' @example examples/ordplot.autoGMF.R
 #' @export
 ordplot.autoGMF <- function(
     x, axes = c(1L, 2L), type = c("biplot", "scores", "scree"),
@@ -354,6 +356,7 @@ ordplot.autoGMF <- function(
 #' @param x A fitted \code{autoGMF} object.
 #' @param ... Arguments passed to \code{\link{ordplot.autoGMF}}.
 #' @return A \code{ggplot2} object.
+#' @example examples/plot.autoGMF.R
 #' @export
 plot.autoGMF <- function(x, ...) {
   ordplot.autoGMF(x, ...)

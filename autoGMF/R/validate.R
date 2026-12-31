@@ -104,13 +104,7 @@
 #'   \doi{10.1073/pnas.1922664117}. Wang and Ramdas (2022), False discovery
 #'   rate control with e-values, \doi{10.1111/rssb.12489}.
 #' @export
-#' @examples
-#' set.seed(15)
-#' signal <- outer(rnorm(40), rnorm(12))
-#' fit <- gmf(signal + rnorm(length(signal)), dispersion = 1)
-#' held <- signal + rnorm(length(signal))
-#' validate_terms(fit, held)
-#' validate_terms(fit, held, control = "FDR", null = "subspace")
+#' @example examples/validate_terms.R
 validate_terms <- function(object, y, trials = object$trials, alpha = .05, weights = NULL,
                            control = c("FWER", "FDR"), null = "auto",
                            null_loglik = NULL, nuisance = NULL, offset = NULL) {
