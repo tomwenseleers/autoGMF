@@ -10,7 +10,7 @@
 #endif
 namespace {
 struct Model {
-  // 0 Gaussian, 1 Poisson, 2 binomial, 3 Gamma, 4 IG, 5 NB2.
+  // 0 Gaussian, 1 Poisson, 2 binomial, 3 Gamma, 4 IG, 5 NB2, 6 Tweedie (theta = power p).
   int family,link; double theta,lo,hi,phi;
   explicit Model(Rcpp::NumericVector cfg):family(cfg[0]),link(cfg[1]),
     theta(cfg[2]),lo(cfg[3]),hi(cfg[4]),phi(cfg[5]){}
@@ -35,7 +35,8 @@ struct Model {
       case 2:return m*(1-m);
       case 3:return m*m;
       case 4:return m*m*m;
-      default:return m*(1.+m/theta);
+      case 5:return m*(1.+m/theta);
+      default:return std::pow(std::max(m, 1e-15), theta); // Tweedie V(mu) = mu^p
     }
   }
   inline double dev(double y,double m)const{
@@ -46,7 +47,16 @@ struct Model {
       case 2:return -2*((y>0?y*std::log(m):0)+(y<1?(1-y)*std::log1p(-m):0));
       case 3:return 2*(z/m-std::log(y/m));
       case 4:return z*z/(y*m*m);
-      default:return 2*((y>0?y*std::log(y/m):0)-(y+theta)*std::log1p(z/(m+theta)));
+      case 5:return 2*((y>0?y*std::log(y/m):0)-(y+theta)*std::log1p(z/(m+theta)));
+      default: {
+        // Tweedie unit deviance for p != 1, 2
+        const double p = theta;
+        const double mp = std::max(m, 1e-15);
+        const double t1 = (y > 0.) ? (std::pow(y, 2. - p) / ((1. - p) * (2. - p))) : 0.;
+        const double t2 = (y > 0.) ? (y * std::pow(mp, 1. - p) / (1. - p)) : 0.;
+        const double t3 = std::pow(mp, 2. - p) / (2. - p);
+        return std::max(0., 2. * (t1 - t2 + t3));
+      }
     }
   }
   inline bool valid(double e)const{return std::isfinite(e)&&e>=lo&&e<=hi&&!(link==2&&std::abs(e)<1.e-12);}
@@ -61,13 +71,57 @@ struct Model {
 Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     Rcpp::NumericMatrix eta0,Rcpp::NumericMatrix U0,Rcpp::NumericMatrix V0,
     Rcpp::NumericVector cfg,Rcpp::NumericVector prices,bool positive,int cycles,int side=0,
-    int ncores=1,Rcpp::Nullable<Rcpp::IntegerVector> shape_in=R_NilValue) {
+    int ncores=1,Rcpp::Nullable<Rcpp::IntegerVector> shape_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::LogicalVector> nn_mode_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::NumericVector> ub_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::NumericVector> ang_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::IntegerVector> lu_p_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::IntegerVector> lu_i_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::NumericVector> lu_x_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::IntegerVector> lv_p_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::IntegerVector> lv_i_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::NumericVector> lv_x_in=R_NilValue,
+    Rcpp::Nullable<Rcpp::NumericVector> graph_lam_in=R_NilValue) {
   Model M(cfg);
   int sh_u = 0, sh_v = 0;
   if (shape_in.isNotNull()) {
     Rcpp::IntegerVector sh(shape_in);
     if (sh.size() >= 1) sh_u = sh[0];
     if (sh.size() >= 2) sh_v = sh[1];
+  }
+  bool nn_u = positive, nn_v = positive;
+  if (nn_mode_in.isNotNull()) {
+    Rcpp::LogicalVector nnm(nn_mode_in);
+    if (nnm.size() >= 1) nn_u = nnm[0];
+    if (nnm.size() >= 2) nn_v = nnm[1];
+  }
+  double ub_u = INFINITY, ub_v = INFINITY;
+  if (ub_in.isNotNull()) {
+    Rcpp::NumericVector ubv(ub_in);
+    if (ubv.size() >= 1) ub_u = ubv[0];
+    if (ubv.size() >= 2) ub_v = ubv[1];
+  }
+  double ang_u = 0., ang_v = 0.;
+  if (ang_in.isNotNull()) {
+    Rcpp::NumericVector anv(ang_in);
+    if (anv.size() >= 1) ang_u = std::max(0., (double)anv[0]);
+    if (anv.size() >= 2) ang_v = std::max(0., (double)anv[1]);
+  }
+  double glam_u = 0., glam_v = 0.;
+  if (graph_lam_in.isNotNull()) {
+    Rcpp::NumericVector glv(graph_lam_in);
+    if (glv.size() >= 1) glam_u = std::max(0., (double)glv[0]);
+    if (glv.size() >= 2) glam_v = std::max(0., (double)glv[1]);
+  }
+  std::vector<int> lu_p, lu_i, lv_p, lv_i;
+  std::vector<double> lu_x, lv_x;
+  if (glam_u > 0. && lu_p_in.isNotNull() && lu_i_in.isNotNull() && lu_x_in.isNotNull()) {
+    Rcpp::IntegerVector pp(lu_p_in), ii(lu_i_in); Rcpp::NumericVector xx(lu_x_in);
+    lu_p.assign(pp.begin(), pp.end()); lu_i.assign(ii.begin(), ii.end()); lu_x.assign(xx.begin(), xx.end());
+  }
+  if (glam_v > 0. && lv_p_in.isNotNull() && lv_i_in.isNotNull() && lv_x_in.isNotNull()) {
+    Rcpp::IntegerVector pp(lv_p_in), ii(lv_i_in); Rcpp::NumericVector xx(lv_x_in);
+    lv_p.assign(pp.begin(), pp.end()); lv_i.assign(ii.begin(), ii.end()); lv_x.assign(xx.begin(), xx.end());
   }
   auto U=Rcpp::clone(U0),V=Rcpp::clone(V0),eta=Rcpp::clone(eta0);
   if(y.size()>2147483647)Rcpp::stop("Dense coordinate kernel requires fewer than 2^31 cells.");
@@ -76,7 +130,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
   const bool use_omp = (ncores > 1) && (static_cast<long long>(n) * p >= 4096LL);
   std::vector<int> rows;
   rows.reserve(std::max(n,p));
-  std::vector<double> gvec, hvec, lowvec, highvec, stepv;
+  std::vector<double> gvec, hvec, lowvec, highvec, stepv, reg_g, reg_h;
   std::vector<int> fb;
   const bool gauss_exact = (M.family==0 && M.link==0 && !std::isfinite(M.lo) && !std::isfinite(M.hi));
   const bool logcurv_family = (M.family==1 && M.link==1) ||
@@ -86,10 +140,53 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
   const double *py=y.begin(), *pw=w.begin();
   double *pe=eta.begin();
 
-  auto fallback_update = [&](bool score, int j, const double* x, double* b, double price) -> double {
+  auto build_side_reg = [&](bool score, int q, std::vector<double>& rg, std::vector<double>& rh) -> bool {
+    const int m = score ? n : p;
+    const double g_lam = M.phi * (score ? glam_u : glam_v);
+    const double a_pen = M.phi * (score ? ang_u  : ang_v);
+    const auto& lp = score ? lu_p : lv_p;
+    const auto& li = score ? lu_i : lv_i;
+    const auto& lx = score ? lu_x : lv_x;
+    const bool has_g = (g_lam > 0. && (int)lp.size() == m + 1);
+    const bool has_a = (a_pen > 0. && k > 1);
+    if (!has_g && !has_a) return false;
+    rg.assign(m, 0.);
+    rh.assign(m, 0.);
+    const double* b = score ? &U(0, q) : &V(0, q);
+    if (has_g) {
+      // Exact separable majoriser using L <= 2*diag(L) for symmetric graph Laplacian L = D - W:
+      //   grad_j = g_lam * (L b)_j,  curv_j = 2 * g_lam * L_jj  -> provably monotone parallel step!
+      for (int col = 0; col < m; ++col) {
+        const double bc = b[col];
+        for (int idx = lp[col]; idx < lp[col + 1]; ++idx) {
+          const int row = li[idx];
+          const double val = lx[idx];
+          rg[row] += g_lam * val * bc;
+          if (row == col && val > 0.) rh[row] += 2. * g_lam * val;
+        }
+      }
+    }
+    if (has_a) {
+      for (int r = 0; r < k; ++r) {
+        if (r == q) continue;
+        const double* fr = score ? &U(0, r) : &V(0, r);
+        double dot = 0.;
+        for (int j = 0; j < m; ++j) dot += b[j] * fr[j];
+        const double c = a_pen * dot;
+        for (int j = 0; j < m; ++j) {
+          rg[j] += c * fr[j];
+          rh[j] += a_pen * fr[j] * fr[j];
+        }
+      }
+    }
+    return true;
+  };
+
+  auto fallback_update = [&](bool score, int j, const double* x, double* b, double price,
+                             bool mode_nn, double mode_ub, bool has_reg, double rgj, double rhj) -> double {
     auto idx=[&](int i){return score?j+i*n:i+j*n;};
     double old=b[j],g=0,h=0,loss=0,zero=0;
-    double lower=positive?0.:-INFINITY, upper=INFINITY;
+    double lower=mode_nn?0.:(std::isfinite(mode_ub)?-mode_ub:-INFINITY), upper=mode_ub;
     for(int i:rows) {
       int a=idx(i);
       double e=pe[a];
@@ -103,18 +200,20 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
       loss+=pw[a]*M.dev(py[a],m);
       if(price>0&&old!=0)zero+=M.valid(base)?pw[a]*M.dev(py[a],M.mean(base,d)):INFINITY;
     }
+    if(has_reg){ g -= rgj; h += rhj; }
     if(!(h>0.)||!std::isfinite(g)||lower>upper)return 0.;
     if(old==0)zero=loss;
     double v=std::max(lower,std::min(upper,old+g/h)),value=loss;
     for(int bt=0;bt<=25;++bt){
-      value=0;
+      double dv = v - old;
+      value = has_reg ? (rgj * dv + 0.5 * rhj * dv * dv) : 0.;
       for(int i:rows){
         int a=idx(i);
-        double t=pe[a]+x[i]*(v-old),d;
+        double t=pe[a]+x[i]*dv,d;
         if(!M.valid(t)){value=INFINITY;break;}
         if(pw[a]>0.)value+=pw[a]*M.dev(py[a],M.mean(t,d));
       }
-      if(std::isfinite(value)&&value<=loss)break;
+      if(std::isfinite(value)&&value<=loss + 1e-10*std::max(1., std::abs(loss)))break;
       if(bt==25){v=old;value=loss;break;}
       v=.5*(old+v);
     }
@@ -399,6 +498,9 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
     double maxchange=0.;
     const double price=M.phi*prices[score?0:1];
     const int sh_side = score ? sh_u : sh_v;
+    const bool mode_nn = score ? nn_u : nn_v;
+    const double mode_ub = score ? ub_u : ub_v;
+    const double mode_lb = mode_nn ? 0. : (std::isfinite(mode_ub) ? -mode_ub : -INFINITY);
     // Prefer zero at a floating-point tie with the Gaussian L0 penalty.
     const double threshold=price*(1.+8.*std::numeric_limits<double>::epsilon());
     const int ncoef = score ? n : p;
@@ -416,7 +518,9 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
         continue;
       }
 
-      // Fast path 1: Exact closed-form Gaussian identity (dense, nonnegative, or L0-sparse).
+      const bool has_reg = build_side_reg(score, q, reg_g, reg_h);
+
+      // Fast path 1: Exact closed-form Gaussian identity (dense, nonnegative/semi-NMF, box, graph, angular, or L0-sparse).
       if(gauss_exact){
         double maxx=0., h_full=0.;
         for(int i:rows) { maxx=std::max(maxx,std::abs(x[i])); h_full+=x[i]*x[i]; }
@@ -458,11 +562,13 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
           stepv.assign(n,0.);
           bool anychg=false;
           for(int j=0;j<n;++j){
-            double h=hvec[j];
-            if(!(h>0.)||!std::isfinite(gvec[j]))continue;
+            double h=hvec[j] + (has_reg ? reg_h[j] : 0.);
+            double g=gvec[j] - (has_reg ? reg_g[j] : 0.);
+            if(!(h>0.)||!std::isfinite(g))continue;
             double old=b[j];
-            double v=(h_full>0. && h<0.005*h_full) ? (old*h+gvec[j])/(h+0.02*h_full) : (old+gvec[j]/h);
-            if(positive && v<0.)v=0.;
+            double v=(!has_reg && h_full>0. && h<0.005*h_full) ? (old*h+g)/(h+0.02*h_full) : (old+g/h);
+            if(v<mode_lb)v=mode_lb;
+            if(v>mode_ub)v=mode_ub;
             if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;
             if(st!=0.){
@@ -510,10 +616,12 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
                 h+=wi*xi*xi;
               }
             }
+            if(has_reg){ g -= reg_g[j]; h += reg_h[j]; }
             if(!(h>0.)||!std::isfinite(g))continue;
             double old=b[j];
-            double v=(h_full>0. && h<0.005*h_full) ? (old*h+g)/(h+0.02*h_full) : (old+g/h);
-            if(positive && v<0.)v=0.;
+            double v=(!has_reg && h_full>0. && h<0.005*h_full) ? (old*h+g)/(h+0.02*h_full) : (old+g/h);
+            if(v<mode_lb)v=mode_lb;
+            if(v>mode_ub)v=mode_ub;
             if(price>0. && h*v*v<=threshold)v=0.;
             double st=v-old;
             if(st!=0.){
@@ -527,7 +635,7 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
       }
 
       // Fast path 2: Self-bounded log-curvature 1-step monotone Newton descent.
-      const bool certify = (price==0.) && logcurv_family;
+      const bool certify = (price==0.) && logcurv_family && !has_reg;
       if(certify){
         double maxx=0.;
         for(int i:rows) maxx=std::max(maxx,std::abs(x[i]));
@@ -632,7 +740,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             double h=hvec[j], g=gvec[j];
             if(h>0. && std::isfinite(g)){
               double old=b[j], next=old+g/h;
-              if(positive && next<0.)next=0.;
+              if(next<mode_lb)next=mode_lb;
+              if(next>mode_ub)next=mode_ub;
               double st=next-old, r=maxx*std::abs(st);
               if(r<=1.75 && lowvec[j]-r>=M.lo && highvec[j]+r<=M.hi){
                 if(st!=0.){
@@ -672,7 +781,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
           #pragma omp parallel for schedule(static) num_threads(ncores) reduction(max:maxchange) if(use_omp && nfb >= 32)
 #endif
           for(int idx_fb=0; idx_fb<nfb; ++idx_fb){
-            maxchange=std::max(maxchange, fallback_update(true,fb[idx_fb],x,b,price));
+            int jj = fb[idx_fb];
+            maxchange=std::max(maxchange, fallback_update(true,jj,x,b,price,mode_nn,mode_ub,false,0.,0.));
           }
         } else {
 #ifdef _OPENMP
@@ -720,7 +830,8 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
             }
             if(h>0. && std::isfinite(g)){
               double next=old+g/h;
-              if(positive && next<0.)next=0.;
+              if(next<mode_lb)next=mode_lb;
+              if(next>mode_ub)next=mode_ub;
               double st=next-old, r=maxx*std::abs(st);
               if(r<=1.75 && low-r>=M.lo && high+r<=M.hi){
                 if(st!=0.){
@@ -731,21 +842,51 @@ Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y,Rcpp::NumericMatrix w,
                 continue;
               }
             }
-            maxchange=std::max(maxchange, fallback_update(false,j,x,b,price));
+            maxchange=std::max(maxchange, fallback_update(false,j,x,b,price,mode_nn,mode_ub,false,0.,0.));
           }
         }
         continue;
       }
 
-      // General checked Fisher update (arbitrary links / L0-sparse non-Gaussian).
+      // General checked Fisher update (arbitrary links / Tweedie / graph / angular / L0-sparse non-Gaussian).
 #ifdef _OPENMP
       #pragma omp parallel for schedule(static) num_threads(ncores) reduction(max:maxchange) if(use_omp && ncoef >= 32)
 #endif
       for(int j=0;j<ncoef;++j){
-        maxchange=std::max(maxchange, fallback_update(score,j,x,b,price));
+        maxchange=std::max(maxchange, fallback_update(score,j,x,b,price,mode_nn,mode_ub,
+                                                      has_reg, has_reg?reg_g[j]:0., has_reg?reg_h[j]:0.));
       }
     }
     if(maxchange<1e-8)break;
   }
   return Rcpp::List::create(Rcpp::_["U"]=U,Rcpp::_["V"]=V,Rcpp::_["eta"]=eta);
+}
+
+// Fast OpenMP scaled deviance evaluation (avoids temporary n x p R allocations)
+// [[Rcpp::export]]
+double eval_loss_omp_cpp(Rcpp::NumericMatrix y, Rcpp::NumericMatrix w,
+                         Rcpp::NumericMatrix eta, Rcpp::NumericVector cfg,
+                         int ncores = 1) {
+  Model M(cfg);
+  const size_t N = static_cast<size_t>(y.nrow()) * static_cast<size_t>(y.ncol());
+  const double *py = y.begin(), *pw = w.begin(), *pe = eta.begin();
+  if (ncores < 1) ncores = 1;
+  double acc = 0.0;
+  int bad = 0;
+#ifdef _OPENMP
+  #pragma omp parallel for schedule(static) num_threads(ncores) reduction(+:acc) reduction(|:bad) if(ncores > 1 && N >= 16384)
+#endif
+  for (size_t i = 0; i < N; ++i) {
+    double e = pe[i];
+    if (!M.valid(e)) { bad = 1; continue; }
+    double wi = pw[i];
+    if (wi > 0.0) {
+      double d;
+      double m = M.mean(e, d);
+      if (!std::isfinite(m)) { bad = 1; continue; }
+      acc += wi * M.dev(py[i], m);
+    }
+  }
+  if (bad || !std::isfinite(acc)) return R_PosInf;
+  return acc / M.phi;
 }

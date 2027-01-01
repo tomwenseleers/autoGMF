@@ -69,8 +69,10 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
   }
   code <- (if(P$sparse_u)log(n)+lchoose(n,s) else 0) +
           (if(P$sparse_v)log(p)+lchoose(p,t) else 0)
-  dx <- if(P$sparse_u||P$nn)0 else ncol(P$X)
-  dz <- if(P$sparse_v||P$nn)0 else ncol(P$Z)
+  nn_u <- if (!is.null(P$nn_u)) isTRUE(P$nn_u) else isTRUE(P$nn)
+  nn_v <- if (!is.null(P$nn_v)) isTRUE(P$nn_v) else isTRUE(P$nn)
+  dx <- if(P$sparse_u||nn_u||is.null(P$X)) 0L else ncol(P$X)
+  dz <- if(P$sparse_v||nn_v||is.null(P$Z)) 0L else ncol(P$Z)
   out <- component_price(pmax(1,s-dx),pmax(1,t-dz),strength/P$inflation,P$ic,ra,rb,code,P$alpha)
   out$component <- out$component*P$inflation
   out
@@ -115,7 +117,9 @@ component_price <- function(rows,columns,strength,ic=c("prediction","support"),
 .nuisance <- function(P,z) {
   if(!P$design)return(z)
   tmp <- P
-  tmp$nn <- FALSE
+  tmp$nn <- FALSE; tmp$nn_u <- FALSE; tmp$nn_v <- FALSE; tmp$nn_mode <- c(FALSE, FALSE)
+  tmp$upper_bound <- c(Inf, Inf); tmp$angular <- c(0, 0)
+  tmp$L_u <- NULL; tmp$L_v <- NULL; tmp$graph_lambda <- c(0, 0)
   tmp$shape_id <- c(0L, 0L)
   # Each fixed block leaves the other design and all factors in the offset.
   E <- z$eta

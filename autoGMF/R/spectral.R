@@ -23,7 +23,7 @@ gmf_gd_penalty <- function(n,p) {
 # On sparse dgCMatrix inputs, column centring, variable standardisation (scale=TRUE),
 # and X/Z nuisance projections are applied via matrix-free linear operators without
 # densifying the response matrix.
-spectral <- function(y,cap,phi,ic,materialize,center,scale,alpha,dx,dz,off,null_draws,ncores=1L) {
+spectral <- function(y,cap,phi,ic,materialize,center,scale,alpha,dx,dz,off,null_draws,ncores=1L,use_gpu=FALSE) {
   n <- nrow(y); p <- ncol(y); a0 <- n-ncol(dx$Q)-as.integer(center)
   b0 <- p-ncol(dz$Q)
   m <- min(a0,b0)
@@ -144,16 +144,28 @@ spectral <- function(y,cap,phi,ic,materialize,center,scale,alpha,dx,dz,off,null_
   if (energy > 0 && take > 0) repeat {
     if (take < min(n, p) - 1 && (sparse || (m >= 90L && take < .4 * m)) &&
         requireNamespace("RSpectra", quietly = TRUE)) {
-      X <- tryCatch(
-        if (implicit) {
-          RSpectra::svds(op_A, take, Atrans = op_At, dim = c(n, p),
-                         args = op_args, opts = list(tol = 1e-9))
-        } else {
-          RSpectra::svds(z, take, opts = list(tol = 1e-9))
-        },
-        error = function(e) NULL
-      )
-      backend <- "RSpectra"
+      if (isTRUE(use_gpu) && !sparse && !implicit) {
+        gpu_A  <- function(x, args) gmf_gpu_matvec_cpp(args$Z, x, FALSE)
+        gpu_At <- function(u, args) gmf_gpu_matvec_cpp(args$Z, u, TRUE)
+        X <- tryCatch(
+          RSpectra::svds(gpu_A, take, Atrans = gpu_At, dim = c(n, p),
+                         args = list(Z = z), opts = list(tol = 1e-6)),
+          error = function(e) NULL
+        )
+        if (!is.null(X)) backend <- "RSpectra (OpenCL GPU)"
+      } else X <- NULL
+      if (is.null(X)) {
+        X <- tryCatch(
+          if (implicit) {
+            RSpectra::svds(op_A, take, Atrans = op_At, dim = c(n, p),
+                           args = op_args, opts = list(tol = 1e-9))
+          } else {
+            RSpectra::svds(z, take, opts = list(tol = 1e-9))
+          },
+          error = function(e) NULL
+        )
+        backend <- "RSpectra"
+      }
     } else X <- NULL
     if (is.null(X) || length(X$d) < take) {
       if (sparse && n * as.double(p) > 1e7)

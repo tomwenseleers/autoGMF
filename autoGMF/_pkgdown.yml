@@ -55,7 +55,11 @@ reference:
   contents:
   - gmf
   - gmf_nb
+  - tweedie_huber
   - gmf_extended_families
+  - auto_family
+  - project
+  - gpu_support
   - read_10x
   - gcms_id_spectra
   - predict.autoGMF

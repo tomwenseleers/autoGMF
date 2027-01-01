@@ -11,8 +11,8 @@ Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
 // coordinate_sweep
-Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y, Rcpp::NumericMatrix w, Rcpp::NumericMatrix eta0, Rcpp::NumericMatrix U0, Rcpp::NumericMatrix V0, Rcpp::NumericVector cfg, Rcpp::NumericVector prices, bool positive, int cycles, int side, int ncores, Rcpp::Nullable<Rcpp::IntegerVector> shape_in);
-RcppExport SEXP _autoGMF_coordinate_sweep(SEXP ySEXP, SEXP wSEXP, SEXP eta0SEXP, SEXP U0SEXP, SEXP V0SEXP, SEXP cfgSEXP, SEXP pricesSEXP, SEXP positiveSEXP, SEXP cyclesSEXP, SEXP sideSEXP, SEXP ncoresSEXP, SEXP shape_inSEXP) {
+Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y, Rcpp::NumericMatrix w, Rcpp::NumericMatrix eta0, Rcpp::NumericMatrix U0, Rcpp::NumericMatrix V0, Rcpp::NumericVector cfg, Rcpp::NumericVector prices, bool positive, int cycles, int side, int ncores, Rcpp::Nullable<Rcpp::IntegerVector> shape_in, Rcpp::Nullable<Rcpp::LogicalVector> nn_mode_in, Rcpp::Nullable<Rcpp::NumericVector> ub_in, Rcpp::Nullable<Rcpp::NumericVector> ang_in, Rcpp::Nullable<Rcpp::IntegerVector> lu_p_in, Rcpp::Nullable<Rcpp::IntegerVector> lu_i_in, Rcpp::Nullable<Rcpp::NumericVector> lu_x_in, Rcpp::Nullable<Rcpp::IntegerVector> lv_p_in, Rcpp::Nullable<Rcpp::IntegerVector> lv_i_in, Rcpp::Nullable<Rcpp::NumericVector> lv_x_in, Rcpp::Nullable<Rcpp::NumericVector> graph_lam_in);
+RcppExport SEXP _autoGMF_coordinate_sweep(SEXP ySEXP, SEXP wSEXP, SEXP eta0SEXP, SEXP U0SEXP, SEXP V0SEXP, SEXP cfgSEXP, SEXP pricesSEXP, SEXP positiveSEXP, SEXP cyclesSEXP, SEXP sideSEXP, SEXP ncoresSEXP, SEXP shape_inSEXP, SEXP nn_mode_inSEXP, SEXP ub_inSEXP, SEXP ang_inSEXP, SEXP lu_p_inSEXP, SEXP lu_i_inSEXP, SEXP lu_x_inSEXP, SEXP lv_p_inSEXP, SEXP lv_i_inSEXP, SEXP lv_x_inSEXP, SEXP graph_lam_inSEXP) {
 BEGIN_RCPP
     Rcpp::RObject rcpp_result_gen;
     Rcpp::RNGScope rcpp_rngScope_gen;
@@ -28,7 +28,32 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type side(sideSEXP);
     Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
     Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::IntegerVector> >::type shape_in(shape_inSEXP);
-    rcpp_result_gen = Rcpp::wrap(coordinate_sweep(y, w, eta0, U0, V0, cfg, prices, positive, cycles, side, ncores, shape_in));
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::LogicalVector> >::type nn_mode_in(nn_mode_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type ub_in(ub_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type ang_in(ang_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::IntegerVector> >::type lu_p_in(lu_p_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::IntegerVector> >::type lu_i_in(lu_i_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type lu_x_in(lu_x_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::IntegerVector> >::type lv_p_in(lv_p_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::IntegerVector> >::type lv_i_in(lv_i_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type lv_x_in(lv_x_inSEXP);
+    Rcpp::traits::input_parameter< Rcpp::Nullable<Rcpp::NumericVector> >::type graph_lam_in(graph_lam_inSEXP);
+    rcpp_result_gen = Rcpp::wrap(coordinate_sweep(y, w, eta0, U0, V0, cfg, prices, positive, cycles, side, ncores, shape_in, nn_mode_in, ub_in, ang_in, lu_p_in, lu_i_in, lu_x_in, lv_p_in, lv_i_in, lv_x_in, graph_lam_in));
+    return rcpp_result_gen;
+END_RCPP
+}
+// eval_loss_omp_cpp
+double eval_loss_omp_cpp(Rcpp::NumericMatrix y, Rcpp::NumericMatrix w, Rcpp::NumericMatrix eta, Rcpp::NumericVector cfg, int ncores);
+RcppExport SEXP _autoGMF_eval_loss_omp_cpp(SEXP ySEXP, SEXP wSEXP, SEXP etaSEXP, SEXP cfgSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type w(wSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericMatrix >::type eta(etaSEXP);
+    Rcpp::traits::input_parameter< Rcpp::NumericVector >::type cfg(cfgSEXP);
+    Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(eval_loss_omp_cpp(y, w, eta, cfg, ncores));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -43,6 +68,104 @@ BEGIN_RCPP
     Rcpp::traits::input_parameter< int >::type draws(drawsSEXP);
     Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
     rcpp_result_gen = Rcpp::wrap(white_edges(n, p, draws, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gmf_gpu_available_cpp
+bool gmf_gpu_available_cpp();
+RcppExport SEXP _autoGMF_gmf_gpu_available_cpp() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(gmf_gpu_available_cpp());
+    return rcpp_result_gen;
+END_RCPP
+}
+// gmf_gpu_info_cpp
+List gmf_gpu_info_cpp();
+RcppExport SEXP _autoGMF_gmf_gpu_info_cpp() {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    rcpp_result_gen = Rcpp::wrap(gmf_gpu_info_cpp());
+    return rcpp_result_gen;
+END_RCPP
+}
+// gmf_gpu_clear_cache_cpp
+void gmf_gpu_clear_cache_cpp();
+RcppExport SEXP _autoGMF_gmf_gpu_clear_cache_cpp() {
+BEGIN_RCPP
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    gmf_gpu_clear_cache_cpp();
+    return R_NilValue;
+END_RCPP
+}
+// gmf_gpu_matvec_cpp
+NumericVector gmf_gpu_matvec_cpp(NumericMatrix Y, NumericVector v, bool transpose);
+RcppExport SEXP _autoGMF_gmf_gpu_matvec_cpp(SEXP YSEXP, SEXP vSEXP, SEXP transposeSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y(YSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type v(vSEXP);
+    Rcpp::traits::input_parameter< bool >::type transpose(transposeSEXP);
+    rcpp_result_gen = Rcpp::wrap(gmf_gpu_matvec_cpp(Y, v, transpose));
+    return rcpp_result_gen;
+END_RCPP
+}
+// coordinate_sweep_gpu
+List coordinate_sweep_gpu(NumericMatrix y, NumericMatrix w, NumericMatrix eta0, NumericMatrix U0, NumericMatrix V0, NumericVector cfg, NumericVector prices, LogicalVector nn_mode, NumericVector ub_mode, NumericVector ang_mode, int cycles, int side, IntegerVector lu_p, IntegerVector lu_i, NumericVector lu_x, IntegerVector lv_p, IntegerVector lv_i, NumericVector lv_x, NumericVector graph_lam);
+RcppExport SEXP _autoGMF_coordinate_sweep_gpu(SEXP ySEXP, SEXP wSEXP, SEXP eta0SEXP, SEXP U0SEXP, SEXP V0SEXP, SEXP cfgSEXP, SEXP pricesSEXP, SEXP nn_modeSEXP, SEXP ub_modeSEXP, SEXP ang_modeSEXP, SEXP cyclesSEXP, SEXP sideSEXP, SEXP lu_pSEXP, SEXP lu_iSEXP, SEXP lu_xSEXP, SEXP lv_pSEXP, SEXP lv_iSEXP, SEXP lv_xSEXP, SEXP graph_lamSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type w(wSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type eta0(eta0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type U0(U0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type V0(V0SEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type cfg(cfgSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type prices(pricesSEXP);
+    Rcpp::traits::input_parameter< LogicalVector >::type nn_mode(nn_modeSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type ub_mode(ub_modeSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type ang_mode(ang_modeSEXP);
+    Rcpp::traits::input_parameter< int >::type cycles(cyclesSEXP);
+    Rcpp::traits::input_parameter< int >::type side(sideSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type lu_p(lu_pSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type lu_i(lu_iSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type lu_x(lu_xSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type lv_p(lv_pSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type lv_i(lv_iSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type lv_x(lv_xSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type graph_lam(graph_lamSEXP);
+    rcpp_result_gen = Rcpp::wrap(coordinate_sweep_gpu(y, w, eta0, U0, V0, cfg, prices, nn_mode, ub_mode, ang_mode, cycles, side, lu_p, lu_i, lu_x, lv_p, lv_i, lv_x, graph_lam));
+    return rcpp_result_gen;
+END_RCPP
+}
+// gmf_gpu_top_u_cpp
+NumericVector gmf_gpu_top_u_cpp(NumericMatrix y, NumericMatrix w, NumericMatrix eta, NumericVector cfg, int n_pow);
+RcppExport SEXP _autoGMF_gmf_gpu_top_u_cpp(SEXP ySEXP, SEXP wSEXP, SEXP etaSEXP, SEXP cfgSEXP, SEXP n_powSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type y(ySEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type w(wSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type eta(etaSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type cfg(cfgSEXP);
+    Rcpp::traits::input_parameter< int >::type n_pow(n_powSEXP);
+    rcpp_result_gen = Rcpp::wrap(gmf_gpu_top_u_cpp(y, w, eta, cfg, n_pow));
+    return rcpp_result_gen;
+END_RCPP
+}
+// hpc_threads_cpp
+Rcpp::List hpc_threads_cpp(int blas, int openmp);
+RcppExport SEXP _autoGMF_hpc_threads_cpp(SEXP blasSEXP, SEXP openmpSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type blas(blasSEXP);
+    Rcpp::traits::input_parameter< int >::type openmp(openmpSEXP);
+    rcpp_result_gen = Rcpp::wrap(hpc_threads_cpp(blas, openmp));
     return rcpp_result_gen;
 END_RCPP
 }
@@ -97,8 +220,16 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
-    {"_autoGMF_coordinate_sweep", (DL_FUNC) &_autoGMF_coordinate_sweep, 12},
+    {"_autoGMF_coordinate_sweep", (DL_FUNC) &_autoGMF_coordinate_sweep, 22},
+    {"_autoGMF_eval_loss_omp_cpp", (DL_FUNC) &_autoGMF_eval_loss_omp_cpp, 5},
     {"_autoGMF_white_edges", (DL_FUNC) &_autoGMF_white_edges, 4},
+    {"_autoGMF_gmf_gpu_available_cpp", (DL_FUNC) &_autoGMF_gmf_gpu_available_cpp, 0},
+    {"_autoGMF_gmf_gpu_info_cpp", (DL_FUNC) &_autoGMF_gmf_gpu_info_cpp, 0},
+    {"_autoGMF_gmf_gpu_clear_cache_cpp", (DL_FUNC) &_autoGMF_gmf_gpu_clear_cache_cpp, 0},
+    {"_autoGMF_gmf_gpu_matvec_cpp", (DL_FUNC) &_autoGMF_gmf_gpu_matvec_cpp, 3},
+    {"_autoGMF_coordinate_sweep_gpu", (DL_FUNC) &_autoGMF_coordinate_sweep_gpu, 19},
+    {"_autoGMF_gmf_gpu_top_u_cpp", (DL_FUNC) &_autoGMF_gmf_gpu_top_u_cpp, 5},
+    {"_autoGMF_hpc_threads_cpp", (DL_FUNC) &_autoGMF_hpc_threads_cpp, 2},
     {"_autoGMF_ordered_fit", (DL_FUNC) &_autoGMF_ordered_fit, 24},
     {"_autoGMF_sparse_col_ssq", (DL_FUNC) &_autoGMF_sparse_col_ssq, 5},
     {NULL, NULL, 0}

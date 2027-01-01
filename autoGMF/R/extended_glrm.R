@@ -474,17 +474,20 @@ gmf_ordinal <- function(levels = NULL) {
   }
 
   # -------------------------------------------------------------------------
-  # 4. OUTLIER-ROBUST STUDENT-t & LEFT-CENSORED TOBIT GAUSSIAN (Exact EM)
+  # 4. OUTLIER-ROBUST STUDENT-t, CONVEX HUBER & LEFT-CENSORED TOBIT GAUSSIAN
   # -------------------------------------------------------------------------
-  if (ext_type %in% c("student_t", "tobit")) {
+  if (ext_type %in% c("student_t", "tobit", "huber")) {
     is_t <- (ext_type == "student_t")
+    is_huber <- (ext_type == "huber")
+    nn_pair <- .parse_nonneg(nonnegative)
     nu <- if (is_t) attr(family, "gmf_df") else Inf
-    lod <- if (!is_t) {
+    h_delta <- if (is_huber) attr(family, "gmf_huber_delta") else Inf
+    lod <- if (!is_t && !is_huber) {
       lv <- attr(family, "gmf_lod")
       if (is.null(lv)) apply(Y, 2L, min, na.rm = TRUE) else rep_len(as.numeric(lv), p)
     } else rep(-Inf, p)
     lod_mat <- matrix(lod, n, p, byrow = TRUE)
-    is_cens <- (!is_t) & obs & (Y <= lod_mat + 1e-12)
+    is_cens <- (!is_t && !is_huber) & obs & (Y <= lod_mat + 1e-12)
 
     col_med <- apply(Y, 2L, stats::median, na.rm = TRUE)
     col_med[!is.finite(col_med)] <- 0
@@ -492,7 +495,7 @@ gmf_ordinal <- function(levels = NULL) {
     eta_base <- off_mat + if (column_intercept) matrix(col_med, n, p, byrow = TRUE) else matrix(0.0, n, p)
     # Spectral median-singular-value pilot noise variance (unaffected by low-rank signal!)
     phi_use <- if (!is.null(dispersion)) as.numeric(dispersion) else {
-      if (is_t) {
+      if (is_t || is_huber) {
         r0 <- (Y - eta_base)[obs]
         # Winsorise gross outliers before spectral noise estimate
         med0 <- stats::median(r0); md0 <- max(1e-4, stats::mad(r0, constant = 1.4826))
@@ -511,6 +514,9 @@ gmf_ordinal <- function(levels = NULL) {
       if (is_t) {
         r <- (Y - eta_m)
         sum(W_base * ifelse(obs, (nu + 1) * log1p((r * r) / (nu * phi_v)), 0.0))
+      } else if (is_huber) {
+        z <- abs(Y - eta_m) / sqrt(phi_v)
+        sum(W_base * ifelse(obs, ifelse(z <= h_delta, z * z, 2.0 * h_delta * z - h_delta^2), 0.0))
       } else {
         sd_v <- sqrt(phi_v)
         z <- (lod_mat - eta_m) / sd_v
@@ -527,9 +533,14 @@ gmf_ordinal <- function(levels = NULL) {
     for (k_cand in seq_len(max_rank)) {
       res0 <- ifelse(obs, Y - eta, 0.0)
       if (is_t) res0 <- res0 * (nu + 1) / (nu + res0^2 / phi_use)
+      if (is_huber) {
+        th_h <- h_delta * sqrt(phi_use)
+        res0 <- res0 * ifelse(abs(res0) <= th_h, 1.0, th_h / pmax(abs(res0), 1e-12))
+      }
       sv1 <- svd(res0, nu = 1L, nv = 1L)
       u_new <- sv1$u[, 1L] * sqrt(sv1$d[1L]); v_new <- sv1$v[, 1L] * sqrt(sv1$d[1L])
-      if (isTRUE(nonnegative)) { u_new <- abs(u_new); v_new <- abs(v_new) }
+      if (nn_pair[1L]) u_new <- abs(u_new)
+      if (nn_pair[2L]) v_new <- abs(v_new)
       U_try <- cbind(U, u_new); V_try <- cbind(V, v_new)
       eta_try <- eta + tcrossprod(u_new, v_new)
 
@@ -538,6 +549,11 @@ gmf_ordinal <- function(levels = NULL) {
           r <- ifelse(obs, Y - eta_try, 0.0)
           W_em <- W_base * (nu + 1.0) / (nu + (r * r) / phi_use)
           Y_em <- ifelse(obs, Y, 0.0)
+        } else if (is_huber) {
+          r <- ifelse(obs, Y - eta_try, 0.0)
+          th_h <- h_delta * sqrt(phi_use)
+          W_em <- W_base * ifelse(abs(r) <= th_h, 1.0, th_h / pmax(abs(r), 1e-12))
+          Y_em <- ifelse(obs, Y, 0.0)
         } else {
           sd_v <- sqrt(phi_use)
           z <- (lod_mat - eta_try) / sd_v
@@ -545,14 +561,16 @@ gmf_ordinal <- function(levels = NULL) {
           W_em <- W_base
         }
         sw <- coordinate_sweep(Y_em, W_em, eta_try, U_try, V_try, cfg, c(0, 0),
-                               isTRUE(nonnegative), cycles, 0L, ncores, shape_id)
+                               all(nn_pair), cycles, 0L, ncores, shape_id,
+                               nn_mode_in = nn_pair)
         U_try <- sw$U; V_try <- sw$V; eta_try <- sw$eta
       }
       loss_k <- eval_rob_nll2(eta_try, phi_use)
       pen_k <- k_cand * price_k
       if (loss_k + pen_k < best_fit$gic) {
         U <- U_try; V <- V_try; eta <- eta_try
-        best_fit <- make_fit(U, V, eta, eta, loss_k, pen_k, phi_use, family)
+        best_fit <- make_fit(U, V, eta, eta, loss_k, pen_k, phi_use, family,
+                             extra = list(nonnegative_mode = nn_pair))
       } else {
         break
       }

@@ -1,9 +1,5 @@
 .default_ncores <- function() {
-  n <- suppressWarnings(tryCatch(parallel::detectCores(), error = function(e) 1L))
-  if (is.na(n) || n < 1L) return(1L)
-  k <- max(1L, as.integer(round(n / 2)))
-  if (nzchar(Sys.getenv("_R_CHECK_LIMIT_CORES_", ""))) k <- min(k, 2L)
-  k
+  .hpc_available_cores()
 }
 #' Negative-binomial family with optional pilot size estimation
 #' @param theta Positive NB2 size. Leave NULL to estimate one common size.
@@ -63,13 +59,21 @@ gmf_nb <- function(theta=NULL,link="log") {
 # Standard models use the compiled sweep. Other regular family objects
 # can supply their own dev.resids, linkinv, mu.eta and variance functions.
 .model <- function(f,y,trials,offset,nn,ic,sparse,intercept,phi,compiled,
-                    sweeps,cycles,anchors,tol,bounds,obs=NULL) {
+                    sweeps,cycles,anchors,tol,bounds,obs=NULL,
+                    upper_bound=c(Inf,Inf),angular=c(0,0),
+                    L_u=NULL,L_v=NULL,graph_lambda=c(0,0),use_gpu=FALSE) {
   sp <- .parse_sparse(sparse)
   sparse_u <- sp[1L]; sparse_v <- sp[2L]; any_sparse <- sparse_u || sparse_v
+  nn_mode <- .parse_nonneg(nn)
+  nn_u <- nn_mode[1L]; nn_v <- nn_mode[2L]; nn_any <- any(nn_mode); nn_both <- all(nn_mode)
   key <- f$family;link <- f$link
   autoNB <- isTRUE(attr(f,"gmf_auto"))
+  tw_power <- attr(f,"gmf_tweedie_power")
   theta <- 1
-  if(grepl("^negative binomial",tolower(key))) {
+  if(!is.null(tw_power)) {
+    theta <- as.numeric(tw_power)
+    key <- "tweedie"
+  } else if(grepl("^negative binomial",tolower(key))) {
     if(is.function(f$getTheta)) {
        autoNB <- isTRUE(f$n.theta>0)
        theta <- as.numeric(f$getTheta(TRUE))
@@ -77,9 +81,9 @@ gmf_nb <- function(theta=NULL,link="log") {
     }else theta <- get(".Theta",envir=environment(f$variance),inherits=FALSE)
     key <- "NB"
   }
-  if(inherits(f,"extended.family"))stop("Supply a scalar ordinary GLM family or gmf_nb().")
+  if(inherits(f,"extended.family"))stop("Supply a scalar ordinary GLM family, gmf_nb(), or tweedie().")
   quasi <- startsWith(key,"quasi")
-  id <- match(key,c("gaussian","poisson","binomial","Gamma","inverse.gaussian","NB"),0L)-1L
+  id <- match(key,c("gaussian","poisson","binomial","Gamma","inverse.gaussian","NB","tweedie"),0L)-1L
   if(key=="quasipoisson")id <- 1L
   if(key=="quasibinomial")id <- 2L
   lid <- match(link,c("identity","log","inverse","sqrt","logit","probit","cloglog","cauchit","1/mu^2"),0L)-1L
@@ -94,23 +98,28 @@ gmf_nb <- function(theta=NULL,link="log") {
   } else if(any(w_obs!=1))stop("Use trial totals only with binomial or quasibinomial.")
   if(id %in% c(1L,5L) && (any(y_obs<0)||(!quasi && any(abs(y_obs-round(y_obs))>1.e-6))))
       stop("Use nonnegative counts, or quasipoisson for noninteger intensities.")
+  if(id==6L && theta<2 && any(y_obs<0)) stop("Tweedie(1 < p < 2) requires nonnegative responses.")
+  if(id==6L && theta>2 && min(y_obs)<=0) stop("Tweedie(p > 2) requires strictly positive responses.")
   if(id %in% 3:4 && min(y_obs)<=0)stop("Positive responses required.")
   if(!quasi && id %in% c(1,2,5) && !is.null(phi) && phi!=1)stop("Unit dispersion is required.")
-  autoPhi <- is.null(phi) && (quasi||id %in% c(0,3,4))
+  autoPhi <- is.null(phi) && (quasi||id %in% c(0,3,4,6))
   if(is.null(phi))phi <- 1
-  if(!all_obs) y[!obs] <- if(id %in% 3:4) 1.0 else 0.0
+  if(!all_obs) y[!obs] <- if(id %in% 3:4 || (id==6L && theta>2)) 1.0 else 0.0
   n <- nrow(y);p <- ncol(y)
   ll <- log(log(max(3,sum(w_obs))))
-  s <- list(y=y,w=trials,obs=obs,n_obs=sum(obs),has_na=!all_obs,offset=offset,f=f,id=id,nn=nn,
+  s <- list(y=y,w=trials,obs=obs,n_obs=sum(obs),has_na=!all_obs,offset=offset,f=f,id=id,
+            nn=nn_any,nn_u=nn_u,nn_v=nn_v,nn_both=nn_both,nn_mode=nn_mode,
+            upper_bound=upper_bound,angular=angular,L_u=L_u,L_v=L_v,graph_lambda=graph_lambda,
+            use_gpu=isTRUE(use_gpu),
             sparse=any_sparse,sparse_u=sparse_u,sparse_v=sparse_v,
             intercept=intercept,ic=ic,phi=phi,theta=theta,autoNB=autoNB,autoPhi=autoPhi,
             quasi=quasi,sweeps=sweeps,cycles=cycles,tol=tol,anchors=anchors,
-            dictionary=nn&&sparse_u&&sparse_v&&id==2L&&link=="logit",
+            dictionary=nn_both&&sparse_u&&sparse_v&&id==2L&&link=="logit",
             tax=if(ic=="fgd")gmf_gd_penalty(n,p) else max(n,p)*log(min(n,p)),
             price=c(if(sparse_u)log(n)*ll else 0, if(sparse_v)log(p)*ll else 0))
   lo <- -Inf; hi <- Inf
   if(link=="log"){lo <- -30;hi <- if(id==2L)-1e-8 else 30}
-  if(link=="identity" && id %in% 1:5)lo <- 1e-10
+  if(link=="identity" && id %in% 1:6)lo <- 1e-10
   if(link=="identity" && id==2L)hi <- 1-1.e-10
   if(link %in% c("sqrt","1/mu^2") || (link=="inverse"&&id>0))lo <- 1e-10
   if(link=="logit"){lo <- -8;hi <- 8}
@@ -143,6 +152,7 @@ gmf_nb <- function(theta=NULL,link="log") {
     while(k > 1L && (P$n_obs - df_nuis - k*(nr+nc-k)) < max(10, 0.70*P$n_obs)) k <- k - 1L
   }
   A$ic <- "pilot";A$tax <- 0; A$sparse <- FALSE;A$sparse_u <- FALSE;A$sparse_v <- FALSE;A$price <- c(0,0);A$dictionary <- FALSE;A$shape_id <- c(0L,0L);A$any_shape <- FALSE
+  A$L_u <- NULL; A$L_v <- NULL; A$graph_lambda <- c(0,0); A$angular <- c(0,0); A$upper_bound <- c(Inf,Inf)
   A$sweeps <- min(P$sweeps,3L);A$cycles <- 1L;A$anchors <- min(A$anchors,1L)
   z <- .search(A,k,pilot=TRUE)
   mu <- A$f$linkinv(c(z$eta))
@@ -245,7 +255,10 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   \code{X}/\code{Z} designs via matrix-free operators without densifying
 #'   \code{y}. Ordered input is densified.
 #' @param family A scalar R family or constructor, or \code{\link{gmf_nb}}.
-#' @param nonnegative Constrain both latent factor matrices to be nonnegative.
+#' @param nonnegative Logical scalar or length-2 vector \code{c(nn_u, nn_v)}:
+#'   \code{TRUE} constrains both \code{U} and \code{V} to be nonnegative (NMF),
+#'   \code{FALSE} leaves both signed, and \code{c(FALSE, TRUE)} /
+#'   \code{c(TRUE, FALSE)} fits Semi-NMF with one nonnegative and one signed mode.
 #' @param sparse Entrywise sparsity specification: \code{FALSE} or \code{"none"}
 #'   for dense factors, \code{TRUE} or \code{"both"} for sparse scores and
 #'   loadings, \code{"loadings"} (or \code{c(FALSE, TRUE)}) for sparse loadings
@@ -436,6 +449,23 @@ gmf_nb <- function(theta=NULL,link="log") {
 #'   (nonnegative on identity/non-log links, or concave on log links so
 #'   \eqn{\exp(u)} is log-concave). Supported on both general and \code{ordered}
 #'   fits.
+#' @param upper_bound Optional positive box upper bound (scalar or length-2
+#'   \code{c(ub_u, ub_v)}; default \code{Inf}). For nonnegative modes enforces
+#'   \eqn{0 \le f \le \text{ub}}; for signed modes enforces \eqn{|f| \le \text{ub}}.
+#' @param angular Nonnegative scalar or length-2 vector \code{c(ang_u, ang_v)}
+#'   imposing an angular decorrelation / orthogonality penalty
+#'   \eqn{\frac{\alpha}{2}\sum_{q \neq r}(f_q^\top f_r)^2} (default \code{0}).
+#' @param graph_U,graph_V Optional \eqn{n \times n} / \eqn{p \times p} sparse
+#'   (\code{Matrix::dgCMatrix}) or dense symmetric adjacency matrix \eqn{W \ge 0}
+#'   or graph Laplacian \eqn{L = D - W} for spatial or gene-network smoothness
+#'   regularisation \eqn{\frac{\lambda}{2}\mathrm{tr}(U^\top L_U U)} /
+#'   \eqn{\frac{\lambda}{2}\mathrm{tr}(V^\top L_V V)}.
+#' @param graph_lambda Nonnegative scalar or length-2 vector
+#'   \code{c(lam_u, lam_v)} controlling graph-Laplacian smoothness strength
+#'   (default \code{0}).
+#' @param gpu Logical or \code{"auto"}: optional zero-dependency cross-platform
+#'   OpenCL GPU acceleration (default \code{FALSE}; see \code{\link{gpu_support}}
+#'   for Windows/Linux/macOS prerequisites and automatic CPU fallback).
 #' @export
 #' @example examples/gmf.R
 gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
@@ -443,14 +473,22 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
        ic=c("prediction","support","fgd","chen_li"),X=NULL,Z=NULL,alpha=.05,
        ordered=FALSE,scope=c("local","global"),radius=40L,null_draws=0L,
        blocks=NULL,permutations=39L,
-       sweeps=if(ordered)10L else if(nonnegative && !any(.parse_sparse(sparse)))12L else 6L,
+       sweeps=if(ordered)10L else if(any(.parse_nonneg(nonnegative)) && !any(.parse_sparse(sparse)))12L else 6L,
        cycles=2L,anchors=3L,rounds=1L,
        init=NULL,tol=1.e-6,column_intercept=FALSE,row_intercept=FALSE,
        center=NULL,scale=FALSE,materialize=NULL,compiled=TRUE,
        bounds=NULL,peak_cutoff=6,ncores=NULL,
-       weights=NULL,simplex=FALSE,archetypal=FALSE,shape="none") {
+       weights=NULL,simplex=FALSE,archetypal=FALSE,shape="none",
+       upper_bound=Inf,angular=0,graph_U=NULL,graph_V=NULL,graph_lambda=0,
+       gpu=FALSE) {
   ic <- match.arg(ic)
   scope <- match.arg(scope)
+  nn_mode <- .parse_nonneg(nonnegative)
+  nn <- any(nn_mode)
+  nn_both <- all(nn_mode)
+  ub_pair <- .parse_mode_pair(upper_bound, "upper_bound", default = Inf, allow_inf = TRUE)
+  ang_pair <- .parse_mode_pair(angular, "angular", default = 0.0)
+  glam_pair <- .parse_mode_pair(graph_lambda, "graph_lambda", default = 0.0)
   sh_parsed <- .parse_shape(shape)
   shape_id <- sh_parsed$id
   shape_names <- sh_parsed$names
@@ -460,6 +498,8 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!is.numeric(ncores)||length(ncores)!=1L||!is.finite(ncores)||ncores<1||ncores!=floor(ncores))
     stop("ncores must be a positive integer.")
   ncores <- as.integer(ncores)
+  .prev_thr <- .hpc_with_threads(blas = .hpc_blas_cap(ncores), openmp = ncores)
+  on.exit(.hpc_restore_threads(.prev_thr), add = TRUE)
   # Direct 10x Genomics (.mtx/.mtx.gz/dir/.h5) or AnnData (.h5ad) sparse single-cell input
   if (is.character(y) && length(y) == 1L) {
     y <- read_10x(y)
@@ -467,7 +507,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     if (missing(row_intercept) && is.null(offset) && is.null(center)) row_intercept <- TRUE
     fam_chk <- if (is.function(family)) family() else family
     is_gauss_svd <- inherits(fam_chk, "family") && identical(fam_chk$family, "gaussian") &&
-                    identical(fam_chk$link, "identity") && !isTRUE(nonnegative) && !isTRUE(ordered)
+                    identical(fam_chk$link, "identity") && !nn && !isTRUE(ordered)
     if (!is_gauss_svd) {
       if (as.double(nrow(y)) * as.double(ncol(y)) > 2e8) {
         stop("Non-Gaussian dense GMF on >2e8 entries exceeds dense RAM budget; filter with read_10x(..., min_cells=...) or use family = gaussian() (matrix-free sparse SVD).")
@@ -490,7 +530,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
                          simplex=simplex,archetypal=archetypal,ncores=ncores,
                          shape_id=shape_id,shape_names=shape_names))
   }
-  for(x in list(ordered,scale,compiled,nonnegative,column_intercept,row_intercept))
+  for(x in list(ordered,scale,compiled,column_intercept,row_intercept))
     if(!is.logical(x)||length(x)!=1L||is.na(x))stop("Switches must be TRUE or FALSE.")
   if(!is.null(center)) {
     cen <- .parse_center(center)
@@ -516,6 +556,11 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(!is.function(family$validmu))family$validmu <- function(x)TRUE
   if(length(dim(y))!=2L||min(dim(y))<2L)stop("Supply a matrix with at least two rows and columns.")
   n <- nrow(y);p <- ncol(y)
+  L_u <- if (!is.null(graph_U)) .prep_graph_laplacian(graph_U, n, "graph_U") else NULL
+  L_v <- if (!is.null(graph_V)) .prep_graph_laplacian(graph_V, p, "graph_V") else NULL
+  if (is.null(L_u)) glam_pair[1L] <- 0.0
+  if (is.null(L_v)) glam_pair[2L] <- 0.0
+  has_extra_reg <- any(is.finite(ub_pair)) || any(ang_pair > 0) || any(glam_pair > 0)
   dx <- .basis(X,n);dz <- .basis(Z,p)
   design <- ncol(dx$Q)>0L||ncol(dz$Q)>0L
   if(design && (ordered || any_center || isTRUE(intercept)))
@@ -527,14 +572,13 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   if(if(thin) any(is.infinite(y@x)|is.nan(y@x)) else any(is.infinite(y)|is.nan(y)))
     stop("Observed entries of y must be finite (use NA for missing).")
   whole <- function(x,low=0)length(x)==1L&&is.finite(x)&&x>=low&&x==floor(x)
-  if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else if(nonnegative)min(n,p) else
+  if(is.null(max_rank))max_rank <- if(ordered)ceiling(n/3) else if(nn)min(n,p) else
     min(n-if(sparse_u)0L else ncol(dx$Q)+as.integer(center_col),
         p-if(sparse_v)0L else ncol(dz$Q)+as.integer(center_row))
   if(is.null(materialize))materialize <- !ordered&&!thin
   stopifnot(whole(max_rank),whole(sweeps,1),whole(cycles,1),whole(anchors),
        whole(rounds),length(tol)==1L,is.finite(tol),tol>=0,
        is.null(dispersion)||(length(dispersion)==1L && is.finite(dispersion)&&dispersion>0))
-  nn <- isTRUE(nonnegative)
   spectral_ok <- family$family=="gaussian" && family$link=="identity"
   if(!is.null(blocks)){
     if(length(blocks)!=p || anyNA(blocks) || length(unique(blocks))<2L ||
@@ -560,6 +604,10 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
      ans$scope <- if(ordered)scope else NULL
      ans$trials <- trials
      ans$sparse <- if(ordered)c(TRUE,TRUE) else unname(sp)
+     ans$nonnegative_mode <- if(ordered)c(TRUE,TRUE) else unname(nn_mode)
+     ans$upper_bound <- unname(ub_pair)
+     ans$angular <- unname(ang_pair)
+     ans$graph_lambda <- unname(glam_pair)
      ans$shape <- shape_names
      ans$max_rank <- max_rank
      ans$ncores <- ncores
@@ -573,7 +621,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
      ans
   }
   if(ordered){
-    if(!nn || family$link!="identity" || intercept || any_center || !is.null(init) || !compiled)
+    if(!nn_both || family$link!="identity" || intercept || any_center || !is.null(init) || !compiled)
       stop("Ordered fitting requires nonnegative=TRUE, an identity link, no intercept or init, and compiled=TRUE.")
     if(ic=="fgd")stop("Ordered fits support prediction, support or chen_li.")
     if(sparse_u!=sparse_v)stop("Ordered fits use sparse time profiles and spectra together.")
@@ -637,19 +685,22 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   }
   if(thin && (length(off)>1||off!=0))
       stop("Nonzero offsets require a dense response.")
-  if(spectral_ok && !nn && !any_sparse && !any_shape && !intercept && is.null(init) && is.null(bounds)){
+  if(spectral_ok && !nn && !any_sparse && !any_shape && !has_extra_reg && !intercept && is.null(init) && is.null(bounds)){
     if(!has_na){
       stopifnot(all(trials==1))
+      use_gpu_svd <- !thin && .use_gpu_gmf(gpu, as.double(n) * p, threshold = 2e6)
+      if(use_gpu_svd) on.exit(gmf_gpu_clear_cache_cpp(), add = TRUE)
       if(center_row){
         if(center_col) dx <- .basis(matrix(1,n,1),n)
         dz <- .basis(matrix(1,p,1),p)
-        ans <- spectral(y,max_rank,dispersion,ic,materialize,FALSE,FALSE,alpha,dx,dz,off,null_draws,ncores=ncores)
+        ans <- spectral(y,max_rank,dispersion,ic,materialize,FALSE,FALSE,alpha,dx,dz,off,null_draws,ncores=ncores,use_gpu=use_gpu_svd)
       } else {
-        ans <- spectral(y,max_rank,dispersion,ic,materialize,center_col,scale,alpha,dx,dz,off,null_draws,ncores=ncores)
+        ans <- spectral(y,max_rank,dispersion,ic,materialize,center_col,scale,alpha,dx,dz,off,null_draws,ncores=ncores,use_gpu=use_gpu_svd)
       }
       ans$dispersion_method <- if(is.null(dispersion))"spectral" else "fixed"
       ans$has_na <- FALSE
       ans$missing_fraction <- 0
+      ans$backend <- if(use_gpu_svd) "gpu_opencl" else "cpu_openmp"
       return(finish(ans))
     } else if(is.null(blocks)){
       if(thin){ y <- as.matrix(y); storage.mode(y) <- "double"; thin <- FALSE }
@@ -697,7 +748,7 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
     }
   }
   if(any_center){
-    if(nn)stop("Row/column centring is defined only for signed models.")
+    if(nn_both)stop("Row/column centring is defined only when at least one mode is signed.")
     if(isTRUE(intercept))stop("Row/column centring already includes intercepts; omit intercept=TRUE.")
     if(center_col) dx <- .basis(matrix(1,n,1),n)
     if(center_row) dz <- .basis(matrix(1,p,1),p)
@@ -714,10 +765,20 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   off <- mat(if(is.null(offset))0 else offset)
   stopifnot(all(is.finite(w[obs])),all(w[obs]>0),all(w[obs]==floor(w[obs])),all(is.finite(off)))
   if(has_na) w[!obs] <- 0
-  if(!intercept && family$link=="identity" && family$family %in% c("poisson","quasipoisson") && nn)
+  if(!intercept && family$link=="identity" && family$family %in% c("poisson","quasipoisson") && nn_both)
       off[off==0] <- 1e-10
-  P <- .model(family,y,w,off,nn,ic,sp,intercept,dispersion,compiled,
-              sweeps,cycles,anchors,tol,bounds,obs=obs)
+  use_gpu_gen <- !any_shape && compiled && .use_gpu_gmf(gpu, as.double(n) * p, threshold = 250000)
+  P <- .model(family,y,w,off,nn_mode,ic,sp,intercept,dispersion,compiled,
+              sweeps,cycles,anchors,tol,bounds,obs=obs,
+              upper_bound=ub_pair,angular=ang_pair,L_u=L_u,L_v=L_v,
+              graph_lambda=glam_pair,use_gpu=use_gpu_gen)
+  if(isTRUE(P$use_gpu)) {
+    if(!(P$id %in% c(0L,1L,2L,3L,5L,6L)) || !(P$f$link %in% c("identity","log","logit"))) {
+      P$use_gpu <- FALSE
+    } else {
+      on.exit(gmf_gpu_clear_cache_cpp(), add = TRUE)
+    }
+  }
   P$shape_id <- shape_id; P$shape_names <- shape_names; P$any_shape <- any_shape
   if (any_shape && is.null(P$native))
     stop("Shape constraints require compiled = TRUE with a built-in exponential family.")
@@ -729,9 +790,11 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   }
   if(P$autoPhi || P$autoNB) P <- .estimate(P,max_rank)
   z <- .coefs(.search(P,max_rank,init),dx,dz)
-  z$solver <- if(is.null(P$native))"R Fisher" else "compiled Fisher"
+  z$solver <- if(is.null(P$native))"R Fisher" else if(isTRUE(P$use_gpu))"OpenCL GPU Fisher" else "compiled Fisher"
+  z$backend <- if(isTRUE(P$use_gpu)) "gpu_opencl" else "cpu_openmp"
   z$dispersion <- P$phi;z$dispersion_method <- if(P$autoPhi)"pilot Pearson" else "fixed"
-  if(P$id==5){z$theta <- P$theta;z$theta_estimated <- P$autoNB}
+  if(P$id==5L){z$theta <- P$theta;z$theta_estimated <- P$autoNB}
+  if(P$id==6L){z$tweedie_power <- P$theta}
   z$pilot_rank <- P$pilot_rank
   z$offset <- off; z$constrained <- nn
   z$has_na <- has_na; z$missing_fraction <- mean(!obs)
@@ -743,22 +806,36 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
   finish(z,P$f)
 }
 # Reconstruct just a slice when a full dense result is unnecessary.
-#' Reconstruct an in-sample block
+#' Reconstruct an in-sample block or project out-of-sample data
 #' @param object A fitted \code{autoGMF} object.
-#' @param rows,cols Integer row and column indices. NULL includes all.
-#' @param type Report fitted means or linear predictors.
+#' @param rows,cols Integer row and column indices for in-sample reconstruction.
+#'   \code{NULL} includes all.
+#' @param type Report fitted means (\code{"response"}), linear predictors
+#'   (\code{"link"}), or latent factor scores (\code{"scores"}, either in-sample
+#'   or out-of-sample when \code{newdata} is supplied).
 #' @param shrink If TRUE apply spectral shrinkage within the retained
 #'   subspace for signed dense prediction fits. The fitted count stays fixed.
 #'   General families use a separable approximation to the Fisher metric.
-#' @param ... Reserved for S3 compatibility.
+#' @param newdata Optional new observation matrix (\code{n_new x p}, dense or
+#'   sparse \code{dgCMatrix}; \code{NA}s permitted) projected onto frozen
+#'   loadings \code{object$V} via \code{\link{project}}.
+#' @param ... Additional arguments passed to \code{\link{project}} when
+#'   \code{newdata} is supplied.
 #' @return A dense numeric matrix.
 #' @export
 #' @example examples/predict.autoGMF.R
-predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link"),
-                               shrink=FALSE,...) {
+predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link","scores"),
+                               shrink=FALSE,newdata=NULL,...) {
   type <- match.arg(type)
+  if(!is.null(newdata)) {
+    pr <- project.autoGMF(object, newdata = newdata, ...)
+    if(type == "scores") return(pr$U)
+    if(type == "link") return(pr$eta)
+    return(pr$mu)
+  }
   if(is.null(rows))rows <- seq_len(nrow(object$U))
   if(is.null(cols))cols <- seq_len(nrow(object$V))
+  if(type == "scores") return(object$U[rows,,drop=FALSE])
   U <- object$U[rows,,drop=FALSE];V <- object$V[cols,,drop=FALSE]
   if(shrink && (isTRUE(object$constrained)||any(object$sparse)||object$criterion!="prediction"))
     stop("Shrinkage requires a signed dense prediction fit.")

@@ -52,6 +52,17 @@ install.packages(c("remotes", "RSpectra"))
 remotes::install_github("tomwenseleers/autoGMF", subdir = "autoGMF")
 ```
 
+### Optional Cross-Platform GPU Acceleration (`gpu = TRUE / "auto"`) & HPC Threading
+
+`gmf()` supports optional **OpenCL 1.2+ GPU acceleration** (`gpu = FALSE` default, `gpu = TRUE`, or `gpu = "auto"` for large dense matrices) with **zero compile-time GPU SDK**, **zero extra R package dependencies**, and **automatic CPU fallback** whenever no GPU is available:
+
+- **Windows:** Works out of the box with standard NVIDIA GeForce/RTX, AMD Radeon, or Intel Arc/Iris graphics drivers (`OpenCL.dll` in `System32`). No CUDA toolkit or Visual Studio is required.
+- **Linux (including HPC clusters such as KU Leuven VSC `wICE`/`mindwell`):** Requires the system OpenCL ICD loader (`ocl-icd-libopencl1`) and your vendor's ICD runtime (`nvidia-opencl-icd` / `rocm-opencl-runtime` / `intel-opencl-icd` / `mesa-opencl-icd`). On VSC GPU nodes, `/usr/lib64/libOpenCL.so.1` and `/etc/OpenCL/vendors/nvidia.icd` are preinstalled system-wide (and `$EBROOTCUDA/lib64/libOpenCL.so.1` is also probed automatically).
+- **macOS:** Uses the preinstalled system `OpenCL.framework`—no extra driver installation needed.
+- **Check locally or on a cluster:** Run `autoGMF::gpu_available()` and `autoGMF::gpu_info()`.
+- **Cluster CPU & BLAS threading:** `autoGMF` automatically respects `SLURM_CPUS_PER_TASK`, `OMP_NUM_THREADS`, `PBS_NUM_PPN`, and Linux cgroup quotas (avoiding oversubscription on 72–192 core HPC nodes) and coordinates FlexiBLAS, OpenBLAS, oneMKL, and BLIS threads dynamically at runtime.
+- **Extended factorisation controls:** `gmf()` also supports **Semi-NMF** (`nonnegative = c(FALSE, TRUE)`), **box upper bounds** (`upper_bound`), **angular decorrelation** (`angular`), **sparse Graph-Laplacian smoothness** (`graph_U`, `graph_V`, `graph_lambda`), **Tweedie** (`tweedie(1.5)`) and convex **Huber** (`huber(1.345)`) families, **automatic distribution diagnostics** (`auto_family(Y)`), and **out-of-sample frozen-loading projection** (`project(fit, newdata)` / `predict(fit, newdata = ..., type = "scores")`).
+
 ---
 
 ## Showcase 1: Pseudocount-Free Compositional Microbiome Ordination

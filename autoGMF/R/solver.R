@@ -7,6 +7,10 @@
   list(score=P$w*(P$y-mu)*d/v,weight=P$w*(d*d/v))
 }
 .loss <- function(P,eta){
+  if(!is.null(P$native) && is.matrix(eta) && length(eta) >= 16384L) {
+    v <- eval_loss_omp_cpp(P$y, P$w, eta, P$cfg, if(is.null(P$ncores)) 1L else P$ncores)
+    return(if(is.finite(v)) v else Inf)
+  }
   if(any(!is.finite(eta)) || min(eta)<P$lo-1e-10 || max(eta)>P$hi+1e-10 ||
      !isTRUE(P$f$valideta(c(eta))))return(Inf)
   all_obs <- is.null(P$obs) || all(P$obs)
@@ -40,13 +44,15 @@
   B <- if(is.null(parent$B))matrix(0,nrow(P$y),ncol(P$Z)) else parent$B
   if(P$design){
     sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else P$shape_id
-    if(!P$nn && ncol(U)){
-      if(ncol(P$X) && !P$sparse_u && sh_id[1L] == 0L){
+    nn_u <- isTRUE(if(!is.null(P$nn_u)) P$nn_u else P$nn)
+    nn_v <- isTRUE(if(!is.null(P$nn_v)) P$nn_v else P$nn)
+    if(ncol(U)){
+      if(!nn_u && ncol(P$X) && !P$sparse_u && sh_id[1L] == 0L){
         C <- crossprod(P$X,U)
         A <- A+V%*%t(C)
         U <- U-P$X%*%C
       }
-      if(ncol(P$Z) && !P$sparse_v && sh_id[2L] == 0L){
+      if(!nn_v && ncol(P$Z) && !P$sparse_v && sh_id[2L] == 0L){
         C <- crossprod(P$Z,V)
         B <- B+U%*%t(C)
         V <- V-P$Z%*%C
@@ -60,7 +66,10 @@
   }
   keep <- colSums(abs(U))>0 & colSums(abs(V))>0
   U <- U[,keep,drop=FALSE];V <- V[,keep,drop=FALSE]
-  if(any(keep)) {
+  ub_pair <- if(is.null(P$upper_bound)) c(Inf,Inf) else P$upper_bound
+  gl_pair <- if(is.null(P$graph_lambda)) c(0,0) else P$graph_lambda
+  an_pair <- if(is.null(P$angular)) c(0,0) else P$angular
+  if(any(keep) && !any(is.finite(ub_pair)) && !any(gl_pair>0) && !any(an_pair>0)) {
     sc <- sqrt(colSums(V^2))
     V <- sweep(V,2,sc,"/"); U <- sweep(U,2,sc,"*")
   }
@@ -70,13 +79,14 @@
     if(ncol(P$Z))eta <- eta+tcrossprod(B,P$Z)
   }
   loss <- .loss(P,eta)
+  reg_loss <- if(is.finite(loss)) .reg_penalty_value(P, U, V) else 0.0
   cal <- NULL
   if(P$ic%in%c("prediction","support")&&ncol(U)>0L&&is.finite(loss)){
     cal <- .adaptive(P,U,V,eta)
     penalty <- sum(cal$component)
   }else penalty <- .pen(P,U,V)
   list(k=ncol(U),U=U,V=V,a=a,eta=eta,A=A,B=B,calibration=cal,loss=loss,
-       penalty=penalty,gic=loss+penalty)
+       reg_penalty=reg_loss,penalty=penalty,gic=loss+reg_loss+penalty)
 }
 .intercept <- function(P,z) {
   z <- .nuisance(P,z)
@@ -97,7 +107,7 @@
   if(P$intercept) {
     ybar <- sum(P$w*P$y)/sum(P$w)
     if(P$id==2)ybar <- min(1-1e-7,max(1e-7,ybar))
-    if(P$id %in% c(1,3,4,5))ybar <- max(1e-7,ybar)
+    if(P$id %in% c(1,3,4,5,6))ybar <- max(1e-7,ybar)
     if(P$f$link=="inverse" && ybar==0)ybar <- 1e-3
     if(P$f$link=="log" && ybar<=0)ybar <- 1e-6
     a <- P$f$linkfun(ybar)-mean(P$offset)
@@ -155,7 +165,43 @@
 .sweep <- function(P,eta,U,V,prices,cycles=1L,block=0L){
   if(!ncol(U))return(list(U=U,V=V,eta=eta))
   sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else as.integer(P$shape_id)
-  if(!is.null(P$native))return(P$native(P$y,P$w,eta,U,V,P$cfg,prices,P$nn,cycles,block,if(is.null(P$ncores))1L else P$ncores,sh_id))
+  nn_mode <- if (is.null(P$nn_mode)) c(isTRUE(P$nn), isTRUE(P$nn)) else as.logical(P$nn_mode)
+  ub_mode <- if (is.null(P$upper_bound)) c(Inf, Inf) else as.numeric(P$upper_bound)
+  ang_mode <- if (is.null(P$angular)) c(0.0, 0.0) else as.numeric(P$angular)
+  gl_mode <- if (is.null(P$graph_lambda)) c(0.0, 0.0) else as.numeric(P$graph_lambda)
+  lu_p <- if (!is.null(P$L_u)) P$L_u@p else NULL
+  lu_i <- if (!is.null(P$L_u)) P$L_u@i else NULL
+  lu_x <- if (!is.null(P$L_u)) P$L_u@x else NULL
+  lv_p <- if (!is.null(P$L_v)) P$L_v@p else NULL
+  lv_i <- if (!is.null(P$L_v)) P$L_v@i else NULL
+  lv_x <- if (!is.null(P$L_v)) P$L_v@x else NULL
+  if (isTRUE(P$use_gpu) && all(sh_id == 0L) && !is.null(P$native)) {
+    gpu_res <- tryCatch(
+      coordinate_sweep_gpu(
+        P$y, P$w, eta, U, V, P$cfg, prices, nn_mode, ub_mode, ang_mode,
+        cycles, block,
+        if (is.null(lu_p)) integer(0) else lu_p,
+        if (is.null(lu_i)) integer(0) else lu_i,
+        if (is.null(lu_x)) numeric(0) else lu_x,
+        if (is.null(lv_p)) integer(0) else lv_p,
+        if (is.null(lv_i)) integer(0) else lv_i,
+        if (is.null(lv_x)) numeric(0) else lv_x,
+        gl_mode
+      ),
+      error = function(e) NULL
+    )
+    if (!is.null(gpu_res)) return(gpu_res)
+  }
+  if(!is.null(P$native)) {
+    return(P$native(
+      P$y, P$w, eta, U, V, P$cfg, prices, all(nn_mode), cycles, block,
+      if(is.null(P$ncores)) 1L else P$ncores, sh_id,
+      nn_mode_in = nn_mode, ub_in = ub_mode, ang_in = ang_mode,
+      lu_p_in = lu_p, lu_i_in = lu_i, lu_x_in = lu_x,
+      lv_p_in = lv_p, lv_i_in = lv_i, lv_x_in = lv_x,
+      graph_lam_in = gl_mode
+    ))
+  }
   T <- P; T$y <- t(P$y);T$w <- t(P$w)
   if(!is.null(P$obs)) T$obs <- t(P$obs)
   for(side in switch(block+1L,2:1,2L,1L)) for(it in seq_len(cycles))for(q in seq_len(ncol(U))){
@@ -215,6 +261,20 @@
   z
 }
 .starts <- function(P,z) {
+  sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else P$shape_id
+  nn_u <- isTRUE(if(!is.null(P$nn_u)) P$nn_u else P$nn)
+  nn_v <- isTRUE(if(!is.null(P$nn_v)) P$nn_v else P$nn)
+  if (isTRUE(P$use_gpu) && !P$design && !P$sparse_v && !is.null(P$native)) {
+    u_gpu <- tryCatch(gmf_gpu_top_u_cpp(P$y, P$w, z$eta, P$cfg, 14L), error = function(e) NULL)
+    if (!is.null(u_gpu) && sum(u_gpu * u_gpu) > 1e-20) {
+      if (!nn_u && !(sh_id[1L] == 2L && P$f$link != "log")) {
+        ans <- list(u_gpu)
+        if (nn_v || sh_id[1L] == 1L) ans <- c(ans, list(-u_gpu))
+        return(ans)
+      }
+      return(Filter(function(x) sum(x * x) > 1e-20, list(pmax(u_gpu, 0), pmax(-u_gpu, 0))))
+    }
+  }
   D <- .info(P,z$eta)
   S <- D$score
   if(!any(S!=0))return(list())
@@ -235,9 +295,12 @@
   }
   u <- top_u(B)
   sh_id <- if (is.null(P$shape_id)) c(0L, 0L) else P$shape_id
-  if(!P$nn && !(sh_id[1L] == 2L && P$f$link != "log")){
+  nn_u <- isTRUE(if(!is.null(P$nn_u)) P$nn_u else P$nn)
+  nn_v <- isTRUE(if(!is.null(P$nn_v)) P$nn_v else P$nn)
+  if(!nn_u && !(sh_id[1L] == 2L && P$f$link != "log")){
     ans <- list(u)
-    if (sh_id[1L] == 1L) ans <- c(ans, list(-u, pmax(u, 0), pmax(-u, 0)))
+    if (nn_v || sh_id[1L] == 1L) ans <- c(ans, list(-u))
+    if (sh_id[1L] == 1L) ans <- c(ans, list(pmax(u, 0), pmax(-u, 0)))
     if(P$sparse_v && ncol(B)>12L){
       # Diagonal-screened starting directions for high-dimensional Sparse PCA.
       ec <- colSums(B*B)
@@ -371,8 +434,11 @@
   record(null,"null")
   if(!is.null(init)){
     U <- as.matrix(init$U);V <- as.matrix(init$V)
+    nn_u <- isTRUE(if(!is.null(P$nn_u)) P$nn_u else P$nn)
+    nn_v <- isTRUE(if(!is.null(P$nn_v)) P$nn_v else P$nn)
     stopifnot(nrow(U)==nrow(P$y),nrow(V)==ncol(P$y),ncol(U)==ncol(V),
-         ncol(U)<=cap,all(is.finite(U)),all(is.finite(V)),!P$nn||!ncol(U)||min(U,V)>=0)
+         ncol(U)<=cap,all(is.finite(U)),all(is.finite(V)),
+         (!nn_u||!ncol(U)||min(U)>=0),(!nn_v||!ncol(V)||min(V)>=0))
     z <- .state(P,U,V,if(is.null(init$a))null$a else init$a,parent=null)
     if(!is.finite(z$gic))stop("Supplied factors are outside the link domain.")
   } else if(P$dictionary && !pilot)z <- .dictionary(P,z,cap)

@@ -2,35 +2,44 @@
 % Please edit documentation in R/gmf.R
 \name{predict.autoGMF}
 \alias{predict.autoGMF}
-\title{Reconstruct an in-sample block}
+\title{Reconstruct an in-sample block or project out-of-sample data}
 \usage{
 \method{predict}{autoGMF}(
   object,
   rows = NULL,
   cols = NULL,
-  type = c("response", "link"),
+  type = c("response", "link", "scores"),
   shrink = FALSE,
+  newdata = NULL,
   ...
 )
 }
 \arguments{
 \item{object}{A fitted \code{autoGMF} object.}
 
-\item{rows, cols}{Integer row and column indices. NULL includes all.}
+\item{rows, cols}{Integer row and column indices for in-sample reconstruction.
+\code{NULL} includes all.}
 
-\item{type}{Report fitted means or linear predictors.}
+\item{type}{Report fitted means (\code{"response"}), linear predictors
+(\code{"link"}), or latent factor scores (\code{"scores"}, either in-sample
+or out-of-sample when \code{newdata} is supplied).}
 
 \item{shrink}{If TRUE apply spectral shrinkage within the retained
 subspace for signed dense prediction fits. The fitted count stays fixed.
 General families use a separable approximation to the Fisher metric.}
 
-\item{...}{Reserved for S3 compatibility.}
+\item{newdata}{Optional new observation matrix (\code{n_new x p}, dense or
+sparse \code{dgCMatrix}; \code{NA}s permitted) projected onto frozen
+loadings \code{object$V} via \code{\link{project}}.}
+
+\item{...}{Additional arguments passed to \code{\link{project}} when
+\code{newdata} is supplied.}
 }
 \value{
 A dense numeric matrix.
 }
 \description{
-Reconstruct an in-sample block
+Reconstruct an in-sample block or project out-of-sample data
 }
 \examples{
 # Block prediction and optimal Gavish-Donoho spectral shrinkage denoising

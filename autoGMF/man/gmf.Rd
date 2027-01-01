@@ -24,8 +24,8 @@ gmf(
   null_draws = 0L,
   blocks = NULL,
   permutations = 39L,
-  sweeps = if (ordered) 10L else if (nonnegative && !any(.parse_sparse(sparse))) 12L else
-    6L,
+  sweeps = if (ordered) 10L else if (any(.parse_nonneg(nonnegative)) &&
+    !any(.parse_sparse(sparse))) 12L else 6L,
   cycles = 2L,
   anchors = 3L,
   rounds = 1L,
@@ -43,7 +43,13 @@ gmf(
   weights = NULL,
   simplex = FALSE,
   archetypal = FALSE,
-  shape = "none"
+  shape = "none",
+  upper_bound = Inf,
+  angular = 0,
+  graph_U = NULL,
+  graph_V = NULL,
+  graph_lambda = 0,
+  gpu = FALSE
 )
 }
 \arguments{
@@ -57,7 +63,10 @@ SVD/PCA path, including \code{center = TRUE}, \code{scale = TRUE}, and
 
 \item{family}{A scalar R family or constructor, or \code{\link{gmf_nb}}.}
 
-\item{nonnegative}{Constrain both latent factor matrices to be nonnegative.}
+\item{nonnegative}{Logical scalar or length-2 vector \code{c(nn_u, nn_v)}:
+\code{TRUE} constrains both \code{U} and \code{V} to be nonnegative (NMF),
+\code{FALSE} leaves both signed, and \code{c(FALSE, TRUE)} /
+\code{c(TRUE, FALSE)} fits Semi-NMF with one nonnegative and one signed mode.}
 
 \item{sparse}{Entrywise sparsity specification: \code{FALSE} or \code{"none"}
 for dense factors, \code{TRUE} or \code{"both"} for sparse scores and
@@ -213,6 +222,28 @@ exact \eqn{O(q)} tridiagonal \eqn{\mathrm{LDL}^\top} discrete log-concavity
 (nonnegative on identity/non-log links, or concave on log links so
 \eqn{\exp(u)} is log-concave). Supported on both general and \code{ordered}
 fits.}
+
+\item{upper_bound}{Optional positive box upper bound (scalar or length-2
+\code{c(ub_u, ub_v)}; default \code{Inf}). For nonnegative modes enforces
+\eqn{0 \le f \le \text{ub}}; for signed modes enforces \eqn{|f| \le \text{ub}}.}
+
+\item{angular}{Nonnegative scalar or length-2 vector \code{c(ang_u, ang_v)}
+imposing an angular decorrelation / orthogonality penalty
+\eqn{\frac{\alpha}{2}\sum_{q \neq r}(f_q^\top f_r)^2} (default \code{0}).}
+
+\item{graph_U, graph_V}{Optional \eqn{n \times n} / \eqn{p \times p} sparse
+(\code{Matrix::dgCMatrix}) or dense symmetric adjacency matrix \eqn{W \ge 0}
+or graph Laplacian \eqn{L = D - W} for spatial or gene-network smoothness
+regularisation \eqn{\frac{\lambda}{2}\mathrm{tr}(U^\top L_U U)} /
+\eqn{\frac{\lambda}{2}\mathrm{tr}(V^\top L_V V)}.}
+
+\item{graph_lambda}{Nonnegative scalar or length-2 vector
+\code{c(lam_u, lam_v)} controlling graph-Laplacian smoothness strength
+(default \code{0}).}
+
+\item{gpu}{Logical or \code{"auto"}: optional zero-dependency cross-platform
+OpenCL GPU acceleration (default \code{FALSE}; see \code{\link{gpu_support}}
+for Windows/Linux/macOS prerequisites and automatic CPU fallback).}
 }
 \value{
 An object of class \code{autoGMF}. Components include count
