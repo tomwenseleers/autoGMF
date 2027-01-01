@@ -425,3 +425,59 @@ Single-matrix Poisson thinning & \code{confirm\_thinning()} & Confirmed terms & 
 \end{table}
 
 Table~\ref{tab:glrm_harm} summarises these benchmarks: Student-$t$ matrix completion cuts missing-entry RMSE by \textbf{13.1$\times$} relative to Gaussian GMF under $8\%$ gross spikes ($0.159$ vs.\ $2.08$), ZINB recovers the true $40\%$ technical dropout rate accurately ($\widehat{\bar\pi}_0 = 0.39$) alongside held-out expression structure ($r = 0.8744$), mixed-type GLRM achieves $0.9764$ canonical correlation with the true 2-D latent space across five data modalities with missing entries, and simplex NMF satisfies exact row-stochasticity to machine precision ($2.2 \times 10^{-16}$).
+
+
+\subsection{Complex-Valued Modalities: Undersampled MRI, Unphased NMR, and Bioacoustic Bat Separation}\label{sec:app_complex}
+
+To validate native complex factorisation across imaging, spectroscopy, and bioacoustics, we benchmarked \pkg\ on three domain applications against real-valued competitors (Table~\ref{tab:complex_gmf}, Figure~\ref{fig:complex_gmf}):
+\begin{enumerate}
+  \item \textbf{Undersampled complex MRI $k$-space completion ($128\times 128$, $54\%$ missing phase-encode lines):} On a complex Shepp--Logan-inspired brain phantom carrying realistic spatial $B_0$ phase curvature and variable-density $k$-space undersampling \citep{lustig2007sparse}, CV-free \textbf{\pkg\ Complex Stagewise EM-SVD} ($\widehat k = 4$, $1.05$\,s) achieves \textbf{44.81\,dB PSNR} ($k$-space NRMSE $= \mathbf{0.0282}$, phase $r = 0.9994$), outperforming zero-filled IFFT ($39.36$\,dB), oracle-rank \code{softImpute} on split $\operatorname{Re}/\operatorname{Im}$ matrices ($39.45$\,dB, $+5.36$\,dB / $1.85\times$ lower $k$-space error), and separate real-split \pkg\ ($44.00$\,dB, NRMSE $0.0325$).
+  \item \textbf{Raw unphased complex NMR FID metabolomics ($256 \times 40$, 4 metabolites with unknown phase shifts):} Combining complex frequency-domain spectra with nonnegative real sample concentrations (\code{nonnegative = c(FALSE, TRUE)}), \pkg\ automatically recovers the exact component count $\widehat k = 4/4$ in $0.08$\,s with metabolite concentration correlation \textbf{$r = 0.950$} (NRMSE $0.0266$; \textbf{4/4 confirmed} by split-sample complex \code{validate\_terms()}), dramatically outperforming magnitude-only \code{RcppML} NMF on $|Y|$ ($r = 0.636$, destroyed by destructive complex phase interference) and unphased real-part Semi-NMF ($r = 0.934$).
+  \item \textbf{Bioacoustic source separation of four overlapping European bat species ($f_s = 250$\,kHz, 4-microphone ultrasonic array):} We synthesised dense simultaneous echolocation mixtures of \emph{Nyctalus noctula} ($\sim 20$\,kHz qCF), \emph{Pipistrellus pipistrellus} ($45$\,kHz FM--qCF), \emph{Myotis daubentonii} ($86\to 34$\,kHz steep hyperbolic FM), and \emph{Rhinolophus ferrumequinum} ($82.5$\,kHz long CF--FM) recorded across a 4-microphone directional ultrasonic wildlife array, evaluating separated waveforms with exact optimal-permutation BSS-Eval metrics (SDR, SIR, SAR; \citealp{vincent2006performance}). Single-channel \code{complex\_nmf(loss = "kl")} matches \code{NNLM} KL-NMF on SAR ($2.89$\,dB) at faster runtime ($0.56$\,s vs.\ $0.78$\,s), while \textbf{4-microphone Multichannel Complex Spatial--Spectral IS-NMF (\code{complex\_nmf(S\_arr)})} exploits inter-microphone phase steering and isotropic sensor-noise modelling to lead \emph{every} metric: \textbf{Mean SDR $= +4.30$\,dB} (more than doubling the best competitor \code{NNLM} at $+2.14$\,dB, $+3.69$\,dB over 4-mic \code{rTensor} CP, $+5.30$\,dB over \code{RcppML}, and $+10.59$\,dB over 4-mic \code{fastICA}), \textbf{Mean SIR $= +21.37$\,dB}, and \textbf{Mean SAR $= +12.65$\,dB} (reaching $+23.68$\,dB SDR / $+45.42$\,dB SIR on \emph{N.\ noctula} and $+17.20$\,dB SDR / $+53.58$\,dB SIR on \emph{P.\ pipistrellus}).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Native complex-valued benchmarks in \pkg: undersampled complex MRI $k$-space completion ($128\times 128$, 54\% missing), raw unphased complex NMR FID ($256\times 40$, 4 metabolites), and 4-species European bat echolocation separation ($f_s = 250$\,kHz, 4-mic array, BSS-Eval dB).}
+\label{tab:complex_gmf}
+\scriptsize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}llrrrr@{}}
+\toprule
+\multicolumn{6}{@{}l}{\textbf{A.\;Complex MRI $k$-Space Completion ($128\times 128$, 54\% missing phase-encode lines)}} \\
+\midrule
+Method & Selected $\widehat k$ & $k$-Space NRMSE & Image PSNR (dB) & Phase $r$ & Time (s) \\
+\midrule
+Zero-filled IFFT & --- & 0.0540 & 39.36 & 0.9985 & 0.00 \\
+\code{softImpute} (Re/Im split, oracle $k=6$) & 6 & 0.0521 & 39.45 & 0.9981 & 0.01 \\
+\pkg\ real-split (Re/Im separate) & 5/6 & 0.0325 & 44.00 & 0.9992 & 0.35 \\
+\textbf{\pkg\ Complex EM-SVD (CV-free)} & \textbf{4} & \textbf{0.0282} & \textbf{44.81} & \textbf{0.9994} & 1.05 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{B.\;Raw Unphased Complex NMR FID ($256\times 40$, 4 metabolites with unknown phase)}} \\
+\midrule
+Method & Selected $\widehat k$ & Conc.\ Corr.\ $r$ & Recon.\ NRMSE & Confirmed & Time (s) \\
+\midrule
+\code{RcppML} NMF on $|Y|$ (oracle $k=4$) & 4 & 0.636 & --- & --- & 0.01 \\
+\pkg\ $\operatorname{Re}(Y)$ Semi-NMF (unphased) & 4 & 0.934 & --- & --- & 0.11 \\
+\textbf{\pkg\ Complex Mixed-Mode (CV-free)} & \textbf{4 / 4} & \textbf{0.950} & \textbf{0.0266} & \textbf{4 / 4} & 0.08 \\
+\midrule
+\multicolumn{6}{@{}l}{\textbf{C.\;4-Species European Bat Echolocation Call Separation (250\,kHz, 4-Mic Ultrasonic Array)}} \\
+\midrule
+Method & Mean SDR (dB) & Mean SIR (dB) & Mean SAR (dB) & Peak Species SDR & Time (s) \\
+\midrule
+\code{fastICA} (4-mic time-domain) & $-6.29$ & 0.82 & $-1.84$ & --- & 0.18 \\
+\code{RcppML} NMF (mono $|$STFT$|$) & $-1.00$ & 7.33 & 2.22 & 4.02 & 0.11 \\
+\code{rTensor} CP (4-mic $|$STFT$|$) & 0.61 & 8.89 & 3.16 & --- & 2.10 \\
+\code{NNLM} KL-NMF (mono $|$STFT$|$) & 2.14 & 21.10 & 2.89 & --- & 0.78 \\
+\pkg\ Complex KL-NMF (mono, SPA) & 1.76 & 11.00 & 2.89 & 7.10 (\emph{R.\ ferr.}) & 0.62 \\
+\textbf{\pkg\ Multichannel Complex IS-NMF (4-mic)} & \textbf{+4.30} & \textbf{+21.37} & \textbf{+12.65} & \textbf{+23.68} (\emph{N.\ noct.}) & 3.33 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \fig[0.98]{fig_complex_gmf.png}
+  \caption{Native complex-valued factorisation in \pkg. Top row (A--D): $128\times 128$ complex MRI $k$-space completion at 54\% undersampling---\pkg\ Complex EM-SVD ($44.8$\,dB) removes the aliasing stripes visible in zero-filled IFFT ($39.4$\,dB) and \code{softImpute} ($39.5$\,dB). Bottom row (E--H): overlapping 4-species European bat echolocation mixture ($250$\,kHz) separated by 4-microphone \code{complex\_nmf()} into clean species spectrograms (F--G), outperforming \code{fastICA}, \code{RcppML}, \code{rTensor}, and \code{NNLM} across BSS-Eval SDR, SIR, and SAR (H).}
+  \label{fig:complex_gmf}
+\end{figure}

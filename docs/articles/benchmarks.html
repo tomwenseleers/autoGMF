@@ -58,14 +58,14 @@
   <main id="main" class="col-md-9"><div class="page-header">
 
       <h1>Empirical Benchmarks: Rank Recovery, Estimation Risk, and Computational Scaling</h1>
-
-
+            
+      
       <small class="dont-index">Source: <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF/vignettes/articles/benchmarks.Rmd" class="external-link"><code>vignettes/articles/benchmarks.Rmd</code></a></small>
       <div class="d-none name"><code>benchmarks.Rmd</code></div>
     </div>
 
-
-
+    
+    
 <p>How accurately does <code>autoGMF</code> predict withheld genotypes
 in <a href="#human-genomes">1000 Genomes Phase 3 and the Human Genome
 Diversity Project</a>? We also examine gene expression, single-cell
@@ -1971,6 +1971,229 @@ standardised <span class="math inline">R^2 = \mathbf{0.702}</span>
 <code>0.936</code>), enabling full-sample Revell GLS phylogenetic PCA
 across all 112 species and 10 traits without listwise deletion.</li>
 </ul>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="native-complex-valued-modalities-mri-unphased-nmr-bat-echolocation-separation">Native Complex-Valued Modalities: MRI, Unphased NMR &amp; Bat
+Echolocation Separation<a class="anchor" aria-label="anchor" href="#native-complex-valued-modalities-mri-unphased-nmr-bat-echolocation-separation"></a>
+</h2>
+<p><code><a href="../reference/gmf.html">autoGMF::gmf()</a></code> natively supports dense R
+<code>complex</code> matrices and zero-densification sparse complex
+containers (<code>complex_sparse(re, im)</code> via matrix-free <span class="math inline">2n \times 2p</span> Hermitian
+<code><a href="https://rdrr.io/pkg/RSpectra/man/svds.html" class="external-link">RSpectra::svds</a></code>) using circularly symmetric complex Gaussian
+deviance, <span class="math inline">\beta = 2</span> complex
+Ginibre/Wishart thresholds, Complex Stagewise EM-SVD <code>NA</code>
+completion, mixed real/nonnegative/shape modes, modulus <span class="math inline">\ell_0</span> sparsity, Complex Student-<span class="math inline">t</span>/Huber IRLS, and exact split-sample complex
+<code><a href="../reference/validate_terms.html">validate_terms()</a></code>. For audio/bioacoustic STFT mixtures
+(<code><a href="../reference/stft_matrix.html">stft_matrix()</a></code> / <code><a href="../reference/stft_matrix.html">istft_signal()</a></code>),
+<code><a href="../reference/complex_nmf.html">complex_nmf()</a></code> implements compiled OpenMP Complex
+Generalised KL, Complex Itakura–Saito, Kameoka phase-aware Euclidean MM,
+and exact Duong–Vincent–Gribonval / Ozerov–Févotte <strong>Multichannel
+Complex Spatial–Spectral IS-NMF</strong> (<span class="math inline">M</span>-microphone arrays).</p>
+<div class="float">
+<img src="../reference/figures/fig_complex_gmf.png" alt="Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation"><div class="figcaption">Complex MRI k-Space Completion and 4-Species
+European Bat Echolocation Separation</div>
+</div>
+<div class="section level3">
+<h3 id="undersampled-complex-mri-k-space-completion-128-times-128-54-missing-phase-encode-lines">Undersampled Complex MRI <span class="math inline">k</span>-Space
+Completion (<span class="math inline">128 \times 128</span>, 54% Missing
+Phase-Encode Lines)<a class="anchor" aria-label="anchor" href="#undersampled-complex-mri-k-space-completion-128-times-128-54-missing-phase-encode-lines"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="13%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+</colgroup>
+<thead><tr class="header">
+<th>Method</th>
+<th align="right">Selected <span class="math inline">\widehat
+k</span>
+</th>
+<th align="right">
+<span class="math inline">k</span>-Space NRMSE</th>
+<th align="right">Image PSNR (dB)</th>
+<th align="right">Phase <span class="math inline">r</span>
+</th>
+<th align="right">Time (s)</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>Zero-filled IFFT</td>
+<td align="right">—</td>
+<td align="right">0.0540</td>
+<td align="right">39.36</td>
+<td align="right">0.9985</td>
+<td align="right">0.00</td>
+</tr>
+<tr class="even">
+<td>
+<code>softImpute</code> (Re/Im split, oracle <span class="math inline">k=6</span>)</td>
+<td align="right">6</td>
+<td align="right">0.0521</td>
+<td align="right">39.45</td>
+<td align="right">0.9981</td>
+<td align="right">0.01</td>
+</tr>
+<tr class="odd">
+<td>
+<code>autoGMF</code> real-split (Re/Im separate)</td>
+<td align="right">5/6</td>
+<td align="right">0.0325</td>
+<td align="right">44.00</td>
+<td align="right">0.9992</td>
+<td align="right">0.35</td>
+</tr>
+<tr class="even">
+<td><strong><code>autoGMF</code> Complex EM-SVD (CV-free)</strong></td>
+<td align="right"><strong>4</strong></td>
+<td align="right"><strong>0.0282</strong></td>
+<td align="right"><strong>44.81</strong></td>
+<td align="right"><strong>0.9994</strong></td>
+<td align="right">1.05</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="raw-unphased-complex-nmr-fid-256-times-40-4-metabolites-with-unknown-phase">Raw Unphased Complex NMR FID (<span class="math inline">256 \times
+40</span>, 4 Metabolites with Unknown Phase)<a class="anchor" aria-label="anchor" href="#raw-unphased-complex-nmr-fid-256-times-40-4-metabolites-with-unknown-phase"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="13%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+<col width="17%">
+</colgroup>
+<thead><tr class="header">
+<th>Method</th>
+<th align="right">Selected <span class="math inline">\widehat
+k</span>
+</th>
+<th align="right">Conc. Corr. <span class="math inline">r</span>
+</th>
+<th align="right">Recon. NRMSE</th>
+<th align="right">Confirmed</th>
+<th align="right">Time (s)</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>RcppML</code> NMF on <span class="math inline">|Y|</span>
+(oracle <span class="math inline">k=4</span>)</td>
+<td align="right">4</td>
+<td align="right">0.636</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">0.01</td>
+</tr>
+<tr class="even">
+<td>
+<code>autoGMF</code> <span class="math inline">\operatorname{Re}(Y)</span> Semi-NMF (unphased)</td>
+<td align="right">4</td>
+<td align="right">0.934</td>
+<td align="right">—</td>
+<td align="right">—</td>
+<td align="right">0.11</td>
+</tr>
+<tr class="odd">
+<td><strong><code>autoGMF</code> Complex Mixed-Mode
+(CV-free)</strong></td>
+<td align="right"><strong>4 / 4</strong></td>
+<td align="right"><strong>0.950</strong></td>
+<td align="right"><strong>0.0266</strong></td>
+<td align="right"><strong>4 / 4</strong></td>
+<td align="right">0.08</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="section level3">
+<h3 id="species-european-bat-echolocation-call-separation-250-khz-4-mic-ultrasonic-array">4-Species European Bat Echolocation Call Separation (250 kHz, 4-Mic
+Ultrasonic Array)<a class="anchor" aria-label="anchor" href="#species-european-bat-echolocation-call-separation-250-khz-4-mic-ultrasonic-array"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="13%">
+<col width="18%">
+<col width="18%">
+<col width="18%">
+<col width="13%">
+<col width="18%">
+</colgroup>
+<thead><tr class="header">
+<th>Method</th>
+<th align="right">Mean SDR (dB)</th>
+<th align="right">Mean SIR (dB)</th>
+<th align="right">Mean SAR (dB)</th>
+<th>Peak Species SDR</th>
+<th align="right">Time (s)</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>
+<code>fastICA</code> (4-mic time-domain)</td>
+<td align="right">−6.29</td>
+<td align="right">0.82</td>
+<td align="right">−1.84</td>
+<td>—</td>
+<td align="right">0.18</td>
+</tr>
+<tr class="even">
+<td>
+<code>RcppML</code> NMF (mono <span class="math inline">|\text{STFT}|</span>)</td>
+<td align="right">−1.00</td>
+<td align="right">7.33</td>
+<td align="right">2.22</td>
+<td>4.02</td>
+<td align="right">0.11</td>
+</tr>
+<tr class="odd">
+<td>
+<code>rTensor</code> CP (4-mic <span class="math inline">|\text{STFT}|</span>)</td>
+<td align="right">0.61</td>
+<td align="right">8.89</td>
+<td align="right">3.16</td>
+<td>—</td>
+<td align="right">2.10</td>
+</tr>
+<tr class="even">
+<td>
+<code>NNLM</code> KL-NMF (mono <span class="math inline">|\text{STFT}|</span>)</td>
+<td align="right">2.14</td>
+<td align="right">21.10</td>
+<td align="right">2.89</td>
+<td>—</td>
+<td align="right">0.78</td>
+</tr>
+<tr class="odd">
+<td>
+<code>autoGMF</code> Complex KL-NMF (mono, SPA)</td>
+<td align="right">1.76</td>
+<td align="right">11.00</td>
+<td align="right">2.89</td>
+<td>7.10 (<em>R. ferr.</em>)</td>
+<td align="right">0.62</td>
+</tr>
+<tr class="even">
+<td><strong><code>autoGMF</code> Multichannel Complex IS-NMF
+(4-mic)</strong></td>
+<td align="right"><strong>+4.30</strong></td>
+<td align="right"><strong>+21.37</strong></td>
+<td align="right"><strong>+12.65</strong></td>
+<td>
+<strong>+23.68</strong> (<em>N. noct.</em>)</td>
+<td align="right">3.33</td>
+</tr>
+</tbody>
+</table>
+</div>
 </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside>

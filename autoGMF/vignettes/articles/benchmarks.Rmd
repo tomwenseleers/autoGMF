@@ -391,3 +391,40 @@ We benchmarked native `NA` matrix completion across four biological domains ([`b
 * **Multi-omics completion (5-fold CV):** On `breast.TCGA` ($150 \times 526$, 20% MCAR), `autoGMF` reached held-out $R^2 = \mathbf{0.393}$ (`support`, $\widehat k = 14.4$) and `0.389` (`prediction`, shrunk, $\widehat k = 12.0$) vs. `0.200` for fixed 2-PC. On `nutrimouse` whole-lipidomics block imputation, `autoGMF` (`prediction`, shrunk, $\widehat k = 5.0$) more than doubled fixed 2-PC (`0.288` vs. `0.136`). On TCGA whole-proteomics block imputation, Stagewise EM-SVD stayed strictly positive (`0.077`) with the highest median per-protein correlation (`0.335` vs. `0.273`).
 * **Simulated diploid SNP genotype imputation ($240 \times 300$, 4-population admixture, $k_0 = 3$):** Binomial-logit `autoGMF` (`trials = 2`) achieved **100% exact ancestry rank** up to 40% missing genotypes, outperforming Gaussian GMF and allele-frequency mean on allele probability $R^2$ (`0.943 / 0.937 / 0.911`), hard-called 0/1/2 genotype accuracy (`61.3% / 61.2% / 60.5%` vs. `60.1%` Gaussian / `47.4%` mean), and held-out binomial log-likelihood (`-0.784` vs. `-0.819`).
 * **Evolutionary comparative traits (`ape::carnivora`, $112 \times 10$, 23.8% natural NAs):** 5-fold imputation achieved standardised $R^2 = \mathbf{0.702}$ (log-scale $R^2 = 0.945$, RMSE `0.439`) vs. taxonomic family mean (`0.339`, RMSE `0.936`), enabling full-sample Revell GLS phylogenetic PCA across all 112 species and 10 traits without listwise deletion.
+
+
+---
+
+## Native Complex-Valued Modalities: MRI, Unphased NMR & Bat Echolocation Separation
+
+`autoGMF::gmf()` natively supports dense R `complex` matrices and zero-densification sparse complex containers (`complex_sparse(re, im)` via matrix-free $2n \times 2p$ Hermitian `RSpectra::svds`) using circularly symmetric complex Gaussian deviance, $\beta = 2$ complex Ginibre/Wishart thresholds, Complex Stagewise EM-SVD `NA` completion, mixed real/nonnegative/shape modes, modulus $\ell_0$ sparsity, Complex Student-$t$/Huber IRLS, and exact split-sample complex `validate_terms()`. For audio/bioacoustic STFT mixtures (`stft_matrix()` / `istft_signal()`), `complex_nmf()` implements compiled OpenMP Complex Generalised KL, Complex Itakura–Saito, Kameoka phase-aware Euclidean MM, and exact Duong–Vincent–Gribonval / Ozerov–Févotte **Multichannel Complex Spatial–Spectral IS-NMF** ($M$-microphone arrays).
+
+![Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation](../reference/figures/fig_complex_gmf.png)
+
+### Undersampled Complex MRI $k$-Space Completion ($128 \times 128$, 54% Missing Phase-Encode Lines)
+
+| Method | Selected $\widehat k$ | $k$-Space NRMSE | Image PSNR (dB) | Phase $r$ | Time (s) |
+|---|---:|---:|---:|---:|---:|
+| Zero-filled IFFT | — | 0.0540 | 39.36 | 0.9985 | 0.00 |
+| `softImpute` (Re/Im split, oracle $k=6$) | 6 | 0.0521 | 39.45 | 0.9981 | 0.01 |
+| `autoGMF` real-split (Re/Im separate) | 5/6 | 0.0325 | 44.00 | 0.9992 | 0.35 |
+| **`autoGMF` Complex EM-SVD (CV-free)** | **4** | **0.0282** | **44.81** | **0.9994** | 1.05 |
+
+### Raw Unphased Complex NMR FID ($256 \times 40$, 4 Metabolites with Unknown Phase)
+
+| Method | Selected $\widehat k$ | Conc. Corr. $r$ | Recon. NRMSE | Confirmed | Time (s) |
+|---|---:|---:|---:|---:|---:|
+| `RcppML` NMF on $|Y|$ (oracle $k=4$) | 4 | 0.636 | — | — | 0.01 |
+| `autoGMF` $\operatorname{Re}(Y)$ Semi-NMF (unphased) | 4 | 0.934 | — | — | 0.11 |
+| **`autoGMF` Complex Mixed-Mode (CV-free)** | **4 / 4** | **0.950** | **0.0266** | **4 / 4** | 0.08 |
+
+### 4-Species European Bat Echolocation Call Separation (250 kHz, 4-Mic Ultrasonic Array)
+
+| Method | Mean SDR (dB) | Mean SIR (dB) | Mean SAR (dB) | Peak Species SDR | Time (s) |
+|---|---:|---:|---:|---|---:|
+| `fastICA` (4-mic time-domain) | −6.29 | 0.82 | −1.84 | — | 0.18 |
+| `RcppML` NMF (mono $|\text{STFT}|$) | −1.00 | 7.33 | 2.22 | 4.02 | 0.11 |
+| `rTensor` CP (4-mic $|\text{STFT}|$) | 0.61 | 8.89 | 3.16 | — | 2.10 |
+| `NNLM` KL-NMF (mono $|\text{STFT}|$) | 2.14 | 21.10 | 2.89 | — | 0.78 |
+| `autoGMF` Complex KL-NMF (mono, SPA) | 1.76 | 11.00 | 2.89 | 7.10 (*R. ferr.*) | 0.62 |
+| **`autoGMF` Multichannel Complex IS-NMF (4-mic)** | **+4.30** | **+21.37** | **+12.65** | **+23.68** (*N. noct.*) | 3.33 |

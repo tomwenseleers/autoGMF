@@ -20,6 +20,7 @@ PCA, sparse PCA, biclustering, GLM-PCA, compositional microbiome ordination, Bre
 | **6. Native Matrix Completion (`NA`)** | Stagewise regularised EM-SVD (Gaussian) & masked Fisher scoring across EDF/NMF/sparse/ordered | `gmf(Y_with_NA, ...)` | Multi-omics block imputation, missing traits, SNP imputation |
 | **7. Ordered & Shape-Constrained Mixtures** | Localised peak deconvolution ($K > p$) across 8 native EDFs + per-mode exact $O(n)$ unimodal & $O(q)$ log-concave shape constraints (`shape`) | `gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE, shape = c("logconcave", "none"))` | 10,000-scan GC/MS & LC/MS chemometrics, smooth unimodal time series |
 | **8. Extended GLRMs & Harmonised Families** | ZIP/ZINB scRNA-seq (`gmf_zinb()`), overdispersed DM microbiome (`gmf_dm()`), Student-$t$ (`gmf_student_t()`), Tobit LOD (`gmf_tobit()`), ordinal (`gmf_ordinal()`), mixed-type `data.frame`/`list`, entrywise `weights`, `simplex`/`archetypal` NMF, direct 10x `.mtx`/`.mtx.gz`/`.h5`/`.h5ad` I/O (`read_10x()`) | `gmf("filtered_feature_bc_matrix.h5", gmf_nb())` / `gmf(df, family = list(...))` | scRNA-seq dropout, 10x Genomics atlases, clinical mixed tables, metabolomics LOD |
+| **9. Native Complex Matrices & Audio Source Separation** | Dense `complex` matrices & zero-densification `complex_sparse()`, $\beta=2$ complex Ginibre calibration, Complex EM-SVD `NA` completion, mixed real/shape/sparse complex modes, Complex Student-$t$, complex universal inference, COLA `stft_matrix()`/`istft_signal()`, and Mono/Multichannel Complex NMF (`complex_nmf()`) | `gmf(Y_complex)` / `complex_nmf(stft_4mic)` | Undersampled MRI $k$-space, raw unphased NMR FID, bioacoustic bat & speech separation |
 
 Choose `ic = "prediction"` (default) to minimise mean-matrix reconstruction error (exact Gavish–Donoho equivalence on Gaussian SVD, paired with `predict(fit, shrink = TRUE)`), or `ic = "support"` to detect latent components and sparse supports above noise (with analytic Gordon or finite-sample bidiagonal Wishart calibration via `null_draws`).
 
@@ -135,7 +136,35 @@ fit_ord_lc <- gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE,
 
 ---
 
-## Showcase 4: Extended GLRM Modalities & Single-Matrix Confirmation
+## Showcase 4: Native Complex-Valued Matrices & Multichannel Bioacoustic Source Separation
+
+`gmf()` natively accepts dense R `complex` matrices and zero-densification `complex_sparse(re, im)` containers (matrix-free $2n \times 2p$ Hermitian `RSpectra::svds`) using circularly symmetric complex Gaussian deviance, $\beta = 2$ complex Ginibre/Wishart thresholds, Complex Stagewise EM-SVD `NA` completion, mixed real/nonnegative/shape modes, modulus $\ell_0$ sparsity, Complex Student-$t$/Huber IRLS, and exact split-sample complex `validate_terms()`. For audio/bioacoustic STFT mixtures (`stft_matrix()` / `istft_signal()`), `complex_nmf()` implements compiled OpenMP Complex Generalised KL, Complex Itakura–Saito, Kameoka phase-aware Euclidean MM, and exact Duong–Vincent–Gribonval / Ozerov–Févotte **Multichannel Complex Spatial–Spectral IS-NMF** ($M$-microphone arrays):
+
+* **Undersampled complex MRI $k$-space completion (`128×128`, 54% missing):** CV-free **`autoGMF` Complex EM-SVD** achieves **`44.81 dB` PSNR** (`NRMSE = 0.0282`, phase $r = 0.9994$ in `1.05 s`), beating zero-filled IFFT (`39.36 dB`) and oracle-rank `softImpute` Re/Im split (`39.45 dB`, **+5.36 dB / 1.85× lower error**).
+* **Raw unphased complex NMR FID (`256×40`, 4 metabolites):** Mixed-mode `nonnegative = c(FALSE, TRUE)` recovers exact `k = 4/4` (`4/4` confirmed by complex `validate_terms()`) with concentration correlation **`r = 0.950`** (`0.08 s`), vs. `0.636` for magnitude-only `RcppML` NMF on $|Y|$.
+* **4-Species European Bat Echolocation Separation ($250\text{ kHz}$, 4-mic ultrasonic array):** Separating overlapping calls of *Nyctalus noctula*, *Pipistrellus pipistrellus*, *Myotis daubentonii*, and *Rhinolophus ferrumequinum*, **4-mic `complex_nmf()`** leads every BSS-Eval metric: **Mean SDR = `+4.30 dB`**, **SIR = `+21.37 dB`**, **SAR = `+12.65 dB`** (more than doubling `NNLM` KL-NMF `+2.14 dB`, `rTensor` `+0.61 dB`, `RcppML` `-1.00 dB`, and `fastICA` `-6.29 dB`, reaching `+23.68 dB` SDR on *N. noctula* and `+17.20 dB` on *P. pipistrellus*).
+
+![Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation](man/figures/fig_complex_gmf.png)
+
+```r
+library(autoGMF)
+
+# (A) Native complex MRI k-space completion (CV-free Complex Stagewise EM-SVD)
+fit_mri <- gmf(Y_kspace_with_na, ic = "prediction")
+
+# (B) Raw unphased complex NMR FID (complex spectra + nonnegative real concentrations)
+fit_nmr <- gmf(Y_nmr_complex, nonnegative = c(FALSE, TRUE))
+
+# (C) 4-microphone bat echolocation separation via Multichannel Complex IS-NMF
+S_arr <- array(0 + 0i, dim = c(257L, n_frames, 4L))
+for (m in 1:4) S_arr[, , m] <- stft_matrix(mic_wav[[m]], n_fft = 512L, hop = 128L)
+sep <- complex_nmf(S_arr, k = 4L, ncores = 8L)
+bat1_wav <- istft_signal(sep$sources[[1L]], hop = 128L)
+```
+
+---
+
+## Showcase 5: Extended GLRM Modalities & Single-Matrix Confirmation
 
 Beyond classical exponential-family GMF, `autoGMF` natively covers the remaining Generalised Low-Rank Model (GLRM) modalities and single-matrix confirmatory inference:
 * **Zero-inflated scRNA-seq (`gmf_zinb()`, `gmf_zip()`):** Recovers true 40% technical dropout (`mean_pi0 = 0.39`) and held-out expression structure (`r = 0.8744`) in `0.28 s`.

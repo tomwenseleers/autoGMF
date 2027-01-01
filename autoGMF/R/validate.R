@@ -109,6 +109,11 @@ validate_terms <- function(object, y, trials = object$trials, alpha = .05, weigh
                            control = c("FWER", "FDR"), null = "auto",
                            null_loglik = NULL, nuisance = NULL, offset = NULL) {
     if (!inherits(object, "autoGMF")) stop("Supply a gmf fit.")
+    control <- match.arg(control)
+    if (isTRUE(object$is_complex) || is.complex(y)) {
+        return(.validate_complex_gmf(object, y = as.matrix(y), alpha = alpha,
+                                     control = control, weights = weights, null = null))
+    }
     dims <- c(nrow(object$U), nrow(object$V))
     if (length(dim(y)) != 2L) stop("Supply a validation matrix.")
     y <- as.matrix(y)

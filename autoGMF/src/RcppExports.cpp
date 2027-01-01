@@ -10,6 +10,83 @@ Rcpp::Rostream<true>&  Rcpp::Rcout = Rcpp::Rcpp_cout_get();
 Rcpp::Rostream<false>& Rcpp::Rcerr = Rcpp::Rcpp_cerr_get();
 #endif
 
+// complex_coordinate_sweep_cpp
+List complex_coordinate_sweep_cpp(NumericMatrix Y_re, NumericMatrix Y_im, NumericMatrix W, NumericMatrix U_re0, NumericMatrix U_im0, NumericMatrix V_re0, NumericMatrix V_im0, double phi, NumericVector prices, LogicalVector nn_mode, IntegerVector shape_mode, int cycles, int ncores);
+RcppExport SEXP _autoGMF_complex_coordinate_sweep_cpp(SEXP Y_reSEXP, SEXP Y_imSEXP, SEXP WSEXP, SEXP U_re0SEXP, SEXP U_im0SEXP, SEXP V_re0SEXP, SEXP V_im0SEXP, SEXP phiSEXP, SEXP pricesSEXP, SEXP nn_modeSEXP, SEXP shape_modeSEXP, SEXP cyclesSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y_re(Y_reSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y_im(Y_imSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type W(WSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type U_re0(U_re0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type U_im0(U_im0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type V_re0(V_re0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type V_im0(V_im0SEXP);
+    Rcpp::traits::input_parameter< double >::type phi(phiSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type prices(pricesSEXP);
+    Rcpp::traits::input_parameter< LogicalVector >::type nn_mode(nn_modeSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type shape_mode(shape_modeSEXP);
+    Rcpp::traits::input_parameter< int >::type cycles(cyclesSEXP);
+    Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(complex_coordinate_sweep_cpp(Y_re, Y_im, W, U_re0, U_im0, V_re0, V_im0, phi, prices, nn_mode, shape_mode, cycles, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
+// complex_nmf_mm_cpp
+List complex_nmf_mm_cpp(NumericMatrix Y_re, NumericMatrix Y_im, NumericMatrix W0, NumericMatrix H0, int loss_type, double l1_h, double l2_w, int max_iter, double tol, bool return_sources, int ncores);
+RcppExport SEXP _autoGMF_complex_nmf_mm_cpp(SEXP Y_reSEXP, SEXP Y_imSEXP, SEXP W0SEXP, SEXP H0SEXP, SEXP loss_typeSEXP, SEXP l1_hSEXP, SEXP l2_wSEXP, SEXP max_iterSEXP, SEXP tolSEXP, SEXP return_sourcesSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y_re(Y_reSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type Y_im(Y_imSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type W0(W0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H0(H0SEXP);
+    Rcpp::traits::input_parameter< int >::type loss_type(loss_typeSEXP);
+    Rcpp::traits::input_parameter< double >::type l1_h(l1_hSEXP);
+    Rcpp::traits::input_parameter< double >::type l2_w(l2_wSEXP);
+    Rcpp::traits::input_parameter< int >::type max_iter(max_iterSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< bool >::type return_sources(return_sourcesSEXP);
+    Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(complex_nmf_mm_cpp(Y_re, Y_im, W0, H0, loss_type, l1_h, l2_w, max_iter, tol, return_sources, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
+// complex_mnmf_em_cpp
+List complex_mnmf_em_cpp(NumericVector Y_re_arr, NumericVector Y_im_arr, IntegerVector dims_in, NumericMatrix W0, NumericMatrix H0, int max_iter, double tol, int ncores);
+RcppExport SEXP _autoGMF_complex_mnmf_em_cpp(SEXP Y_re_arrSEXP, SEXP Y_im_arrSEXP, SEXP dims_inSEXP, SEXP W0SEXP, SEXP H0SEXP, SEXP max_iterSEXP, SEXP tolSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type Y_re_arr(Y_re_arrSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type Y_im_arr(Y_im_arrSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type dims_in(dims_inSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type W0(W0SEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type H0(H0SEXP);
+    Rcpp::traits::input_parameter< int >::type max_iter(max_iterSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(complex_mnmf_em_cpp(Y_re_arr, Y_im_arr, dims_in, W0, H0, max_iter, tol, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
+// complex_white_edges_cpp
+NumericVector complex_white_edges_cpp(int n, int p, int draws, int seed, int ncores);
+RcppExport SEXP _autoGMF_complex_white_edges_cpp(SEXP nSEXP, SEXP pSEXP, SEXP drawsSEXP, SEXP seedSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< int >::type n(nSEXP);
+    Rcpp::traits::input_parameter< int >::type p(pSEXP);
+    Rcpp::traits::input_parameter< int >::type draws(drawsSEXP);
+    Rcpp::traits::input_parameter< int >::type seed(seedSEXP);
+    Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(complex_white_edges_cpp(n, p, draws, seed, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
 // coordinate_sweep
 Rcpp::List coordinate_sweep(Rcpp::NumericMatrix y, Rcpp::NumericMatrix w, Rcpp::NumericMatrix eta0, Rcpp::NumericMatrix U0, Rcpp::NumericMatrix V0, Rcpp::NumericVector cfg, Rcpp::NumericVector prices, bool positive, int cycles, int side, int ncores, Rcpp::Nullable<Rcpp::IntegerVector> shape_in, Rcpp::Nullable<Rcpp::LogicalVector> nn_mode_in, Rcpp::Nullable<Rcpp::NumericVector> ub_in, Rcpp::Nullable<Rcpp::NumericVector> ang_in, Rcpp::Nullable<Rcpp::IntegerVector> lu_p_in, Rcpp::Nullable<Rcpp::IntegerVector> lu_i_in, Rcpp::Nullable<Rcpp::NumericVector> lu_x_in, Rcpp::Nullable<Rcpp::IntegerVector> lv_p_in, Rcpp::Nullable<Rcpp::IntegerVector> lv_i_in, Rcpp::Nullable<Rcpp::NumericVector> lv_x_in, Rcpp::Nullable<Rcpp::NumericVector> graph_lam_in);
 RcppExport SEXP _autoGMF_coordinate_sweep(SEXP ySEXP, SEXP wSEXP, SEXP eta0SEXP, SEXP U0SEXP, SEXP V0SEXP, SEXP cfgSEXP, SEXP pricesSEXP, SEXP positiveSEXP, SEXP cyclesSEXP, SEXP sideSEXP, SEXP ncoresSEXP, SEXP shape_inSEXP, SEXP nn_mode_inSEXP, SEXP ub_inSEXP, SEXP ang_inSEXP, SEXP lu_p_inSEXP, SEXP lu_i_inSEXP, SEXP lu_x_inSEXP, SEXP lv_p_inSEXP, SEXP lv_i_inSEXP, SEXP lv_x_inSEXP, SEXP graph_lam_inSEXP) {
@@ -220,6 +297,10 @@ END_RCPP
 }
 
 static const R_CallMethodDef CallEntries[] = {
+    {"_autoGMF_complex_coordinate_sweep_cpp", (DL_FUNC) &_autoGMF_complex_coordinate_sweep_cpp, 13},
+    {"_autoGMF_complex_nmf_mm_cpp", (DL_FUNC) &_autoGMF_complex_nmf_mm_cpp, 11},
+    {"_autoGMF_complex_mnmf_em_cpp", (DL_FUNC) &_autoGMF_complex_mnmf_em_cpp, 8},
+    {"_autoGMF_complex_white_edges_cpp", (DL_FUNC) &_autoGMF_complex_white_edges_cpp, 5},
     {"_autoGMF_coordinate_sweep", (DL_FUNC) &_autoGMF_coordinate_sweep, 22},
     {"_autoGMF_eval_loss_omp_cpp", (DL_FUNC) &_autoGMF_eval_loss_omp_cpp, 5},
     {"_autoGMF_white_edges", (DL_FUNC) &_autoGMF_white_edges, 4},

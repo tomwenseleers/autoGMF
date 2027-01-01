@@ -62,6 +62,9 @@ reference:
   - gpu_support
   - read_10x
   - gcms_id_spectra
+  - complex_sparse
+  - complex_nmf
+  - stft_matrix
   - predict.autoGMF
   - print.autoGMF
 - title: Compositional Data Utilities & Ordination Visualisation

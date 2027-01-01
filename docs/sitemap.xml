@@ -11,10 +11,13 @@
 <url><loc>https://tomwenseleers.github.io/autoGMF/news/index.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/autoGMF-package.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/autoplot.bestrankGMF.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/auto_family.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/bestrankGMF-package.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/bestrankGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/clr_loadings.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/coda_transform.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/complex_nmf.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/complex_sparse.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/component_price.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/confirm_thinning.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/fitted_compositions.html</loc></url>
@@ -23,6 +26,7 @@
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/gmf_extended_families.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/gmf_fission.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/gmf_nb.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/gpu_support.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/index.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/ordplot.autoGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/ordplot.bestrankGMF.html</loc></url>
@@ -33,7 +37,10 @@
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/predict.bestrankGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/print.autoGMF.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/print.bestrankGMF.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/project.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/read_10x.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/stft_matrix.html</loc></url>
+<url><loc>https://tomwenseleers.github.io/autoGMF/reference/tweedie_huber.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/validate_rank.html</loc></url>
 <url><loc>https://tomwenseleers.github.io/autoGMF/reference/validate_terms.html</loc></url>
 </urlset>

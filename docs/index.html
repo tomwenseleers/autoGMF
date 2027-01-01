@@ -128,6 +128,14 @@
 </td>
 <td>scRNA-seq dropout, 10x Genomics atlases, clinical mixed tables, metabolomics LOD</td>
 </tr>
+<tr>
+<td><strong>9. Native Complex Matrices &amp; Audio Source Separation</strong></td>
+<td>Dense <code>complex</code> matrices &amp; zero-densification <code><a href="reference/complex_sparse.html">complex_sparse()</a></code>, <span class="math inline">\beta=2</span> complex Ginibre calibration, Complex EM-SVD <code>NA</code> completion, mixed real/shape/sparse complex modes, Complex Student-<span class="math inline">t</span>, complex universal inference, COLA <code><a href="reference/stft_matrix.html">stft_matrix()</a></code>/<code><a href="reference/stft_matrix.html">istft_signal()</a></code>, and Mono/Multichannel Complex NMF (<code><a href="reference/complex_nmf.html">complex_nmf()</a></code>)</td>
+<td>
+<code>gmf(Y_complex)</code> / <code>complex_nmf(stft_4mic)</code>
+</td>
+<td>Undersampled MRI <span class="math inline">k</span>-space, raw unphased NMR FID, bioacoustic bat &amp; speech separation</td>
+</tr>
 </tbody>
 </table>
 <p>Choose <code>ic = "prediction"</code> (default) to minimise mean-matrix reconstruction error (exact Gavish–Donoho equivalence on Gaussian SVD, paired with <code>predict(fit, shrink = TRUE)</code>), or <code>ic = "support"</code> to detect latent components and sparse supports above noise (with analytic Gordon or finite-sample bidiagonal Wishart calibration via <code>null_draws</code>).</p>
@@ -240,7 +248,38 @@
 <hr>
 </div>
 <div class="section level2">
-<h2 id="showcase-4-extended-glrm-modalities--single-matrix-confirmation">Showcase 4: Extended GLRM Modalities &amp; Single-Matrix Confirmation<a class="anchor" aria-label="anchor" href="#showcase-4-extended-glrm-modalities--single-matrix-confirmation"></a>
+<h2 id="showcase-4-native-complex-valued-matrices--multichannel-bioacoustic-source-separation">Showcase 4: Native Complex-Valued Matrices &amp; Multichannel Bioacoustic Source Separation<a class="anchor" aria-label="anchor" href="#showcase-4-native-complex-valued-matrices--multichannel-bioacoustic-source-separation"></a>
+</h2>
+<p><code><a href="reference/gmf.html">gmf()</a></code> natively accepts dense R <code>complex</code> matrices and zero-densification <code>complex_sparse(re, im)</code> containers (matrix-free <span class="math inline">2n \times 2p</span> Hermitian <code><a href="https://rdrr.io/pkg/RSpectra/man/svds.html" class="external-link">RSpectra::svds</a></code>) using circularly symmetric complex Gaussian deviance, <span class="math inline">\beta = 2</span> complex Ginibre/Wishart thresholds, Complex Stagewise EM-SVD <code>NA</code> completion, mixed real/nonnegative/shape modes, modulus <span class="math inline">\ell_0</span> sparsity, Complex Student-<span class="math inline">t</span>/Huber IRLS, and exact split-sample complex <code><a href="reference/validate_terms.html">validate_terms()</a></code>. For audio/bioacoustic STFT mixtures (<code><a href="reference/stft_matrix.html">stft_matrix()</a></code> / <code><a href="reference/stft_matrix.html">istft_signal()</a></code>), <code><a href="reference/complex_nmf.html">complex_nmf()</a></code> implements compiled OpenMP Complex Generalised KL, Complex Itakura–Saito, Kameoka phase-aware Euclidean MM, and exact Duong–Vincent–Gribonval / Ozerov–Févotte <strong>Multichannel Complex Spatial–Spectral IS-NMF</strong> (<span class="math inline">M</span>-microphone arrays):</p>
+<ul>
+<li>
+<strong>Undersampled complex MRI <span class="math inline">k</span>-space completion (<code>128×128</code>, 54% missing):</strong> CV-free <strong><code>autoGMF</code> Complex EM-SVD</strong> achieves <strong><code>44.81 dB</code> PSNR</strong> (<code>NRMSE = 0.0282</code>, phase <span class="math inline">r = 0.9994</span> in <code>1.05 s</code>), beating zero-filled IFFT (<code>39.36 dB</code>) and oracle-rank <code>softImpute</code> Re/Im split (<code>39.45 dB</code>, <strong>+5.36 dB / 1.85× lower error</strong>).</li>
+<li>
+<strong>Raw unphased complex NMR FID (<code>256×40</code>, 4 metabolites):</strong> Mixed-mode <code>nonnegative = c(FALSE, TRUE)</code> recovers exact <code>k = 4/4</code> (<code>4/4</code> confirmed by complex <code><a href="reference/validate_terms.html">validate_terms()</a></code>) with concentration correlation <strong><code>r = 0.950</code></strong> (<code>0.08 s</code>), vs. <code>0.636</code> for magnitude-only <code>RcppML</code> NMF on <span class="math inline">|Y|</span>.</li>
+<li>
+<strong>4-Species European Bat Echolocation Separation (<span class="math inline">250\text{ kHz}</span>, 4-mic ultrasonic array):</strong> Separating overlapping calls of <em>Nyctalus noctula</em>, <em>Pipistrellus pipistrellus</em>, <em>Myotis daubentonii</em>, and <em>Rhinolophus ferrumequinum</em>, <strong>4-mic <code><a href="reference/complex_nmf.html">complex_nmf()</a></code></strong> leads every BSS-Eval metric: <strong>Mean SDR = <code>+4.30 dB</code></strong>, <strong>SIR = <code>+21.37 dB</code></strong>, <strong>SAR = <code>+12.65 dB</code></strong> (more than doubling <code>NNLM</code> KL-NMF <code>+2.14 dB</code>, <code>rTensor</code> <code>+0.61 dB</code>, <code>RcppML</code> <code>-1.00 dB</code>, and <code>fastICA</code> <code>-6.29 dB</code>, reaching <code>+23.68 dB</code> SDR on <em>N. noctula</em> and <code>+17.20 dB</code> on <em>P. pipistrellus</em>).</li>
+</ul>
+<div class="float">
+<img src="reference/figures/fig_complex_gmf.png" alt="Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation"><div class="figcaption">Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation</div>
+</div>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (A) Native complex MRI k-space completion (CV-free Complex Stagewise EM-SVD)</span></span>
+<span><span class="va">fit_mri</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">Y_kspace_with_na</span>, ic <span class="op">=</span> <span class="st">"prediction"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (B) Raw unphased complex NMR FID (complex spectra + nonnegative real concentrations)</span></span>
+<span><span class="va">fit_nmr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">Y_nmr_complex</span>, nonnegative <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># (C) 4-microphone bat echolocation separation via Multichannel Complex IS-NMF</span></span>
+<span><span class="va">S_arr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/array.html" class="external-link">array</a></span><span class="op">(</span><span class="fl">0</span> <span class="op">+</span> <span class="fl">0i</span>, dim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">257L</span>, <span class="va">n_frames</span>, <span class="fl">4L</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">m</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span> <span class="va">S_arr</span><span class="op">[</span>, , <span class="va">m</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/stft_matrix.html">stft_matrix</a></span><span class="op">(</span><span class="va">mic_wav</span><span class="op">[[</span><span class="va">m</span><span class="op">]</span><span class="op">]</span>, n_fft <span class="op">=</span> <span class="fl">512L</span>, hop <span class="op">=</span> <span class="fl">128L</span><span class="op">)</span></span>
+<span><span class="va">sep</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/complex_nmf.html">complex_nmf</a></span><span class="op">(</span><span class="va">S_arr</span>, k <span class="op">=</span> <span class="fl">4L</span>, ncores <span class="op">=</span> <span class="fl">8L</span><span class="op">)</span></span>
+<span><span class="va">bat1_wav</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/stft_matrix.html">istft_signal</a></span><span class="op">(</span><span class="va">sep</span><span class="op">$</span><span class="va">sources</span><span class="op">[[</span><span class="fl">1L</span><span class="op">]</span><span class="op">]</span>, hop <span class="op">=</span> <span class="fl">128L</span><span class="op">)</span></span></code></pre></div>
+<hr>
+</div>
+<div class="section level2">
+<h2 id="showcase-5-extended-glrm-modalities--single-matrix-confirmation">Showcase 5: Extended GLRM Modalities &amp; Single-Matrix Confirmation<a class="anchor" aria-label="anchor" href="#showcase-5-extended-glrm-modalities--single-matrix-confirmation"></a>
 </h2>
 <p>Beyond classical exponential-family GMF, <code>autoGMF</code> natively covers the remaining Generalised Low-Rank Model (GLRM) modalities and single-matrix confirmatory inference: * <strong>Zero-inflated scRNA-seq (<code><a href="reference/gmf_extended_families.html">gmf_zinb()</a></code>, <code><a href="reference/gmf_extended_families.html">gmf_zip()</a></code>):</strong> Recovers true 40% technical dropout (<code>mean_pi0 = 0.39</code>) and held-out expression structure (<code>r = 0.8744</code>) in <code>0.28 s</code>. * <strong>Overdispersed Dirichlet–Multinomial (<code><a href="reference/gmf_extended_families.html">gmf_dm()</a></code>):</strong> Pseudocount-free compositional ordination (<code>simplex r = 0.9631</code> in <code>0.07 s</code>) via exact CRT-Poisson MM. * <strong>Outlier-robust (<code><a href="reference/gmf_extended_families.html">gmf_student_t()</a></code>) &amp; LOD-censored (<code><a href="reference/gmf_extended_families.html">gmf_tobit()</a></code>):</strong> Under 8% gross spikes + 10% NA, Student-<span class="math inline">t</span> cuts imputation RMSE <strong>13.1×</strong> vs. Gaussian GMF (<code>0.159</code> vs. <code>2.08</code>, exact <span class="math inline">\widehat k = 2</span>). * <strong>Mixed-type tables (<code>family = list(...)</code>, <code><a href="reference/gmf_extended_families.html">gmf_ordinal()</a></code>), entrywise <code>weights</code>, <code>simplex</code> &amp; <code>archetypal</code> NMF:</strong> Recovers latent spaces across 5 simultaneous data modalities + NA at canonical <code>r = 0.9764</code>, and fits exact simplex/topic NMF (<code>r = 0.9974</code>, <code>max|rowSum-1| = 2.2e-16</code>). * <strong>Single-matrix confirmation (<code><a href="reference/confirm_thinning.html">confirm_thinning()</a></code>, <code><a href="reference/gmf_fission.html">gmf_fission()</a></code>):</strong> Exact finite-sample FWER/FDR component validation from a single count or Gaussian matrix when no external replicate exists.</p>
 </div>
@@ -248,7 +287,7 @@
 <h2 id="showcase-5-exact-finite-sample-split-sample-universal-inference">Showcase 5: Exact Finite-Sample Split-Sample Universal Inference<a class="anchor" aria-label="anchor" href="#showcase-5-exact-finite-sample-split-sample-universal-inference"></a>
 </h2>
 <p>Because adaptive rank selection invalidates naïve in-sample p-values, <code>autoGMF</code> pairs estimation with exact finite-sample <strong>split-sample universal inference</strong> (<code><a href="reference/validate_terms.html">validate_terms()</a></code>, <code><a href="reference/validate_rank.html">validate_rank()</a></code>) controlling <strong>FWER</strong> (weighted Bonferroni) or <strong>FDR</strong> (weighted e-BH) under composite nulls (<code>"fixed"</code>, <code>"scale"</code>/<code>"size"</code>, <code>"subspace"</code>):</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Random.html" class="external-link">set.seed</a></span><span class="op">(</span><span class="fl">329</span><span class="op">)</span></span>
 <span><span class="va">signal</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/outer.html" class="external-link">outer</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">50</span><span class="op">)</span>, <span class="fu"><a href="https://rdrr.io/r/stats/Normal.html" class="external-link">rnorm</a></span><span class="op">(</span><span class="fl">15</span><span class="op">)</span><span class="op">)</span></span>
@@ -301,24 +340,24 @@
 <blockquote>
 <p>Wenseleers T (2027). <em>autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection</em>. R package version 0.3.0, <a href="https://tomwenseleers.github.io/autoGMF/" class="uri">https://tomwenseleers.github.io/autoGMF/</a>.</p>
 </blockquote>
-<div class="sourceCode" id="cb7"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a><span class="va">@Manual</span>{<span class="ot">autogmf_pkg</span>,</span>
-<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a>  <span class="dt">title</span>  = {autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection},</span>
-<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a>  <span class="dt">author</span> = {Tom Wenseleers},</span>
-<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>  <span class="dt">year</span>   = {2027},</span>
-<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a>  <span class="dt">note</span>   = {R package version 0.3.0},</span>
-<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a>  <span class="dt">url</span>    = {https://tomwenseleers.github.io/autoGMF/}</span>
-<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a>}</span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="va">@Manual</span>{<span class="ot">autogmf_pkg</span>,</span>
+<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="dt">title</span>  = {autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection},</span>
+<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  <span class="dt">author</span> = {Tom Wenseleers},</span>
+<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  <span class="dt">year</span>   = {2027},</span>
+<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>  <span class="dt">note</span>   = {R package version 0.3.0},</span>
+<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>  <span class="dt">url</span>    = {https://tomwenseleers.github.io/autoGMF/}</span>
+<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>}</span></code></pre></div>
 <p><strong>Preliminary manuscript draft (tentative title):</strong></p>
 <blockquote>
 <p>Wenseleers T (2027). <em>autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference</em>. Preliminary manuscript draft, KU Leuven. Available at <a href="https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf" class="external-link uri">https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf</a>.</p>
 </blockquote>
-<div class="sourceCode" id="cb8"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="va">@Misc</span>{<span class="ot">autogmf_paper</span>,</span>
-<span id="cb8-2"><a href="#cb8-2" tabindex="-1"></a>  <span class="dt">title</span>        = {autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference},</span>
-<span id="cb8-3"><a href="#cb8-3" tabindex="-1"></a>  <span class="dt">author</span>       = {Tom Wenseleers},</span>
-<span id="cb8-4"><a href="#cb8-4" tabindex="-1"></a>  <span class="dt">year</span>         = {2027},</span>
-<span id="cb8-5"><a href="#cb8-5" tabindex="-1"></a>  <span class="dt">howpublished</span> = {Preliminary manuscript draft, KU Leuven},</span>
-<span id="cb8-6"><a href="#cb8-6" tabindex="-1"></a>  <span class="dt">url</span>          = {https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf}</span>
-<span id="cb8-7"><a href="#cb8-7" tabindex="-1"></a>}</span></code></pre></div>
+<div class="sourceCode" id="cb9"><pre class="sourceCode bibtex"><code class="sourceCode bibtex"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a><span class="va">@Misc</span>{<span class="ot">autogmf_paper</span>,</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a>  <span class="dt">title</span>        = {autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference},</span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a>  <span class="dt">author</span>       = {Tom Wenseleers},</span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a>  <span class="dt">year</span>         = {2027},</span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a>  <span class="dt">howpublished</span> = {Preliminary manuscript draft, KU Leuven},</span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a>  <span class="dt">url</span>          = {https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf}</span>
+<span id="cb9-7"><a href="#cb9-7" tabindex="-1"></a>}</span></code></pre></div>
 </div>
 <div class="section level2">
 <h2 id="acknowledgements">Acknowledgements<a class="anchor" aria-label="anchor" href="#acknowledgements"></a>

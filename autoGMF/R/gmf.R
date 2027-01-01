@@ -515,6 +515,16 @@ gmf <- function(y,family=gaussian(),nonnegative=FALSE,sparse=FALSE,
       y <- as.matrix(y)
     }
   }
+  # Native complex-valued dense or sparse (complex_sparse) matrix path
+  if (is.complex(y) || inherits(y, "complex_sparse")) {
+    return(.gmf_complex(y = y, family = family, nonnegative = nonnegative,
+                        sparse = sparse, max_rank = max_rank, dispersion = dispersion,
+                        ic = ic, alpha = alpha, null_draws = null_draws,
+                        sweeps = sweeps, cycles = cycles, tol = tol,
+                        column_intercept = column_intercept, row_intercept = row_intercept,
+                        center = center, scale = scale, materialize = materialize,
+                        ncores = ncores, shape = shape))
+  }
   # Dispatch extended GLRM families (ZIP, ZINB, DM, Student-t, Tobit, Ordinal, Mixed-Type),
   # continuous entrywise weights, simplex/topic NMF, and archetypal analysis
   is_ext_fam <- (is.list(family) && !inherits(family,"family")) ||
@@ -833,6 +843,25 @@ predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link",
     if(type == "link") return(pr$eta)
     return(pr$mu)
   }
+  if (isTRUE(object$is_complex)) {
+    if (is.null(rows)) rows <- seq_len(nrow(object$U))
+    if (is.null(cols)) cols <- seq_len(nrow(object$V))
+    if (type == "scores") return(object$U[rows, , drop = FALSE])
+    U <- object$U[rows, , drop = FALSE]
+    V <- object$V[cols, , drop = FALSE]
+    if (shrink && object$k > 0L && !is.null(object$shrunken)) {
+      U <- object$shrunken$U[rows, , drop = FALSE]
+      V <- object$shrunken$V[cols, , drop = FALSE]
+    }
+    e <- if (object$k > 0L) U %*% Conj(t(V)) else matrix(0 + 0i, length(rows), length(cols))
+    sc <- object[["scale", exact = TRUE]]
+    if (length(sc) > 1L) e <- sweep(e, 2L, sc[cols], "*")
+    rsh <- object[["row_center", exact = TRUE]]
+    if (length(rsh) > 1L) e <- sweep(e, 1L, rsh[rows], "+")
+    csh <- object[["center", exact = TRUE]]
+    if (length(csh) > 1L) e <- sweep(e, 2L, csh[cols], "+")
+    return(e)
+  }
   if(is.null(rows))rows <- seq_len(nrow(object$U))
   if(is.null(cols))cols <- seq_len(nrow(object$V))
   if(type == "scores") return(object$U[rows,,drop=FALSE])
@@ -869,7 +898,8 @@ predict.autoGMF <- function(object,rows=NULL,cols=NULL,type=c("response","link",
 #' @example examples/print.autoGMF.R
 #' @export
 print.autoGMF <- function(x,...) {
-  cat("autoGMF  ",x$family$family," / ",x$family$link,"\n",sep="")
+  fam_lbl <- if (isTRUE(x$is_complex)) paste0("complex ", x$family$family) else x$family$family
+  cat("autoGMF  ",fam_lbl," / ",x$family$link,"\n",sep="")
   cat(x$k,"components |",x$criterion,"|",x$solver)
   if(!is.null(x$missing_fraction) && x$missing_fraction>0)
     cat(sprintf(" | %.1f%% missing",100*x$missing_fraction))
