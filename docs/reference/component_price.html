@@ -114,31 +114,21 @@ The adjustment for unequal information is experimental.</p>
 
     <div class="section level2">
     <h2 id="ref-examples">Examples<a class="anchor" aria-label="anchor" href="#ref-examples"></a></h2>
-    <div class="sourceCode"><pre class="sourceCode r"><code><span class="r-in"><span><span class="co"># Inspecting Fisher-information component penalties across signal strengths</span></span></span>
-<span class="r-in"><span><span class="co"># Example: 120 samples x 80 taxa ecological count matrix</span></span></span>
-<span class="r-in"><span><span class="va">strengths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">300</span>, <span class="fl">600</span>, <span class="fl">1500</span>, <span class="fl">4000</span><span class="op">)</span></span></span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># 1. Prediction-error penalties under uniform information (Gaussian/equal-depth)</span></span></span>
-<span class="r-in"><span><span class="fu">component_price</span><span class="op">(</span>rows <span class="op">=</span> <span class="fl">120</span>, columns <span class="op">=</span> <span class="fl">80</span>, strength <span class="op">=</span> <span class="va">strengths</span>, ic <span class="op">=</span> <span class="st">"prediction"</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   strength rows columns component code</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1      300  120      80  791.9184    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 2      600  120      80  502.5762    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 3     1500  120      80  429.7082    0</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 4     4000  120      80  410.1120    0</span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># 2. Support-detection penalties with heterogeneous sequencing depth (fraction_rows = 0.5)</span></span></span>
-<span class="r-in"><span><span class="fu">component_price</span><span class="op">(</span>rows <span class="op">=</span> <span class="fl">120</span>, columns <span class="op">=</span> <span class="fl">80</span>, strength <span class="op">=</span> <span class="fl">1500</span>,</span></span>
-<span class="r-in"><span>                ic <span class="op">=</span> <span class="st">"support"</span>, fraction_rows <span class="op">=</span> <span class="fl">0.5</span>, alpha <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   strength     rows columns component code</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1     1500 75.83837      80  404.0318    0</span>
-<span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># 3. Adding combinatorial support search code length for 10 active taxa out of 80</span></span></span>
-<span class="r-in"><span><span class="va">code_sparse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">80</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">lchoose</a></span><span class="op">(</span><span class="fl">80</span>, <span class="fl">10</span><span class="op">)</span></span></span>
-<span class="r-in"><span><span class="fu">component_price</span><span class="op">(</span>rows <span class="op">=</span> <span class="fl">120</span>, columns <span class="op">=</span> <span class="fl">10</span>, strength <span class="op">=</span> <span class="fl">1500</span>,</span></span>
-<span class="r-in"><span>                ic <span class="op">=</span> <span class="st">"support"</span>, code <span class="op">=</span> <span class="va">code_sparse</span>, alpha <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span>   strength rows columns component     code</span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> 1     1500  120      10  508.2211 32.51169</span>
-</code></pre></div>
+    <div class="sourceCode"><pre class="sourceCode r"><code><span><span class="co"># Inspecting Fisher-information component penalties across signal strengths</span></span>
+<span><span class="co"># Example: 120 samples x 80 taxa ecological count matrix</span></span>
+<span><span class="va">strengths</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">300</span>, <span class="fl">600</span>, <span class="fl">1500</span>, <span class="fl">4000</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># 1. Prediction-error penalties under uniform information (Gaussian/equal-depth)</span></span>
+<span><span class="fu">component_price</span><span class="op">(</span>rows <span class="op">=</span> <span class="fl">120</span>, columns <span class="op">=</span> <span class="fl">80</span>, strength <span class="op">=</span> <span class="va">strengths</span>, ic <span class="op">=</span> <span class="st">"prediction"</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># 2. Support-detection penalties with heterogeneous sequencing depth (fraction_rows = 0.5)</span></span>
+<span><span class="fu">component_price</span><span class="op">(</span>rows <span class="op">=</span> <span class="fl">120</span>, columns <span class="op">=</span> <span class="fl">80</span>, strength <span class="op">=</span> <span class="fl">1500</span>,</span>
+<span>                ic <span class="op">=</span> <span class="st">"support"</span>, fraction_rows <span class="op">=</span> <span class="fl">0.5</span>, alpha <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span>
+<span></span>
+<span><span class="co"># 3. Adding combinatorial support search code length for 10 active taxa out of 80</span></span>
+<span><span class="va">code_sparse</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">log</a></span><span class="op">(</span><span class="fl">80</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/Special.html" class="external-link">lchoose</a></span><span class="op">(</span><span class="fl">80</span>, <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="fu">component_price</span><span class="op">(</span>rows <span class="op">=</span> <span class="fl">120</span>, columns <span class="op">=</span> <span class="fl">10</span>, strength <span class="op">=</span> <span class="fl">1500</span>,</span>
+<span>                ic <span class="op">=</span> <span class="st">"support"</span>, code <span class="op">=</span> <span class="va">code_sparse</span>, alpha <span class="op">=</span> <span class="fl">0.05</span><span class="op">)</span></span></code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
     </nav></aside></div>

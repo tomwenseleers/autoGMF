@@ -184,7 +184,37 @@ validate_rank(val, predict(fit), ranks = 0:2, dispersion = 1)
 
 ## Citation
 
-Run `citation("autoGMF")` in R, or see the preliminary manuscript draft (potential target journal: *JMLR*): [autoGMF.pdf](https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf) ([LaTeX source](https://github.com/tomwenseleers/autoGMF/tree/main/autoGMF-paper/source)).
+To cite **autoGMF** in publications, please use the software citation and/or the accompanying preliminary manuscript draft (also available via `citation("autoGMF")` in R and on the [Authors and Citation](https://tomwenseleers.github.io/autoGMF/authors.html#citation) page):
+
+**Author(s):** Tom Wenseleers (KU Leuven)
+
+**R package:**
+
+> Wenseleers T (2027). *autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection*. R package version 0.3.0, <https://tomwenseleers.github.io/autoGMF/>.
+
+```bibtex
+@Manual{autogmf_pkg,
+  title  = {autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection},
+  author = {Tom Wenseleers},
+  year   = {2027},
+  note   = {R package version 0.3.0},
+  url    = {https://tomwenseleers.github.io/autoGMF/}
+}
+```
+
+**Preliminary manuscript draft (tentative title):**
+
+> Wenseleers T (2027). *autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference*. Preliminary manuscript draft, KU Leuven. Available at <https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf>.
+
+```bibtex
+@Misc{autogmf_paper,
+  title        = {autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference},
+  author       = {Tom Wenseleers},
+  year         = {2027},
+  howpublished = {Preliminary manuscript draft, KU Leuven},
+  url          = {https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf}
+}
+```
 
 ## Acknowledgements
 

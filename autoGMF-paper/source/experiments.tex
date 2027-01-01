@@ -151,6 +151,32 @@ OpenMP ($1 \to 8$ cores) & $10{,}000 \times 64$ NB2-NMF & 6 & 7 & \textbf{4.619}
 
 Avoiding $V$-fold cross-validation grids and cubic factor inversions yields order-of-magnitude gains: \pkg\ runs $11$--$14\times$ faster than full SVD, $9$--$15\times$ faster than 3-fold \code{sgdGMF} CV (while recovering exact $k=3$ where \code{sgdGMF} over-selected $k=4$), $2.7$--$3.8\times$ faster than \code{RcppML} CV, $36\times$ faster than \code{NNLM} CV, and $139\times$ faster than \code{NMF} stability surveys. Matrix-free sparse correlation PCA executes $114\times$ faster than dense scaling + SVD at $2{,}500 \times 2{,}500$ and processes a $94{,}655 \times 32{,}738$ sparse matrix (18.2\,MB stored vs.\ 23.6\,GB dense) in just \textbf{2.07 seconds} (0.49\,s centred, 0.36\,s uncentred). Across OpenMP threads ($1 \to 8$ cores), compiled C++17 cyclic updates achieve $2.8$--$3.9\times$ deterministic speedups with identical returned ranks and objective values.
 
+\paragraph{OpenCL GPU acceleration, HPC FlexiBLAS coordination, and extended regularisers.}
+Table~\ref{tab:gpu_gmf} benchmarks the zero-dependency OpenCL GPU backend (\code{gpu = TRUE}) against $8$-thread OpenMP CPU execution both locally (Windows~11, NVIDIA RTX~A2000 Laptop GPU, $4$\,GB VRAM) and on a Linux HPC cluster node (KU Leuven VSC \code{mindwell} \code{interactive}, $8$ allocated SLURM cores on a $192$-core Intel Granite Rapids node vs.\ NVIDIA RTX~5000 Ada, $32$\,GB VRAM, R~4.6.1 / FlexiBLAS~3.5.0 with no CUDA module loaded). On non-Gaussian exponential-family sweeps where GPU special-function units accelerate transcendental \code{exp}/\code{log} evaluations, pure GPU Poisson-log sweeps reach \textbf{$21.9\times$} speedup locally ($0.17$\,s vs.\ $3.72$\,s, $r = 1.000000$) and \textbf{$3.4\times$} over Granite Rapids on VSC ($0.068$\,s vs.\ $0.229$\,s, $r = 1.000000$), translating into $1.5$--$2.0\times$ end-to-end \code{gmf()} speedups on $2{,}500 \times 1{,}200$ ($3\times 10^6$-entry) Poisson, NB2, and Gaussian NMF fits with matching selected ranks and deviances; dense ($10\text{k}\times 4\text{k}$) and sparse ($20\text{k}\times 10\text{k}$, $10^7$ nonzeros) projection kernels likewise achieve $3.0$--$4.5\times$ speedups including PCIe transfers. On the $192$-core VSC \code{mindwell} node inside an $8$-core SLURM allocation, \code{parallel::detectCores()} and unconfigured FlexiBLAS both initially reported $192$ threads; \code{hpc\_threads.cpp} automatically detected \code{SLURM\_CPUS\_PER\_TASK = 8} and dynamically governed \code{flexiblas} (\code{OPENBLAS} backend), scaling $2{,}500\times 2{,}500$ \code{crossprod()} from $0.096$\,s ($1$ thread) to $0.033$\,s ($8$ threads) with zero oversubscription and exact restoration on exit. Validation of the extended \code{gmf()} controls confirmed Semi-NMF recovery ($r = 0.9989$), angular decorrelation cutting off-diagonal loading cosine similarity from $0.244$ to $0.007$, spatial Graph-Laplacian denoising on $10\times 10$ grids, exact rank recovery for \code{tweedie(1.5)} ($\widehat k = 2$, $r = 0.9543$) and \code{huber(1.345)} ($\widehat k = 2$, RMSE $0.079$ vs.\ $2.373$ for Gaussian under $60$ gross outliers), accurate family selection by \code{auto\_family()}, and $r = 0.9995$ out-of-sample reconstruction via \code{project()} under missing entries and shuffled feature columns.
+
+\begin{table}[t]
+\centering
+\caption{Cross-platform OpenCL GPU (\code{gpu = TRUE}) vs.\ $8$-thread OpenMP CPU benchmarks for \pkg\ on a Windows laptop (RTX~A2000 4\,GB) and KU Leuven VSC \code{mindwell} (RTX~5000 Ada 32\,GB, no CUDA module loaded).}
+\label{tab:gpu_gmf}
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+Hardware & Workload & CPU 8t (s) & GPU OCL (s) & Speedup & Match ($r$ / loss) \\
+\midrule
+\multirow{6}{*}{\shortstack[l]{Windows Laptop\\RTX A2000 (4\,GB)}}
+ & Poisson-log pure sweep ($3{,}000\times 1{,}500$, $k=16$, 3 cyc) & 3.720 & \textbf{0.170} & \textbf{21.9$\times$} & $r = 1.000000$ \\
+ & Gaussian NMF pure sweep ($3{,}000\times 1{,}500$, $k=16$, 3 cyc) & 0.430 & \textbf{0.140} & $3.1\times$ & $r = 1.000000$ \\
+ & Dense GEMM kernel ($10{,}000\times 4{,}000$, $k=32$, 20 sw) & 0.840 & \textbf{0.185} & $4.5\times$ & exact FP32 \\
+ & Sparse SpMM kernel ($20\text{k}\times 10\text{k}$, $10^7$ nnz, $k=32$) & 0.236 & \textbf{0.080} & $3.0\times$ & exact FP32 \\
+ & End-to-end \code{gmf()} Poisson / NB2 ($2{,}500\times 1{,}200$, $k=6$) & 21.81 / 24.55 & \textbf{14.53 / 15.04} & $1.5$--$1.6\times$ & exact $\widehat k=6$, same loss \\
+ & End-to-end \code{gmf()} Gauss NMF ($2{,}500\times 1{,}200$, $k=6$) & 8.810 & \textbf{4.450} & $2.0\times$ & exact $\widehat k=6$ \\
+\midrule
+VSC \code{mindwell} (RTX 5000 Ada) & Poisson-log pure sweep ($2{,}500\times 1{,}200$, $k=16$, 3 cyc) & 0.229 & \textbf{0.068} & \textbf{3.4$\times$} & $r = 1.000000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
 \subsection{Split-Sample Universal Inference Power and Calibration}\label{sec:exp_val}
 
 Finally, we validated \code{validate\_rank()} across 400 coupled replicates of $12 \times 10$ unit-variance Gaussian rank-1 matrices of Frobenius norm $a \in \{5, 8\}$ (\code{split\_validation.csv}), testing caps $r \in \{0, 1\}$ with equal FWER budget allocation ($\alpha = 0.05$). Under the true rank-1 cap ($r = 1$), both known-variance and profiled-variance e-values committed \textbf{0 out of 400} false rejections across every setting (and $\le 1/400$ when the validation signal was absent). For rejecting the false rank-0 cap, power with a single noisy training matrix rose from $13/400$ ($8/400$ profiled) at $a = 5$ to $353/400$ ($88.3\%$; $315/400$ profiled) at $a = 8$; when the training numerator was averaged over 16 replicates at $a = 5$, power jumped to $376/400$ ($94.0\%$; $364/400$ profiled). This cleanly illustrates the theoretical trade-off of universal inference: validity is guaranteed in exact finite samples regardless of training error, while power tracks the predictive fidelity of the trained numerator.

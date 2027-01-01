@@ -171,9 +171,48 @@ validate_rank(val, predict(fit), ranks = 0:2, dispersion = 1)
 * **[autoGLM](https://tomwenseleers.github.io/autoGLM/)** — Unified best subset and best subset of groups selection across GLMs, GLMMs, phylogenetic GLS/GLMMs, clustered/phylogenetic GEEs, and sparse deconvolution with selective and universal inference.
 * **[autoCluster](https://tomwenseleers.github.io/autoCluster/)** — Exponential-family mixture clustering, sparse feature-selecting clustering, Latent Block Model co-clustering, and Bregman hierarchical channel aggregation unified as constrained matrix factorisation.
 
+### Optional Cross-Platform GPU Acceleration (`gpu = TRUE / "auto"`) & HPC Threading
+
+`gmf()` support optional **OpenCL 1.2+ GPU acceleration** (`gpu = FALSE` default, `gpu = TRUE`, or `gpu = "auto"`) with **zero compile-time GPU SDK**, **zero extra R dependencies**, and **automatic CPU fallback**:
+
+- **Windows:** Works out of the box with standard NVIDIA, AMD, or Intel graphics drivers (`OpenCL.dll`). No CUDA toolkit or Visual Studio required.
+- **Linux / HPC clusters (e.g., KU Leuven VSC `wICE`/`mindwell`):** Uses the system OpenCL ICD loader (`ocl-icd-libopencl1` + vendor ICD such as `nvidia-opencl-icd`); on VSC GPU nodes `/usr/lib64/libOpenCL.so.1` and `/etc/OpenCL/vendors/nvidia.icd` are preinstalled system-wide (and `$EBROOTCUDA/lib64/libOpenCL.so.1` is also probed automatically).
+- **macOS:** Uses the preinstalled system `OpenCL.framework`.
+- **Diagnostics & HPC threading:** Check `autoGMF::gpu_available()` / `autoGMF::gpu_info()`. All solvers automatically respect `SLURM_CPUS_PER_TASK`, `OMP_NUM_THREADS`, `PBS_NUM_PPN`, and Linux cgroup quotas and dynamically coordinate FlexiBLAS, OpenBLAS, oneMKL, and BLIS threads at runtime.
+
 ## Citation
 
-Run `citation("autoGMF")` in R, or see the preliminary manuscript draft (potential target journal: *JMLR*): [autoGMF.pdf](https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf) ([LaTeX source](https://github.com/tomwenseleers/autoGMF/tree/main/autoGMF-paper/source)).
+To cite **autoGMF** in publications, please use the software citation and/or the accompanying preliminary manuscript draft (also available via `citation("autoGMF")` in R and on the [Authors and Citation](https://tomwenseleers.github.io/autoGMF/authors.html#citation) page):
+
+**Author(s):** Tom Wenseleers (KU Leuven)
+
+**R package:**
+
+> Wenseleers T (2027). *autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection*. R package version 0.3.0, <https://tomwenseleers.github.io/autoGMF/>.
+
+```bibtex
+@Manual{autogmf_pkg,
+  title  = {autoGMF: Generalised Matrix Factorisation with Automatic Rank Selection},
+  author = {Tom Wenseleers},
+  year   = {2027},
+  note   = {R package version 0.3.0},
+  url    = {https://tomwenseleers.github.io/autoGMF/}
+}
+```
+
+**Preliminary manuscript draft (tentative title):**
+
+> Wenseleers T (2027). *autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference*. Preliminary manuscript draft, KU Leuven. Available at <https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf>.
+
+```bibtex
+@Misc{autogmf_paper,
+  title        = {autoGMF: A Unified Exponential-Family Matrix Factorisation Framework with Automatic Rank Selection, Matrix Completion, and Universal Inference},
+  author       = {Tom Wenseleers},
+  year         = {2027},
+  howpublished = {Preliminary manuscript draft, KU Leuven},
+  url          = {https://github.com/tomwenseleers/autoGMF/blob/main/autoGMF-paper/autoGMF.pdf}
+}
+```
 
 ## Acknowledgements
 
