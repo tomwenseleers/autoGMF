@@ -160,7 +160,26 @@
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu"><a href="https://rdrr.io/r/utils/install.packages.html" class="external-link">install.packages</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"remotes"</span>, <span class="st">"RSpectra"</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="fu">remotes</span><span class="fu">::</span><span class="fu"><a href="https://remotes.r-lib.org/reference/install_github.html" class="external-link">install_github</a></span><span class="op">(</span><span class="st">"tomwenseleers/autoGMF"</span>, subdir <span class="op">=</span> <span class="st">"autoGMF"</span><span class="op">)</span></span></code></pre></div>
+<div class="section level3">
+<h3 id="optional-cross-platform-gpu-acceleration-gpu--true--auto--hpc-threading">Optional Cross-Platform GPU Acceleration (<code>gpu = TRUE / "auto"</code>) &amp; HPC Threading<a class="anchor" aria-label="anchor" href="#optional-cross-platform-gpu-acceleration-gpu--true--auto--hpc-threading"></a>
+</h3>
+<p><code><a href="reference/gmf.html">gmf()</a></code> supports optional <strong>OpenCL 1.2+ GPU acceleration</strong> (<code>gpu = FALSE</code> default, <code>gpu = TRUE</code>, or <code>gpu = "auto"</code> for large dense matrices) with <strong>zero compile-time GPU SDK</strong>, <strong>zero extra R package dependencies</strong>, and <strong>automatic CPU fallback</strong> whenever no GPU is available:</p>
+<ul>
+<li>
+<strong>Windows:</strong> Works out of the box with standard NVIDIA GeForce/RTX, AMD Radeon, or Intel Arc/Iris graphics drivers (<code>OpenCL.dll</code> in <code>System32</code>). No CUDA toolkit or Visual Studio is required.</li>
+<li>
+<strong>Linux (including HPC clusters such as KU Leuven VSC <code>wICE</code>/<code>mindwell</code>):</strong> Requires the system OpenCL ICD loader (<code>ocl-icd-libopencl1</code>) and your vendor’s ICD runtime (<code>nvidia-opencl-icd</code> / <code>rocm-opencl-runtime</code> / <code>intel-opencl-icd</code> / <code>mesa-opencl-icd</code>). On VSC GPU nodes, <code>/usr/lib64/libOpenCL.so.1</code> and <code>/etc/OpenCL/vendors/nvidia.icd</code> are preinstalled system-wide (and <code>$EBROOTCUDA/lib64/libOpenCL.so.1</code> is also probed automatically).</li>
+<li>
+<strong>macOS:</strong> Uses the preinstalled system <code>OpenCL.framework</code>—no extra driver installation needed.</li>
+<li>
+<strong>Check locally or on a cluster:</strong> Run <code><a href="reference/gpu_support.html">autoGMF::gpu_available()</a></code> and <code><a href="reference/gpu_support.html">autoGMF::gpu_info()</a></code>.</li>
+<li>
+<strong>Cluster CPU &amp; BLAS threading:</strong> <code>autoGMF</code> automatically respects <code>SLURM_CPUS_PER_TASK</code>, <code>OMP_NUM_THREADS</code>, <code>PBS_NUM_PPN</code>, and Linux cgroup quotas (avoiding oversubscription on 72–192 core HPC nodes) and coordinates FlexiBLAS, OpenBLAS, oneMKL, and BLIS threads dynamically at runtime.</li>
+<li>
+<strong>Extended factorisation controls:</strong> <code><a href="reference/gmf.html">gmf()</a></code> also supports <strong>Semi-NMF</strong> (<code>nonnegative = c(FALSE, TRUE)</code>), <strong>box upper bounds</strong> (<code>upper_bound</code>), <strong>angular decorrelation</strong> (<code>angular</code>), <strong>sparse Graph-Laplacian smoothness</strong> (<code>graph_U</code>, <code>graph_V</code>, <code>graph_lambda</code>), <strong>Tweedie</strong> (<code>tweedie(1.5)</code>) and convex <strong>Huber</strong> (<code>huber(1.345)</code>) families, <strong>automatic distribution diagnostics</strong> (<code>auto_family(Y)</code>), and <strong>out-of-sample frozen-loading projection</strong> (<code>project(fit, newdata)</code> / <code>predict(fit, newdata = ..., type = "scores")</code>).</li>
+</ul>
 <hr>
+</div>
 </div>
 <div class="section level2">
 <h2 id="showcase-1-pseudocount-free-compositional-microbiome-ordination">Showcase 1: Pseudocount-Free Compositional Microbiome Ordination<a class="anchor" aria-label="anchor" href="#showcase-1-pseudocount-free-compositional-microbiome-ordination"></a>
@@ -257,10 +276,10 @@
 <li>
 <strong>Raw unphased complex NMR FID (<code>256×40</code>, 4 metabolites):</strong> Mixed-mode <code>nonnegative = c(FALSE, TRUE)</code> recovers exact <code>k = 4/4</code> (<code>4/4</code> confirmed by complex <code><a href="reference/validate_terms.html">validate_terms()</a></code>) with concentration correlation <strong><code>r = 0.950</code></strong> (<code>0.08 s</code>), vs. <code>0.636</code> for magnitude-only <code>RcppML</code> NMF on <span class="math inline">|Y|</span>.</li>
 <li>
-<strong>4-Species European Bat Echolocation Separation (<span class="math inline">250\text{ kHz}</span>, 4-mic ultrasonic array):</strong> Separating overlapping calls of <em>Nyctalus noctula</em>, <em>Pipistrellus pipistrellus</em>, <em>Myotis daubentonii</em>, and <em>Rhinolophus ferrumequinum</em>, <strong>4-mic <code><a href="reference/complex_nmf.html">complex_nmf()</a></code></strong> leads every BSS-Eval metric: <strong>Mean SDR = <code>+4.30 dB</code></strong>, <strong>SIR = <code>+21.37 dB</code></strong>, <strong>SAR = <code>+12.65 dB</code></strong> (more than doubling <code>NNLM</code> KL-NMF <code>+2.14 dB</code>, <code>rTensor</code> <code>+0.61 dB</code>, <code>RcppML</code> <code>-1.00 dB</code>, and <code>fastICA</code> <code>-6.29 dB</code>, reaching <code>+23.68 dB</code> SDR on <em>N. noctula</em> and <code>+17.20 dB</code> on <em>P. pipistrellus</em>).</li>
+<strong>Automatic-<span class="math inline">k</span> Cocktail-Party Audio Unmixing (<code>complex_nmf(S_arr, k = NULL)</code>):</strong> Combines exact <span class="math inline">\beta=2</span> Complex Wishart spatial-covariance source-count inference with AuxIVA-warm-started ILRMA and spatial-fingerprint harmonic consolidation. On a 6-mic 4-species European bat mixture (<em>N. noctula</em>, <em>P. pipistrellus</em>, <em>M. daubentonii</em>, <em>R. ferrumequinum</em>), it automatically recovers exact <strong><code>4/4</code> species in <code>1.10 s</code></strong> (<strong>Mean SDR = <code>+13.74 dB</code></strong>, <strong>SIR = <code>+37.31 dB</code></strong>, <strong>SAR = <code>+14.22 dB</code></strong>, up to <code>+29.84 dB</code> SDR on <em>R. ferrumequinum</em>). On a challenging <strong>10-source overlapping cocktail party</strong> (12-mic 3D array), it automatically infers exact <strong><code>10/10</code> sources in <code>3.58 s</code></strong> (<strong>Mean SDR = <code>+1.16 dB</code></strong>, <strong>SIR = <code>+26.84 dB</code></strong>, <strong>Min SDR = <code>−6.94 dB</code></strong>), outperforming oracle-<span class="math inline">k</span> <code>fastICA</code> (<code>−11.89 dB</code>), <code>rTensor</code> CP (<code>−13.71 dB</code>), <code>RcppML</code> (<code>−15.73 dB</code>), and <code>NNLM</code> (<code>−18.77 dB</code>) by <strong><code>+13.0</code> to <code>+19.9 dB</code> SDR</strong> and <strong><code>+28.3</code> to <code>+36.5 dB</code> SIR</strong>.</li>
 </ul>
 <div class="float">
-<img src="reference/figures/fig_complex_gmf.png" alt="Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation"><div class="figcaption">Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation</div>
+<img src="reference/figures/fig_complex_gmf.png" alt="Complex MRI k-Space Completion and Automatic-k Cocktail-Party Audio Unmixing"><div class="figcaption">Complex MRI k-Space Completion and Automatic-k Cocktail-Party Audio Unmixing</div>
 </div>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://tomwenseleers.github.io/autoGMF/">autoGMF</a></span><span class="op">)</span></span>
@@ -271,11 +290,11 @@
 <span><span class="co"># (B) Raw unphased complex NMR FID (complex spectra + nonnegative real concentrations)</span></span>
 <span><span class="va">fit_nmr</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/gmf.html">gmf</a></span><span class="op">(</span><span class="va">Y_nmr_complex</span>, nonnegative <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="cn">FALSE</span>, <span class="cn">TRUE</span><span class="op">)</span><span class="op">)</span></span>
 <span></span>
-<span><span class="co"># (C) 4-microphone bat echolocation separation via Multichannel Complex IS-NMF</span></span>
-<span><span class="va">S_arr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/array.html" class="external-link">array</a></span><span class="op">(</span><span class="fl">0</span> <span class="op">+</span> <span class="fl">0i</span>, dim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">257L</span>, <span class="va">n_frames</span>, <span class="fl">4L</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="kw">for</span> <span class="op">(</span><span class="va">m</span> <span class="kw">in</span> <span class="fl">1</span><span class="op">:</span><span class="fl">4</span><span class="op">)</span> <span class="va">S_arr</span><span class="op">[</span>, , <span class="va">m</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/stft_matrix.html">stft_matrix</a></span><span class="op">(</span><span class="va">mic_wav</span><span class="op">[[</span><span class="va">m</span><span class="op">]</span><span class="op">]</span>, n_fft <span class="op">=</span> <span class="fl">512L</span>, hop <span class="op">=</span> <span class="fl">128L</span><span class="op">)</span></span>
-<span><span class="va">sep</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/complex_nmf.html">complex_nmf</a></span><span class="op">(</span><span class="va">S_arr</span>, k <span class="op">=</span> <span class="fl">4L</span>, ncores <span class="op">=</span> <span class="fl">8L</span><span class="op">)</span></span>
-<span><span class="va">bat1_wav</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/stft_matrix.html">istft_signal</a></span><span class="op">(</span><span class="va">sep</span><span class="op">$</span><span class="va">sources</span><span class="op">[[</span><span class="fl">1L</span><span class="op">]</span><span class="op">]</span>, hop <span class="op">=</span> <span class="fl">128L</span><span class="op">)</span></span></code></pre></div>
+<span><span class="co"># (C) Automatic-k multichannel cocktail-party unmixing (k = NULL infers exact source count!)</span></span>
+<span><span class="va">S_arr</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/array.html" class="external-link">array</a></span><span class="op">(</span><span class="fl">0</span> <span class="op">+</span> <span class="fl">0i</span>, dim <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">257L</span>, <span class="va">n_frames</span>, <span class="va">M_mics</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="kw">for</span> <span class="op">(</span><span class="va">m</span> <span class="kw">in</span> <span class="fu"><a href="https://rdrr.io/r/base/seq.html" class="external-link">seq_len</a></span><span class="op">(</span><span class="va">M_mics</span><span class="op">)</span><span class="op">)</span> <span class="va">S_arr</span><span class="op">[</span>, , <span class="va">m</span><span class="op">]</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/stft_matrix.html">stft_matrix</a></span><span class="op">(</span><span class="va">mic_wav</span><span class="op">[[</span><span class="va">m</span><span class="op">]</span><span class="op">]</span>, n_fft <span class="op">=</span> <span class="fl">512L</span>, hop <span class="op">=</span> <span class="fl">128L</span><span class="op">)</span></span>
+<span><span class="va">sep</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/complex_nmf.html">complex_nmf</a></span><span class="op">(</span><span class="va">S_arr</span>, k <span class="op">=</span> <span class="cn">NULL</span>, ncores <span class="op">=</span> <span class="fl">8L</span><span class="op">)</span></span>
+<span><span class="va">src1_wav</span> <span class="op">&lt;-</span> <span class="fu"><a href="reference/stft_matrix.html">istft_signal</a></span><span class="op">(</span><span class="va">sep</span><span class="op">$</span><span class="va">sources</span><span class="op">[[</span><span class="fl">1L</span><span class="op">]</span><span class="op">]</span>, hop <span class="op">=</span> <span class="fl">128L</span><span class="op">)</span></span></code></pre></div>
 <hr>
 </div>
 <div class="section level2">
@@ -315,21 +334,6 @@
 <li>
 <strong><a href="https://tomwenseleers.github.io/autoCluster/" class="external-link">autoCluster</a></strong> — Exponential-family mixture clustering, sparse feature-selecting clustering, Latent Block Model co-clustering, and Bregman hierarchical channel aggregation unified as constrained matrix factorisation.</li>
 </ul>
-<div class="section level3">
-<h3 id="optional-cross-platform-gpu-acceleration-gpu--true--auto--hpc-threading">Optional Cross-Platform GPU Acceleration (<code>gpu = TRUE / "auto"</code>) &amp; HPC Threading<a class="anchor" aria-label="anchor" href="#optional-cross-platform-gpu-acceleration-gpu--true--auto--hpc-threading"></a>
-</h3>
-<p><code><a href="reference/gmf.html">gmf()</a></code> support optional <strong>OpenCL 1.2+ GPU acceleration</strong> (<code>gpu = FALSE</code> default, <code>gpu = TRUE</code>, or <code>gpu = "auto"</code>) with <strong>zero compile-time GPU SDK</strong>, <strong>zero extra R dependencies</strong>, and <strong>automatic CPU fallback</strong>:</p>
-<ul>
-<li>
-<strong>Windows:</strong> Works out of the box with standard NVIDIA, AMD, or Intel graphics drivers (<code>OpenCL.dll</code>). No CUDA toolkit or Visual Studio required.</li>
-<li>
-<strong>Linux / HPC clusters (e.g., KU Leuven VSC <code>wICE</code>/<code>mindwell</code>):</strong> Uses the system OpenCL ICD loader (<code>ocl-icd-libopencl1</code> + vendor ICD such as <code>nvidia-opencl-icd</code>); on VSC GPU nodes <code>/usr/lib64/libOpenCL.so.1</code> and <code>/etc/OpenCL/vendors/nvidia.icd</code> are preinstalled system-wide (and <code>$EBROOTCUDA/lib64/libOpenCL.so.1</code> is also probed automatically).</li>
-<li>
-<strong>macOS:</strong> Uses the preinstalled system <code>OpenCL.framework</code>.</li>
-<li>
-<strong>Diagnostics &amp; HPC threading:</strong> Check <code><a href="reference/gpu_support.html">autoGMF::gpu_available()</a></code> / <code><a href="reference/gpu_support.html">autoGMF::gpu_info()</a></code>. All solvers automatically respect <code>SLURM_CPUS_PER_TASK</code>, <code>OMP_NUM_THREADS</code>, <code>PBS_NUM_PPN</code>, and Linux cgroup quotas and dynamically coordinate FlexiBLAS, OpenBLAS, oneMKL, and BLIS threads at runtime.</li>
-</ul>
-</div>
 </div>
 <div class="section level2">
 <h2 id="citation">Citation<a class="anchor" aria-label="anchor" href="#citation"></a>

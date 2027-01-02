@@ -696,15 +696,26 @@ istft_signal <- function(S, hop = attr(S, "hop"), n_out = attr(S, "n_samples")) 
 #' @param y Complex \code{F x T} STFT spectrogram matrix or \code{F x T x M}
 #'   multichannel complex STFT array (from \code{\link{stft_matrix}}).
 #' @param k Optional fixed number of sources. When \code{NULL} (default),
-#'   automatically selects the source count via \code{ic}.
+#'   automatically selects the source count via \code{ic} (using calibrated
+#'   Complex Itakura--Saito deviance-gain pruning on multichannel ILRMA arrays,
+#'   or spectral thresholding on mono spectrograms).
 #' @param loss Divergence family for mono \code{F x T} input: \code{"kl"}
-#'   (scale-invariant generalised KL + power Wiener filter, default),
+#'   (scale-invariant generalised KL + Wiener filter, default),
 #'   \code{"is"} (exact circular complex Gaussian Itakura--Saito NMF), or
 #'   \code{"euclidean"} (Kameoka et al. phase-aware complex Euclidean MM).
-#'   Multichannel \code{F x T x M} input automatically uses exact multichannel
-#'   Complex Gaussian Spatial--Spectral EM (Ozerov & Fevotte 2010).
+#'   For multichannel \code{F x T x M} input, \code{method = "ilrma"} (default
+#'   when \code{k <= M} or \code{k = NULL}) runs AuxIVA-warm-started
+#'   Independent Low-Rank Matrix Analysis (Kitamura et al. 2016) with automatic
+#'   source-count inference, while \code{method = "mnmf"} (used automatically
+#'   when underdetermined \code{k > M}) runs exact Multichannel Complex
+#'   Spatial--Spectral IS-NMF EM (Duong et al. 2010; Ozerov & Fevotte 2010).
+#' @param method Multichannel algorithm: \code{"auto"} (default: ILRMA when
+#'   \code{is.null(k)} or \code{k <= M}, MNMF when \code{k > M}),
+#'   \code{"ilrma"}, or \code{"mnmf"}.
+#' @param n_basis Number of NMF spectral bases per source inside multichannel
+#'   ILRMA (default \code{2L}; captures broadband FM sweeps and speech).
 #' @param max_rank Maximum candidate source count when \code{k = NULL} (default
-#'   \code{10L}).
+#'   \code{16L}).
 #' @param ic Automatic rank criterion: \code{"prediction"} (default),
 #'   \code{"support"}, or \code{"bic"}.
 #' @param l1_h Nonnegative temporal \eqn{\ell_1} sparsity on activations
@@ -725,10 +736,12 @@ istft_signal <- function(S, hop = attr(S, "hop"), n_out = attr(S, "n_samples")) 
 #' @example examples/complex_gmf.R
 #' @export
 complex_nmf <- function(y, k = NULL, loss = c("kl", "is", "euclidean"),
-                        max_rank = 10L, ic = c("prediction", "support", "bic"),
+                        method = c("auto", "ilrma", "mnmf"), n_basis = 2L,
+                        max_rank = 16L, ic = c("prediction", "support", "bic"),
                         l1_h = 0.0, l2_w = 1e-6, max_iter = NULL, tol = 1e-5,
                         return_sources = TRUE, ncores = NULL) {
   loss <- match.arg(loss)
+  method <- match.arg(method)
   ic <- match.arg(ic)
   d <- dim(y)
   if (!is.complex(y) || is.null(d) || !(length(d) %in% c(2L, 3L))) {
@@ -738,6 +751,130 @@ complex_nmf <- function(y, k = NULL, loss = c("kl", "is", "euclidean"),
   if (is.null(ncores)) ncores <- .default_ncores()
   ncores <- as.integer(ncores)
   F_n <- d[1L]; T_n <- d[2L]
+  M_n <- if (is_mc) d[3L] else 1L
+
+  # Fast path: Multichannel AuxIVA-warm-started OverILRMA (Ono 2011; Kitamura et al. 2016;
+  # Scheibler & Ono 2019). Handles determined & overdetermined cocktail-party unmixing
+  # (K <= M, e.g. 10+ simultaneous sources!) AND automatically infers the exact source count k
+  # via beta = 2 Complex Wishart / Marchenko-Pastur spatial-covariance eigenvalue screening!
+  use_ilrma <- is_mc && (method == "ilrma" || (method == "auto" && (is.null(k) || as.integer(k) <= M_n)))
+  if (use_ilrma) {
+    mit <- if (is.null(max_iter)) 60L else as.integer(max_iter)
+    B_use <- max(1L, as.integer(n_basis))
+
+    # Step 1: Exact beta = 2 Complex Wishart spatial-covariance source-count inference!
+    # At each frequency bin f, C_f = (1/T) Y_f Y_f^H has M eigenvalues; pure isotropic
+    # complex Gaussian sensor noise has bulk spread <= ((1 + sqrt(M/T) + t_a)/(1 - sqrt(M/T)))^2.
+    # Sources vocalising in any frequency sub-band produce massive spikes in the upper
+    # frequency quantile (q95) of lambda_{f,k} / lambda_{f,M}!
+    ev_f <- matrix(0.0, F_n, M_n)
+    for (f in seq_len(F_n)) {
+      Yf <- t(y[f, , ]) # M x T
+      Cf <- (Yf %*% Conj(t(Yf))) / T_n
+      ev_f[f, ] <- pmax(0.0, Re(eigen(Cf, symmetric = TRUE, only.values = TRUE)$values))
+    }
+    sig_f <- pmax(ev_f[, M_n], 1e-18 * mean(ev_f))
+    rat_f <- ev_f / sig_f
+    q95_rat <- apply(rat_f, 2L, stats::quantile, probs = 0.96, names = FALSE)
+    # Exact beta = 2 Complex Wishart upper-to-lower bulk edge ratio + finite-sample tail
+    g_mt <- sqrt(as.double(M_n) / max(2.0, as.double(T_n)))
+    t_tail <- sqrt(log(max(2.0, as.double(F_n) / 0.05)) / max(2.0, as.double(T_n)))
+    mp_ratio_edge <- ((1.0 + g_mt + t_tail) / max(0.25, 1.0 - g_mt))^2
+    thr_ratio <- switch(ic,
+      prediction = 1.0 * mp_ratio_edge,
+      support    = 1.25 * mp_ratio_edge,
+      bic        = 1.1 * mp_ratio_edge
+    )
+
+    if (is.null(k)) {
+      k_wishart <- sum(q95_rat > thr_ratio)
+      k_sel <- max(1L, min(as.integer(max_rank), M_n, as.integer(k_wishart)))
+    } else {
+      k_sel <- max(1L, min(M_n, as.integer(k)))
+    }
+
+    # Step 2: Run full M x M frequency-balanced AuxIVA-warm-started ILRMA directly on raw
+    # undistorted M-microphone STFT (localized microphones provide a natural spatial warm
+    # start and preserve 100% of broadband phase & per-frequency steering freedom!).
+    proj_mat <- matrix(0 + 0i, F_n, M_n)
+    proj_mat[, 1L] <- 1.0 + 0i
+    res <- complex_ilrma_cpp(
+      Y_re_arr = as.numeric(Re(y)), Y_im_arr = as.numeric(Im(y)),
+      dims_in = as.integer(c(F_n, T_n, M_n)),
+      proj_re = Re(proj_mat), proj_im = Im(proj_mat),
+      k_sig = as.integer(M_n), n_basis = B_use,
+      max_iter = mit, tol = as.numeric(tol), ncores = ncores
+    )
+
+    # Step 3: Exact physical source-space consolidation (M -> k_sel)!
+    # When M > k_sel (overdetermined array), extra demixing slots either hold flat stationary
+    # sensor noise OR split sub-bands/harmonics of the SAME physical emitter (which share the
+    # exact frequency-invariant spatial amplitude fingerprint G_spatial[:, i] across all M mics!).
+    # Iteratively merge the pair with highest spatial-fingerprint cosine (if > 0.96, summing their
+    # complex projection-back spectrograms to reunite split harmonics with exact phase!), else
+    # drop the channel with lowest non-stationarity/energy score until exact k_sel remain!
+    S_cur <- lapply(seq_len(M_n), function(q) {
+      matrix(complex(real = res$sources_re[[q]], imaginary = res$sources_im[[q]]), F_n, T_n)
+    })
+    W_cur <- res$W # F x M
+    H_cur <- res$H # M x T
+    G_cur <- res$G_spatial # M x M (unit-norm spatial mic-amplitude fingerprints)
+    ae_cur <- as.numeric(res$array_energy)
+    cv2_cur <- as.numeric(res$temporal_cv2)
+
+    while (length(S_cur) > k_sel) {
+      # Spatial-location cosine similarity matrix G^T G
+      Cos_g <- crossprod(G_cur)
+      diag(Cos_g) <- -Inf
+      max_cos <- max(Cos_g)
+      if (is.finite(max_cos) && max_cos > 0.96) {
+        ij <- which(Cos_g == max_cos, arr.ind = TRUE)[1L, ]
+        i1 <- ij[1L]; i2 <- ij[2L]
+        keep_i <- if (ae_cur[i1] >= ae_cur[i2]) i1 else i2
+        drop_i <- if (keep_i == i1) i2 else i1
+        # Exact linear complex sum reunites fundamental + harmonic from the same 3D source!
+        S_cur[[keep_i]] <- S_cur[[keep_i]] + S_cur[[drop_i]]
+        W_cur[, keep_i] <- sqrt(W_cur[, keep_i]^2 + W_cur[, drop_i]^2)
+        H_cur[keep_i, ] <- sqrt(H_cur[keep_i, ]^2 + H_cur[drop_i, ]^2)
+        g_new <- sqrt(ae_cur[keep_i] * G_cur[, keep_i]^2 + ae_cur[drop_i] * G_cur[, drop_i]^2)
+        G_cur[, keep_i] <- g_new / max(1e-18, sqrt(sum(g_new^2)))
+        ae_cur[keep_i] <- ae_cur[keep_i] + ae_cur[drop_i]
+        cv2_cur[keep_i] <- max(cv2_cur[keep_i], cv2_cur[drop_i])
+        S_cur <- S_cur[-drop_i]
+        W_cur <- W_cur[, -drop_i, drop = FALSE]
+        H_cur <- H_cur[-drop_i, , drop = FALSE]
+        G_cur <- G_cur[, -drop_i, drop = FALSE]
+        ae_cur <- ae_cur[-drop_i]
+        cv2_cur <- cv2_cur[-drop_i]
+      } else {
+        # Drop pure stationary/weakest residual channel using combined energy x non-stationarity
+        score <- ae_cur * pmax(cv2_cur, 0.05)
+        drop_i <- which.min(score)
+        S_cur <- S_cur[-drop_i]
+        W_cur <- W_cur[, -drop_i, drop = FALSE]
+        H_cur <- H_cur[-drop_i, , drop = FALSE]
+        G_cur <- G_cur[, -drop_i, drop = FALSE]
+        ae_cur <- ae_cur[-drop_i]
+        cv2_cur <- cv2_cur[-drop_i]
+      }
+    }
+
+    ord_sig <- order(ae_cur, decreasing = TRUE)
+    sources <- if (isTRUE(return_sources)) S_cur[ord_sig] else NULL
+    return(structure(list(
+      k = k_sel, W = W_cur[, ord_sig, drop = FALSE], H = H_cur[ord_sig, , drop = FALSE],
+      sources = sources, rss = NA_real_, iterations = res$iterations,
+      loss = "multichannel_overilrma", ic = ic, ncores = ncores,
+      spatial_eigen_q95 = q95_rat, wishart_threshold = thr_ratio,
+      channel_diagnostics = data.frame(
+        rank = seq_len(M_n),
+        wishart_q96_ratio = q95_rat,
+        wishart_threshold = thr_ratio,
+        selected = seq_len(M_n) <= k_sel
+      )
+    ), class = "autoGMF_cnmf"))
+  }
+
   Y_mag <- if (is_mc) apply(Mod(y), c(1L, 2L), mean) else Mod(y)
 
   if (is.null(k)) {

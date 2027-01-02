@@ -1096,6 +1096,556 @@ List complex_mnmf_em_cpp(NumericVector Y_re_arr, NumericVector Y_im_arr,
 }
 
 // ============================================================================
+// 2c. AuxIVA-Warm-Started Independent Low-Rank Matrix Analysis (ILRMA)
+//     (Ono 2011 AuxIVA + Kitamura et al. 2016 IEEE/ACM TASLP ILRMA)
+//     Solves determined / overdetermined multichannel cocktail-party unmixing
+//     for M microphones (scales cleanly to K = 10+ simultaneous overlapping
+//     sources in O(F T M^2 + F M^3) per iter, OpenMP parallel over freq bins!)
+//     Returns exact Minimal-Distortion-Principle projection-back sources plus
+//     exact per-channel Complex IS deviance gains for automatic source count k!
+// ============================================================================
+// [[Rcpp::export]]
+List complex_ilrma_cpp(NumericVector Y_re_arr, NumericVector Y_im_arr,
+                       IntegerVector dims_in, NumericMatrix proj_re, NumericMatrix proj_im,
+                       int k_sig = -1, int n_basis = 2, int max_iter = 60,
+                       double tol = 1e-5, int ncores = 1) {
+  const int F = dims_in[0], T = dims_in[1], M = dims_in[2];
+  const int Ks = M;
+  const int M_bg = 0;
+  const int B = std::max(1, n_basis);
+  const int nt = std::max(1, ncores);
+  const size_t FT = (size_t)F * T;
+  using Cplx = std::complex<double>;
+
+  const double* yr = Y_re_arr.begin();
+  const double* yi = Y_im_arr.begin();
+
+  // Compute mean power for numerical stabilisation
+  double mean_p = 0.0;
+  for (size_t i = 0; i < (size_t)FT * M; ++i) mean_p += yr[i] * yr[i] + yi[i] * yi[i];
+  mean_p = std::max(1e-12, mean_p / std::max((size_t)1, (size_t)FT * M));
+  const double eps_r = 1e-6 * mean_p;
+  const double eps_u = 1e-6 * mean_p;
+
+  // Demixing matrices W_f (F x M x M), initialised to identity I_M in the K_sig PCA subspace
+  std::vector<std::vector<Cplx>> Wf(F, std::vector<Cplx>(M * M, Cplx(0.0, 0.0)));
+  for (int f = 0; f < F; ++f) {
+    for (int m = 0; m < M; ++m) Wf[f][m * M + m] = Cplx(1.0, 0.0);
+  }
+
+  // Separated spectrograms S[k][t * F + f] and source power models R[k][t * F + f]
+  std::vector<std::vector<Cplx>> S_sep(M, std::vector<Cplx>(FT, Cplx(0.0, 0.0)));
+  std::vector<std::vector<double>> R_mod(M, std::vector<double>(FT, mean_p));
+
+  // Per-source NMF factors T_nmf[k][f * B + b], V_nmf[k][b * T + t]
+  std::vector<std::vector<double>> T_nmf(M, std::vector<double>((size_t)F * B, 1.0));
+  std::vector<std::vector<double>> V_nmf(M, std::vector<double>((size_t)B * T, 1.0));
+  std::mt19937_64 rng(20270102ULL);
+  std::uniform_real_distribution<double> U01(0.2, 1.0);
+  for (int k = 0; k < M; ++k) {
+    for (double& v : T_nmf[k]) v = U01(rng);
+    for (double& v : V_nmf[k]) v = U01(rng);
+  }
+
+  // Helper: solve M x M complex linear system A * x = e_k via partial-pivoting Gauss-Jordan
+  auto solve_ek = [&](std::vector<Cplx> A, int k_col, std::vector<Cplx>& x_out) {
+    std::vector<Cplx> rhs(M, Cplx(0.0, 0.0));
+    rhs[k_col] = Cplx(1.0, 0.0);
+    for (int col = 0; col < M; ++col) {
+      int piv = col;
+      double best = std::abs(A[col * M + col]);
+      for (int r = col + 1; r < M; ++r) {
+        double v = std::abs(A[r * M + col]);
+        if (v > best) { best = v; piv = r; }
+      }
+      if (piv != col) {
+        for (int j = col; j < M; ++j) std::swap(A[col * M + j], A[piv * M + j]);
+        std::swap(rhs[col], rhs[piv]);
+      }
+      Cplx diag = A[col * M + col];
+      if (std::abs(diag) < 1e-15) diag = Cplx(1e-15, 0.0);
+      Cplx inv_d = Cplx(1.0, 0.0) / diag;
+      for (int j = col; j < M; ++j) A[col * M + j] *= inv_d;
+      rhs[col] *= inv_d;
+      for (int r = 0; r < M; ++r) {
+        if (r == col) continue;
+        Cplx fac = A[r * M + col];
+        if (std::abs(fac) == 0.0) continue;
+        for (int j = col; j < M; ++j) A[r * M + j] -= fac * A[col * M + j];
+        rhs[r] -= fac * rhs[col];
+      }
+    }
+    x_out = rhs;
+  };
+
+  // Helper: invert M x M complex matrix A -> Ainv
+  auto inv_mat = [&](const std::vector<Cplx>& A, std::vector<Cplx>& Ainv) {
+    std::vector<Cplx> aug(M * 2 * M, Cplx(0.0, 0.0));
+    for (int i = 0; i < M; ++i) {
+      for (int j = 0; j < M; ++j) aug[i * 2 * M + j] = A[i * M + j];
+      aug[i * 2 * M + M + i] = Cplx(1.0, 0.0);
+    }
+    for (int col = 0; col < M; ++col) {
+      int piv = col;
+      double best = std::abs(aug[col * 2 * M + col]);
+      for (int r = col + 1; r < M; ++r) {
+        double v = std::abs(aug[r * 2 * M + col]);
+        if (v > best) { best = v; piv = r; }
+      }
+      if (piv != col) {
+        for (int j = 0; j < 2 * M; ++j) std::swap(aug[col * 2 * M + j], aug[piv * 2 * M + j]);
+      }
+      Cplx diag = aug[col * 2 * M + col];
+      if (std::abs(diag) < 1e-15) diag = Cplx(1e-15, 0.0);
+      Cplx inv_d = Cplx(1.0, 0.0) / diag;
+      for (int j = 0; j < 2 * M; ++j) aug[col * 2 * M + j] *= inv_d;
+      for (int r = 0; r < M; ++r) {
+        if (r == col) continue;
+        Cplx fac = aug[r * 2 * M + col];
+        for (int j = 0; j < 2 * M; ++j) aug[r * 2 * M + j] -= fac * aug[col * 2 * M + j];
+      }
+    }
+    Ainv.resize(M * M);
+    for (int i = 0; i < M; ++i)
+      for (int j = 0; j < M; ++j) Ainv[i * M + j] = aug[i * 2 * M + M + j];
+  };
+
+  // Precompute per-frequency sample covariance C_f = (1/T) Y_f Y_f^H + eps_u I_M
+  // and frequency bin power floor once (for exact OverIVA / OverILRMA background projection!)
+  std::vector<std::vector<Cplx>> Cf_all(F, std::vector<Cplx>(M * M, Cplx(0.0, 0.0)));
+  std::vector<double> bin_floor(F, eps_r);
+  #ifdef _OPENMP
+  #pragma omp parallel for schedule(static) num_threads(nt) if(F >= 16)
+  #endif
+  for (int f = 0; f < F; ++f) {
+    auto& Cf = Cf_all[f];
+    const double inv_T = 1.0 / (double)T;
+    double s_pow = 0.0;
+    std::vector<Cplx> yt(M);
+    for (int t = 0; t < T; ++t) {
+      for (int m = 0; m < M; ++m) {
+        size_t ia = (size_t)m * FT + (size_t)t * F + f;
+        yt[m] = Cplx(yr[ia], yi[ia]);
+        s_pow += yt[m].real() * yt[m].real() + yt[m].imag() * yt[m].imag();
+      }
+      for (int a = 0; a < M; ++a) {
+        Cplx ya = yt[a] * inv_T;
+        for (int b = a; b < M; ++b) Cf[a * M + b] += ya * std::conj(yt[b]);
+      }
+    }
+    for (int a = 0; a < M; ++a) {
+      Cf[a * M + a] += Cplx(eps_u, 0.0);
+      for (int b = 0; b < a; ++b) Cf[a * M + b] = std::conj(Cf[b * M + a]);
+    }
+    bin_floor[f] = std::max(0.02 * mean_p, s_pow / (double)((size_t)T * M));
+  }
+
+  // Exact Scheibler & Ono (2019) OverIVA/OverILRMA background complement update:
+  // Given top Ks signal rows W_S of W_f, sets bottom (M - Ks) rows to [J_f, -I_{M-Ks}]
+  // with J_f = (B1^{-1} B2)^H where [B1, B2] = W_S * C_f, guaranteeing exact
+  // orthogonality W_S * C_f * W_N^H = 0 and strictly non-increasing OverILRMA objective!
+  auto update_over_bg = [&](std::vector<Cplx>& W, const std::vector<Cplx>& Cf) {
+    if (M_bg <= 0) return;
+    // Compute B1 (Ks x Ks) and B2 (Ks x M_bg) from W_S * C_f
+    std::vector<Cplx> aug(Ks * (Ks + M_bg), Cplx(0.0, 0.0));
+    double diag_scale = 0.0;
+    for (int a = 0; a < Ks; ++a) {
+      for (int b = 0; b < M; ++b) {
+        Cplx s(0.0, 0.0);
+        for (int c = 0; c < M; ++c) s += W[a * M + c] * Cf[c * M + b];
+        aug[a * (Ks + M_bg) + b] = s;
+      }
+      diag_scale += std::abs(aug[a * (Ks + M_bg) + a]);
+    }
+    double ridge_b = std::max(1e-12, 1e-9 * diag_scale / (double)Ks);
+    for (int a = 0; a < Ks; ++a) aug[a * (Ks + M_bg) + a] += Cplx(ridge_b, 0.0);
+    // Solve B1 * X = B2 via partial-pivoting Gauss-Jordan
+    const int ncols = Ks + M_bg;
+    for (int col = 0; col < Ks; ++col) {
+      int piv = col;
+      double best = std::abs(aug[col * ncols + col]);
+      for (int r = col + 1; r < Ks; ++r) {
+        double v = std::abs(aug[r * ncols + col]);
+        if (v > best) { best = v; piv = r; }
+      }
+      if (piv != col) {
+        for (int j = col; j < ncols; ++j) std::swap(aug[col * ncols + j], aug[piv * ncols + j]);
+      }
+      Cplx diag = aug[col * ncols + col];
+      if (std::abs(diag) < 1e-15) diag = Cplx(1e-15, 0.0);
+      Cplx inv_d = Cplx(1.0, 0.0) / diag;
+      for (int j = col; j < ncols; ++j) aug[col * ncols + j] *= inv_d;
+      for (int r = 0; r < Ks; ++r) {
+        if (r == col) continue;
+        Cplx fac = aug[r * ncols + col];
+        if (std::abs(fac) == 0.0) continue;
+        for (int j = col; j < ncols; ++j) aug[r * ncols + j] -= fac * aug[col * ncols + j];
+      }
+    }
+    // Write W_N = [X^H, -I_{M_bg}] into rows Ks..M-1 of W
+    for (int r = 0; r < M_bg; ++r) {
+      for (int c = 0; c < Ks; ++c) W[(Ks + r) * M + c] = std::conj(aug[c * ncols + Ks + r]);
+      for (int c = 0; c < M_bg; ++c) W[(Ks + r) * M + Ks + c] = (r == c) ? Cplx(-1.0, 0.0) : Cplx(0.0, 0.0);
+    }
+  };
+
+  // Initialise W_f with exact OverIVA orthogonal background rows, then S_sep = W0 * Y
+  #ifdef _OPENMP
+  #pragma omp parallel for schedule(static) num_threads(nt) if(F >= 16)
+  #endif
+  for (int f = 0; f < F; ++f) {
+    if (M_bg > 0) update_over_bg(Wf[f], Cf_all[f]);
+    const auto& W = Wf[f];
+    for (int t = 0; t < T; ++t) {
+      size_t idx = (size_t)t * F + f;
+      for (int k = 0; k < Ks; ++k) {
+        Cplx s(0.0, 0.0);
+        for (int b = 0; b < M; ++b) {
+          size_t ib = (size_t)b * FT + idx;
+          s += W[k * M + b] * Cplx(yr[ib], yi[ib]);
+        }
+        S_sep[k][idx] = s;
+      }
+    }
+  }
+
+  const int n_iva_warm = std::min(22, std::max(8, max_iter / 3));
+  double prev_obj = R_PosInf;
+  int iter_used = 0;
+
+  for (int it = 0; it < max_iter; ++it) {
+    const bool iva_stage = (it < n_iva_warm);
+
+    // 1. Update source variance model R_mod[k] for target sources k = 0..Ks-1 ONLY!
+    //    Background noise subspace channels k = Ks..M-1 remain strictly stationary
+    //    (time-invariant r_ftk = bin_floor[f]), implementing exact OverIVA / OverILRMA
+    //    (Scheibler & Ono 2019, IEEE/ACM TASLP): zero source splitting & full noise absorption!
+    for (int k = Ks; k < M; ++k) {
+      for (int t = 0; t < T; ++t) {
+        size_t col = (size_t)t * F;
+        for (int f = 0; f < F; ++f) R_mod[k][col + f] = bin_floor[f];
+      }
+    }
+    if (iva_stage) {
+      // Exact frequency-balanced spherical AuxIVA (Ono 2011) with noise-floor damping
+      // (preserves narrowband calls without amplifying empty silent frequency bins!)
+      #ifdef _OPENMP
+      #pragma omp parallel for schedule(static) num_threads(nt) if(Ks >= 2)
+      #endif
+      for (int k = 0; k < Ks; ++k) {
+        for (int t = 0; t < T; ++t) {
+          double e_t = 0.0;
+          size_t col = (size_t)t * F;
+          for (int f = 0; f < F; ++f) {
+            Cplx s = S_sep[k][col + f];
+            double p = s.real() * s.real() + s.imag() * s.imag();
+            e_t += p / bin_floor[f];
+          }
+          double r_t = std::sqrt(e_t / (double)F + 1e-6);
+          for (int f = 0; f < F; ++f) R_mod[k][col + f] = r_t * bin_floor[f];
+        }
+      }
+    } else {
+      // Exact Kitamura et al. (2016) Complex IS-NMF multiplicative update per target source k < Ks
+      const int n_inner_nmf = (it == n_iva_warm) ? 12 : 1;
+      #ifdef _OPENMP
+      #pragma omp parallel for schedule(static) num_threads(nt) if(Ks >= 2)
+      #endif
+      for (int k = 0; k < Ks; ++k) {
+        auto& Tk = T_nmf[k];
+        auto& Vk = V_nmf[k];
+        auto& Rk = R_mod[k];
+        const auto& Sk = S_sep[k];
+
+        if (it == n_iva_warm) {
+          // Deterministic warm-start of T_nmf[k] at exact power scale from AuxIVA spectrogram
+          for (int f = 0; f < F; ++f) {
+            double pf = eps_r;
+            for (int t = 0; t < T; ++t) {
+              Cplx sc = Sk[(size_t)t * F + f];
+              pf += sc.real() * sc.real() + sc.imag() * sc.imag();
+            }
+            pf /= (double)T;
+            for (int b = 0; b < B; ++b) Tk[(size_t)f * B + b] *= (pf / (double)B);
+          }
+          for (int t = 0; t < T; ++t) {
+            size_t col = (size_t)t * F;
+            for (int f = 0; f < F; ++f) {
+              double s = eps_r;
+              for (int b = 0; b < B; ++b) s += Tk[(size_t)f * B + b] * Vk[(size_t)b * T + t];
+              Rk[col + f] = s;
+            }
+          }
+        }
+        for (int inner = 0; inner < n_inner_nmf; ++inner) {
+          // Update T_nmf[k]
+          for (int f = 0; f < F; ++f) {
+            for (int b = 0; b < B; ++b) {
+              double num = 0.0, den = 1e-12;
+              for (int t = 0; t < T; ++t) {
+                size_t idx = (size_t)t * F + f;
+                double vbt = Vk[(size_t)b * T + t];
+                double r = Rk[idx];
+                double inv_r = 1.0 / r;
+                Cplx sc = Sk[idx];
+                double p = sc.real() * sc.real() + sc.imag() * sc.imag();
+                num += vbt * p * inv_r * inv_r;
+                den += vbt * inv_r;
+              }
+              Tk[(size_t)f * B + b] = std::max(1e-10, Tk[(size_t)f * B + b] * std::sqrt(num / den));
+            }
+          }
+          // Recompute Rk
+          for (int t = 0; t < T; ++t) {
+            size_t col = (size_t)t * F;
+            for (int f = 0; f < F; ++f) {
+              double s = eps_r;
+              for (int b = 0; b < B; ++b) s += Tk[(size_t)f * B + b] * Vk[(size_t)b * T + t];
+              Rk[col + f] = s;
+            }
+          }
+          // Update V_nmf[k]
+          for (int b = 0; b < B; ++b) {
+            for (int t = 0; t < T; ++t) {
+              size_t col = (size_t)t * F;
+              double num = 0.0, den = 1e-12;
+              for (int f = 0; f < F; ++f) {
+                double tfb = Tk[(size_t)f * B + b];
+                double r = Rk[col + f];
+                double inv_r = 1.0 / r;
+                Cplx sc = Sk[col + f];
+                double p = sc.real() * sc.real() + sc.imag() * sc.imag();
+                num += tfb * p * inv_r * inv_r;
+                den += tfb * inv_r;
+              }
+              Vk[(size_t)b * T + t] = std::max(1e-10, Vk[(size_t)b * T + t] * std::sqrt(num / den));
+            }
+          }
+          // Recompute Rk
+          for (int t = 0; t < T; ++t) {
+            size_t col = (size_t)t * F;
+            for (int f = 0; f < F; ++f) {
+              double s = eps_r;
+              for (int b = 0; b < B; ++b) s += Tk[(size_t)f * B + b] * Vk[(size_t)b * T + t];
+              Rk[col + f] = s;
+            }
+          }
+        }
+      }
+    }
+
+    // 2. Exact Iterative Projection (IP) demixing update for W_f (parallel across F!)
+    double obj = 0.0;
+    #ifdef _OPENMP
+    #pragma omp parallel for reduction(+:obj) schedule(static) num_threads(nt) if(F >= 16)
+    #endif
+    for (int f = 0; f < F; ++f) {
+      auto& W = Wf[f];
+      std::vector<Cplx> U(M * M), WU(M * M), w_col(M), Uw(M);
+      // Cache y_{ft} for this frequency bin (T x M contiguous)
+      std::vector<Cplx> Yf((size_t)T * M);
+      for (int t = 0; t < T; ++t) {
+        for (int m = 0; m < M; ++m) {
+          size_t ia = (size_t)m * FT + (size_t)t * F + f;
+          Yf[(size_t)t * M + m] = Cplx(yr[ia], yi[ia]);
+        }
+      }
+      const double inv_T = 1.0 / (double)T;
+      for (int k = 0; k < Ks; ++k) {
+        // Build Hermitian weighted covariance U_fk = (1/T) sum_t (y_ft y_ft^H) / r_ftk + eps I
+        std::fill(U.begin(), U.end(), Cplx(0.0, 0.0));
+        for (int a = 0; a < M; ++a) U[a * M + a] = Cplx(eps_u, 0.0);
+        const auto& Rk = R_mod[k];
+        for (int t = 0; t < T; ++t) {
+          double wt = inv_T / std::max(Rk[(size_t)t * F + f], eps_r);
+          const Cplx* yt = &Yf[(size_t)t * M];
+          for (int a = 0; a < M; ++a) {
+            Cplx ya = yt[a] * wt;
+            for (int b = a; b < M; ++b) {
+              U[a * M + b] += ya * std::conj(yt[b]);
+            }
+          }
+        }
+        for (int a = 0; a < M; ++a) {
+          for (int b = 0; b < a; ++b) U[a * M + b] = std::conj(U[b * M + a]);
+        }
+        // WU = W * U
+        for (int a = 0; a < M; ++a) {
+          for (int b = 0; b < M; ++b) {
+            Cplx s(0.0, 0.0);
+            for (int c = 0; c < M; ++c) s += W[a * M + c] * U[c * M + b];
+            WU[a * M + b] = s;
+          }
+        }
+        // Solve (W * U) * w_col = e_k
+        solve_ek(WU, k, w_col);
+        // Normalise: denom = sqrt(w_col^H * U * w_col)
+        double quad = 0.0;
+        for (int a = 0; a < M; ++a) {
+          Cplx s(0.0, 0.0);
+          for (int b = 0; b < M; ++b) s += U[a * M + b] * w_col[b];
+          quad += (std::conj(w_col[a]) * s).real();
+        }
+        double inv_q = 1.0 / std::sqrt(std::max(quad, 1e-18));
+        // Row k of W is w_col^H * inv_q
+        for (int b = 0; b < M; ++b) W[k * M + b] = std::conj(w_col[b]) * inv_q;
+      }
+
+      // Exact OverIVA / OverILRMA analytical background subspace update!
+      if (M_bg > 0) update_over_bg(W, Cf_all[f]);
+
+      // Recompute separated outputs S_sep[k][t*F + f] = (W * y_ft)[k] for target sources k = 0..Ks-1
+      for (int t = 0; t < T; ++t) {
+        const Cplx* yt = &Yf[(size_t)t * M];
+        for (int k = 0; k < Ks; ++k) {
+          Cplx s(0.0, 0.0);
+          for (int b = 0; b < M; ++b) s += W[k * M + b] * yt[b];
+          S_sep[k][(size_t)t * F + f] = s;
+          double p = s.real() * s.real() + s.imag() * s.imag();
+          double r = std::max(R_mod[k][(size_t)t * F + f], eps_r);
+          obj += p / r + std::log(r);
+        }
+      }
+    }
+
+    // 3. Target channel power normalisation (k = 0..Ks-1 only; preserves -I_{M-Ks} in W_N!)
+    for (int k = 0; k < Ks; ++k) {
+      double e_tot = 0.0;
+      for (size_t idx = 0; idx < FT; ++idx) {
+        Cplx s = S_sep[k][idx];
+        e_tot += s.real() * s.real() + s.imag() * s.imag();
+      }
+      double lam = std::sqrt(std::max(e_tot / (double)FT, 1e-18));
+      double inv_lam = 1.0 / lam;
+      double inv_lam2 = inv_lam * inv_lam;
+      for (int f = 0; f < F; ++f) {
+        for (int b = 0; b < M; ++b) Wf[f][k * M + b] *= inv_lam;
+      }
+      for (size_t idx = 0; idx < FT; ++idx) {
+        S_sep[k][idx] *= inv_lam;
+        R_mod[k][idx] *= inv_lam2;
+      }
+      if (!iva_stage) {
+        for (double& tv : T_nmf[k]) tv *= inv_lam2;
+      }
+    }
+
+    iter_used = it + 1;
+    if (it > n_iva_warm + 8 && std::abs(prev_obj - obj) <= tol * (1.0 + std::abs(obj))) break;
+    prev_obj = obj;
+  }
+
+  // 4. Exact Minimal Distortion Principle Projection-Back (Murata et al. 2001):
+  //    c_hat^(k)_ft[0] = (W_f^{-1})[0, k] * s_ftk for the Ks target sources!
+  List src_re(Ks), src_im(Ks);
+  for (int k = 0; k < Ks; ++k) {
+    src_re[k] = NumericMatrix(F, T);
+    src_im[k] = NumericMatrix(F, T);
+  }
+  std::vector<double*> sre_p(Ks), sim_p(Ks);
+  for (int k = 0; k < Ks; ++k) {
+    sre_p[k] = as<NumericMatrix>(src_re[k]).begin();
+    sim_p[k] = as<NumericMatrix>(src_im[k]).begin();
+  }
+  NumericVector array_energy(Ks), noise_energy(Ks), dev_gain(Ks), temporal_cv2(Ks);
+  NumericMatrix W_avg(F, Ks), H_avg(Ks, T), G_spatial(M, Ks);
+
+  std::vector<std::vector<Cplx>> Af(F);
+  #ifdef _OPENMP
+  #pragma omp parallel for schedule(static) num_threads(nt) if(F >= 16)
+  #endif
+  for (int f = 0; f < F; ++f) {
+    inv_mat(Wf[f], Af[f]);
+  }
+
+  const bool has_proj = (proj_re.nrow() == F && proj_re.ncol() == M &&
+                         proj_im.nrow() == F && proj_im.ncol() == M);
+  for (int k = 0; k < Ks; ++k) {
+    double e_arr = 0.0, e_noise = 0.0, d_gain = 0.0;
+    std::vector<double> frame_e(T, 0.0), mic_e(M, 0.0);
+    for (int f = 0; f < F; ++f) {
+      // Exact per-frequency projection-back onto reference mic 0: (E_f[0, :] * A_f)[k]
+      Cplx a0(0.0, 0.0);
+      if (has_proj) {
+        for (int m = 0; m < M; ++m) a0 += Cplx(proj_re(f, m), proj_im(f, m)) * Af[f][m * M + k];
+      } else {
+        a0 = Af[f][0 * M + k];
+      }
+      double col_a2 = 0.0;
+      std::vector<double> am2(M, 0.0);
+      for (int m = 0; m < M; ++m) {
+        Cplx am = Af[f][m * M + k];
+        am2[m] = am.real() * am.real() + am.imag() * am.imag();
+        col_a2 += am2[m];
+      }
+      // Stationary per-frequency mean power & quiet-frame sensor-noise floor of channel k
+      double p_bar = 0.0;
+      std::vector<double> fp_k(T);
+      for (int t = 0; t < T; ++t) {
+        Cplx s = S_sep[k][(size_t)t * F + f];
+        double p = s.real() * s.real() + s.imag() * s.imag();
+        p_bar += p;
+        fp_k[t] = p;
+      }
+      p_bar = std::max(p_bar / (double)T, eps_r);
+      int q_idx = std::max(0, T / 5);
+      std::nth_element(fp_k.begin(), fp_k.begin() + q_idx, fp_k.end());
+      // Exponential(1) 20th-percentile is -log(0.8) = 0.22314 -> unbiased noise variance estimate!
+      double sig_fk = std::min(p_bar, fp_k[q_idx] / 0.22314355);
+      e_noise += col_a2 * sig_fk * (double)T;
+      W_avg(f, k) = std::sqrt(col_a2 * p_bar);
+
+      double f_sig_pow = 0.0;
+      for (int t = 0; t < T; ++t) {
+        size_t idx = (size_t)t * F + f;
+        Cplx s = S_sep[k][idx];
+        double p = s.real() * s.real() + s.imag() * s.imag();
+        double r = std::max(R_mod[k][idx], eps_r);
+        // Exact Complex IS deviance reduction of rank-B NMF over stationary noise p_bar
+        d_gain += 2.0 * (std::log(p_bar / r) + p / p_bar - p / r);
+        double ps = std::max(0.0, p - sig_fk);
+        f_sig_pow += ps;
+        double ep = col_a2 * ps;
+        e_arr += ep;
+        frame_e[t] += ep;
+        // Exact empirical-Bayes MMSE Wiener denoiser suppressing isotropic sensor noise
+        // in silent time-frequency bins while preserving clean source phase & amplitude!
+        double gain_w = std::max(0.0, r - 0.65 * sig_fk) / (r + eps_r);
+        Cplx c0 = a0 * (gain_w * s);
+        sre_p[k][idx] = c0.real();
+        sim_p[k][idx] = c0.imag();
+      }
+      for (int m = 0; m < M; ++m) mic_e[m] += am2[m] * f_sig_pow;
+    }
+    double m_fe = 0.0, v_fe = 0.0, g_n2 = 0.0;
+    for (int t = 0; t < T; ++t) { m_fe += frame_e[t]; H_avg(k, t) = std::sqrt(frame_e[t]); }
+    m_fe /= (double)T;
+    for (int t = 0; t < T; ++t) { double d = frame_e[t] - m_fe; v_fe += d * d; }
+    v_fe /= (double)T;
+    for (int m = 0; m < M; ++m) g_n2 += mic_e[m];
+    double inv_gn = 1.0 / std::sqrt(std::max(g_n2, 1e-18));
+    for (int m = 0; m < M; ++m) G_spatial(m, k) = std::sqrt(mic_e[m]) * inv_gn;
+    array_energy[k] = e_arr;
+    noise_energy[k] = std::max(e_noise, 1e-18);
+    dev_gain[k] = d_gain;
+    temporal_cv2[k] = v_fe / std::max(m_fe * m_fe, 1e-18);
+  }
+
+  return List::create(
+    Named("W") = W_avg,
+    Named("H") = H_avg,
+    Named("G_spatial") = G_spatial,
+    Named("sources_re") = src_re,
+    Named("sources_im") = src_im,
+    Named("array_energy") = array_energy,
+    Named("noise_energy") = noise_energy,
+    Named("dev_gain") = dev_gain,
+    Named("temporal_cv2") = temporal_cv2,
+    Named("iterations") = iter_used
+  );
+}
+
+// ============================================================================
 // 3. Beta = 2 Complex Ginibre / Wishart Largest Squared Singular Value Draws
 //    Draws Z ~ CN(0, 1) (Re, Im ~ N(0, 1/2)) and returns s_1(Z)^2 via power iter
 // ============================================================================

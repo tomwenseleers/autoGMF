@@ -72,7 +72,9 @@ complex Wiener-separated source spectrograms ready for
 <span>  <span class="va">y</span>,</span>
 <span>  k <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  loss <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"kl"</span>, <span class="st">"is"</span>, <span class="st">"euclidean"</span><span class="op">)</span>,</span>
-<span>  max_rank <span class="op">=</span> <span class="fl">10L</span>,</span>
+<span>  method <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"auto"</span>, <span class="st">"ilrma"</span>, <span class="st">"mnmf"</span><span class="op">)</span>,</span>
+<span>  n_basis <span class="op">=</span> <span class="fl">2L</span>,</span>
+<span>  max_rank <span class="op">=</span> <span class="fl">16L</span>,</span>
 <span>  ic <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"prediction"</span>, <span class="st">"support"</span>, <span class="st">"bic"</span><span class="op">)</span>,</span>
 <span>  l1_h <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  l2_w <span class="op">=</span> <span class="fl">1e-06</span>,</span>
@@ -94,21 +96,38 @@ multichannel complex STFT array (from <code><a href="stft_matrix.html">stft_matr
 
 <dt id="arg-k">k<a class="anchor" aria-label="anchor" href="#arg-k"></a></dt>
 <dd><p>Optional fixed number of sources. When <code>NULL</code> (default),
-automatically selects the source count via <code>ic</code>.</p></dd>
+automatically selects the source count via <code>ic</code> (using calibrated
+Complex Itakura–Saito deviance-gain pruning on multichannel ILRMA arrays,
+or spectral thresholding on mono spectrograms).</p></dd>
 
 
 <dt id="arg-loss">loss<a class="anchor" aria-label="anchor" href="#arg-loss"></a></dt>
 <dd><p>Divergence family for mono <code>F x T</code> input: <code>"kl"</code>
-(scale-invariant generalised KL + power Wiener filter, default),
+(scale-invariant generalised KL + Wiener filter, default),
 <code>"is"</code> (exact circular complex Gaussian Itakura–Saito NMF), or
 <code>"euclidean"</code> (Kameoka et al. phase-aware complex Euclidean MM).
-Multichannel <code>F x T x M</code> input automatically uses exact multichannel
-Complex Gaussian Spatial–Spectral EM (Ozerov &amp; Fevotte 2010).</p></dd>
+For multichannel <code>F x T x M</code> input, <code>method = "ilrma"</code> (default
+when <code>k &lt;= M</code> or <code>k = NULL</code>) runs AuxIVA-warm-started
+Independent Low-Rank Matrix Analysis (Kitamura et al. 2016) with automatic
+source-count inference, while <code>method = "mnmf"</code> (used automatically
+when underdetermined <code>k &gt; M</code>) runs exact Multichannel Complex
+Spatial–Spectral IS-NMF EM (Duong et al. 2010; Ozerov &amp; Fevotte 2010).</p></dd>
+
+
+<dt id="arg-method">method<a class="anchor" aria-label="anchor" href="#arg-method"></a></dt>
+<dd><p>Multichannel algorithm: <code>"auto"</code> (default: ILRMA when
+<code>is.null(k)</code> or <code>k &lt;= M</code>, MNMF when <code>k &gt; M</code>),
+<code>"ilrma"</code>, or <code>"mnmf"</code>.</p></dd>
+
+
+<dt id="arg-n-basis">n_basis<a class="anchor" aria-label="anchor" href="#arg-n-basis"></a></dt>
+<dd><p>Number of NMF spectral bases per source inside multichannel
+ILRMA (default <code>2L</code>; captures broadband FM sweeps and speech).</p></dd>
 
 
 <dt id="arg-max-rank">max_rank<a class="anchor" aria-label="anchor" href="#arg-max-rank"></a></dt>
 <dd><p>Maximum candidate source count when <code>k = NULL</code> (default
-<code>10L</code>).</p></dd>
+<code>16L</code>).</p></dd>
 
 
 <dt id="arg-ic">ic<a class="anchor" aria-label="anchor" href="#arg-ic"></a></dt>

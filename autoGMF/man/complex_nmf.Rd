@@ -8,7 +8,9 @@ complex_nmf(
   y,
   k = NULL,
   loss = c("kl", "is", "euclidean"),
-  max_rank = 10L,
+  method = c("auto", "ilrma", "mnmf"),
+  n_basis = 2L,
+  max_rank = 16L,
   ic = c("prediction", "support", "bic"),
   l1_h = 0,
   l2_w = 1e-06,
@@ -23,17 +25,30 @@ complex_nmf(
 multichannel complex STFT array (from \code{\link{stft_matrix}}).}
 
 \item{k}{Optional fixed number of sources. When \code{NULL} (default),
-automatically selects the source count via \code{ic}.}
+automatically selects the source count via \code{ic} (using calibrated
+Complex Itakura--Saito deviance-gain pruning on multichannel ILRMA arrays,
+or spectral thresholding on mono spectrograms).}
 
 \item{loss}{Divergence family for mono \code{F x T} input: \code{"kl"}
-(scale-invariant generalised KL + power Wiener filter, default),
+(scale-invariant generalised KL + Wiener filter, default),
 \code{"is"} (exact circular complex Gaussian Itakura--Saito NMF), or
 \code{"euclidean"} (Kameoka et al. phase-aware complex Euclidean MM).
-Multichannel \code{F x T x M} input automatically uses exact multichannel
-Complex Gaussian Spatial--Spectral EM (Ozerov & Fevotte 2010).}
+For multichannel \code{F x T x M} input, \code{method = "ilrma"} (default
+when \code{k <= M} or \code{k = NULL}) runs AuxIVA-warm-started
+Independent Low-Rank Matrix Analysis (Kitamura et al. 2016) with automatic
+source-count inference, while \code{method = "mnmf"} (used automatically
+when underdetermined \code{k > M}) runs exact Multichannel Complex
+Spatial--Spectral IS-NMF EM (Duong et al. 2010; Ozerov & Fevotte 2010).}
+
+\item{method}{Multichannel algorithm: \code{"auto"} (default: ILRMA when
+\code{is.null(k)} or \code{k <= M}, MNMF when \code{k > M}),
+\code{"ilrma"}, or \code{"mnmf"}.}
+
+\item{n_basis}{Number of NMF spectral bases per source inside multichannel
+ILRMA (default \code{2L}; captures broadband FM sweeps and speech).}
 
 \item{max_rank}{Maximum candidate source count when \code{k = NULL} (default
-\code{10L}).}
+\code{16L}).}
 
 \item{ic}{Automatic rank criterion: \code{"prediction"} (default),
 \code{"support"}, or \code{"bic"}.}

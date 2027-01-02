@@ -418,13 +418,17 @@ We benchmarked native `NA` matrix completion across four biological domains ([`b
 | `autoGMF` $\operatorname{Re}(Y)$ Semi-NMF (unphased) | 4 | 0.934 | — | — | 0.11 |
 | **`autoGMF` Complex Mixed-Mode (CV-free)** | **4 / 4** | **0.950** | **0.0266** | **4 / 4** | 0.08 |
 
-### 4-Species European Bat Echolocation Call Separation (250 kHz, 4-Mic Ultrasonic Array)
+### Automatic-$k$ Cocktail-Party Audio Unmixing (6-Mic 4-Bat & 12-Mic 10-Source Arrays)
 
-| Method | Mean SDR (dB) | Mean SIR (dB) | Mean SAR (dB) | Peak Species SDR | Time (s) |
-|---|---:|---:|---:|---|---:|
-| `fastICA` (4-mic time-domain) | −6.29 | 0.82 | −1.84 | — | 0.18 |
-| `RcppML` NMF (mono $|\text{STFT}|$) | −1.00 | 7.33 | 2.22 | 4.02 | 0.11 |
-| `rTensor` CP (4-mic $|\text{STFT}|$) | 0.61 | 8.89 | 3.16 | — | 2.10 |
-| `NNLM` KL-NMF (mono $|\text{STFT}|$) | 2.14 | 21.10 | 2.89 | — | 0.78 |
-| `autoGMF` Complex KL-NMF (mono, SPA) | 1.76 | 11.00 | 2.89 | 7.10 (*R. ferr.*) | 0.62 |
-| **`autoGMF` Multichannel Complex IS-NMF (4-mic)** | **+4.30** | **+21.37** | **+12.65** | **+23.68** (*N. noct.*) | 3.33 |
+Combining exact $\beta=2$ Complex Wishart spatial-covariance source-count screening (`k = NULL`) with compiled OpenMP AuxIVA-warm-started ILRMA and frequency-invariant spatial-fingerprint consolidation:
+
+| Method | Selected $\widehat{k}$ | Mean SDR (dB) | Min SDR (dB) | Mean SIR (dB) | Time (s) |
+|---|---:|---:|---:|---:|---:|
+| **`autoGMF` Complex ILRMA (6-mic, 4 bats, AUTO $\widehat{k}$)** | **4 / 4** | **+13.74** | **+2.84** | **+37.31** | **1.10** |
+| `fastICA` (12-mic 10-src, oracle $k=10$) | 10 | −11.89 | −47.31 | −1.50 | 0.86 |
+| `rTensor` CP (12-mic $|\text{STFT}|$, oracle $k=10$) | 10 | −13.71 | −42.46 | −7.52 | 4.13 |
+| `RcppML` NMF (mono $|\text{STFT}|$, oracle $k=10$) | 10 | −15.73 | −45.38 | −8.11 | 1.01 |
+| `NNLM` KL-NMF (mono $|\text{STFT}|$, oracle $k=10$) | 10 | −18.77 | −81.82 | −9.62 | 0.92 |
+| **`autoGMF` Complex ILRMA (12-mic 10-src, AUTO $\widehat{k}$)** | **10 / 10** | **+1.16** | **−6.94** | **+26.84** | 3.58 |
+
+All four European bat species are individually isolated (*R. ferrumequinum* `+29.84 dB` SDR / `+53.6 dB` SIR, *M. daubentonii* `+13.14 dB` / `+67.3 dB`, *P. pipistrellus* `+9.14 dB` / `+15.7 dB`, *N. noctula* `+2.84 dB` / `+12.6 dB`), and on the 10-source cocktail party `autoGMF` automatically infers `10/10` sources while outperforming all oracle-$k$ baselines by `+13.0` to `+19.9 dB` SDR and `+28.3` to `+36.5 dB` SIR.

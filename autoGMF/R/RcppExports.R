@@ -13,6 +13,10 @@ complex_mnmf_em_cpp <- function(Y_re_arr, Y_im_arr, dims_in, W0, H0, max_iter = 
     .Call(`_autoGMF_complex_mnmf_em_cpp`, Y_re_arr, Y_im_arr, dims_in, W0, H0, max_iter, tol, ncores)
 }
 
+complex_ilrma_cpp <- function(Y_re_arr, Y_im_arr, dims_in, proj_re, proj_im, k_sig = -1L, n_basis = 2L, max_iter = 60L, tol = 1e-5, ncores = 1L) {
+    .Call(`_autoGMF_complex_ilrma_cpp`, Y_re_arr, Y_im_arr, dims_in, proj_re, proj_im, k_sig, n_basis, max_iter, tol, ncores)
+}
+
 complex_white_edges_cpp <- function(n, p, draws, seed = 1L, ncores = 1L) {
     .Call(`_autoGMF_complex_white_edges_cpp`, n, p, draws, seed, ncores)
 }

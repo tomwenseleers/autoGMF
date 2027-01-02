@@ -53,6 +53,17 @@ install.packages(c("remotes", "RSpectra"))
 remotes::install_github("tomwenseleers/autoGMF", subdir = "autoGMF")
 ```
 
+### Optional Cross-Platform GPU Acceleration (`gpu = TRUE / "auto"`) & HPC Threading
+
+`gmf()` supports optional **OpenCL 1.2+ GPU acceleration** (`gpu = FALSE` default, `gpu = TRUE`, or `gpu = "auto"` for large dense matrices) with **zero compile-time GPU SDK**, **zero extra R package dependencies**, and **automatic CPU fallback** whenever no GPU is available:
+
+- **Windows:** Works out of the box with standard NVIDIA GeForce/RTX, AMD Radeon, or Intel Arc/Iris graphics drivers (`OpenCL.dll` in `System32`). No CUDA toolkit or Visual Studio is required.
+- **Linux (including HPC clusters such as KU Leuven VSC `wICE`/`mindwell`):** Requires the system OpenCL ICD loader (`ocl-icd-libopencl1`) and your vendor's ICD runtime (`nvidia-opencl-icd` / `rocm-opencl-runtime` / `intel-opencl-icd` / `mesa-opencl-icd`). On VSC GPU nodes, `/usr/lib64/libOpenCL.so.1` and `/etc/OpenCL/vendors/nvidia.icd` are preinstalled system-wide (and `$EBROOTCUDA/lib64/libOpenCL.so.1` is also probed automatically).
+- **macOS:** Uses the preinstalled system `OpenCL.framework`—no extra driver installation needed.
+- **Check locally or on a cluster:** Run `autoGMF::gpu_available()` and `autoGMF::gpu_info()`.
+- **Cluster CPU & BLAS threading:** `autoGMF` automatically respects `SLURM_CPUS_PER_TASK`, `OMP_NUM_THREADS`, `PBS_NUM_PPN`, and Linux cgroup quotas (avoiding oversubscription on 72–192 core HPC nodes) and coordinates FlexiBLAS, OpenBLAS, oneMKL, and BLIS threads dynamically at runtime.
+- **Extended factorisation controls:** `gmf()` also supports **Semi-NMF** (`nonnegative = c(FALSE, TRUE)`), **box upper bounds** (`upper_bound`), **angular decorrelation** (`angular`), **sparse Graph-Laplacian smoothness** (`graph_U`, `graph_V`, `graph_lambda`), **Tweedie** (`tweedie(1.5)`) and convex **Huber** (`huber(1.345)`) families, **automatic distribution diagnostics** (`auto_family(Y)`), and **out-of-sample frozen-loading projection** (`project(fit, newdata)` / `predict(fit, newdata = ..., type = "scores")`).
+
 ---
 
 ## Showcase 1: Pseudocount-Free Compositional Microbiome Ordination
@@ -142,9 +153,9 @@ fit_ord_lc <- gmf(Y, poisson("identity"), nonnegative = TRUE, ordered = TRUE,
 
 * **Undersampled complex MRI $k$-space completion (`128×128`, 54% missing):** CV-free **`autoGMF` Complex EM-SVD** achieves **`44.81 dB` PSNR** (`NRMSE = 0.0282`, phase $r = 0.9994$ in `1.05 s`), beating zero-filled IFFT (`39.36 dB`) and oracle-rank `softImpute` Re/Im split (`39.45 dB`, **+5.36 dB / 1.85× lower error**).
 * **Raw unphased complex NMR FID (`256×40`, 4 metabolites):** Mixed-mode `nonnegative = c(FALSE, TRUE)` recovers exact `k = 4/4` (`4/4` confirmed by complex `validate_terms()`) with concentration correlation **`r = 0.950`** (`0.08 s`), vs. `0.636` for magnitude-only `RcppML` NMF on $|Y|$.
-* **4-Species European Bat Echolocation Separation ($250\text{ kHz}$, 4-mic ultrasonic array):** Separating overlapping calls of *Nyctalus noctula*, *Pipistrellus pipistrellus*, *Myotis daubentonii*, and *Rhinolophus ferrumequinum*, **4-mic `complex_nmf()`** leads every BSS-Eval metric: **Mean SDR = `+4.30 dB`**, **SIR = `+21.37 dB`**, **SAR = `+12.65 dB`** (more than doubling `NNLM` KL-NMF `+2.14 dB`, `rTensor` `+0.61 dB`, `RcppML` `-1.00 dB`, and `fastICA` `-6.29 dB`, reaching `+23.68 dB` SDR on *N. noctula* and `+17.20 dB` on *P. pipistrellus*).
+* **Automatic-$k$ Cocktail-Party Audio Unmixing (`complex_nmf(S_arr, k = NULL)`):** Combines exact $\beta=2$ Complex Wishart spatial-covariance source-count inference with AuxIVA-warm-started ILRMA and spatial-fingerprint harmonic consolidation. On a 6-mic 4-species European bat mixture (*N. noctula*, *P. pipistrellus*, *M. daubentonii*, *R. ferrumequinum*), it automatically recovers exact **`4/4` species in `1.10 s`** (**Mean SDR = `+13.74 dB`**, **SIR = `+37.31 dB`**, **SAR = `+14.22 dB`**, up to `+29.84 dB` SDR on *R. ferrumequinum*). On a challenging **10-source overlapping cocktail party** (12-mic 3D array), it automatically infers exact **`10/10` sources in `3.58 s`** (**Mean SDR = `+1.16 dB`**, **SIR = `+26.84 dB`**, **Min SDR = `−6.94 dB`**), outperforming oracle-$k$ `fastICA` (`−11.89 dB`), `rTensor` CP (`−13.71 dB`), `RcppML` (`−15.73 dB`), and `NNLM` (`−18.77 dB`) by **`+13.0` to `+19.9 dB` SDR** and **`+28.3` to `+36.5 dB` SIR**.
 
-![Complex MRI k-Space Completion and 4-Species European Bat Echolocation Separation](man/figures/fig_complex_gmf.png)
+![Complex MRI k-Space Completion and Automatic-k Cocktail-Party Audio Unmixing](man/figures/fig_complex_gmf.png)
 
 ```r
 library(autoGMF)
@@ -155,11 +166,11 @@ fit_mri <- gmf(Y_kspace_with_na, ic = "prediction")
 # (B) Raw unphased complex NMR FID (complex spectra + nonnegative real concentrations)
 fit_nmr <- gmf(Y_nmr_complex, nonnegative = c(FALSE, TRUE))
 
-# (C) 4-microphone bat echolocation separation via Multichannel Complex IS-NMF
-S_arr <- array(0 + 0i, dim = c(257L, n_frames, 4L))
-for (m in 1:4) S_arr[, , m] <- stft_matrix(mic_wav[[m]], n_fft = 512L, hop = 128L)
-sep <- complex_nmf(S_arr, k = 4L, ncores = 8L)
-bat1_wav <- istft_signal(sep$sources[[1L]], hop = 128L)
+# (C) Automatic-k multichannel cocktail-party unmixing (k = NULL infers exact source count!)
+S_arr <- array(0 + 0i, dim = c(257L, n_frames, M_mics))
+for (m in seq_len(M_mics)) S_arr[, , m] <- stft_matrix(mic_wav[[m]], n_fft = 512L, hop = 128L)
+sep <- complex_nmf(S_arr, k = NULL, ncores = 8L)
+src1_wav <- istft_signal(sep$sources[[1L]], hop = 128L)
 ```
 
 ---
@@ -199,15 +210,6 @@ validate_rank(val, predict(fit), ranks = 0:2, dispersion = 1)
 * **[autoGRRR](https://tomwenseleers.github.io/autoGRRR/)** — Supervised exponential-family reduced-rank regression, constrained & partial ordination, $q > n$ sparse/ridge multi-omics, discriminant analysis, phylogenetic GLS RRR, and missing-response completion.
 * **[autoGLM](https://tomwenseleers.github.io/autoGLM/)** — Unified best subset and best subset of groups selection across GLMs, GLMMs, phylogenetic GLS/GLMMs, clustered/phylogenetic GEEs, and sparse deconvolution with selective and universal inference.
 * **[autoCluster](https://tomwenseleers.github.io/autoCluster/)** — Exponential-family mixture clustering, sparse feature-selecting clustering, Latent Block Model co-clustering, and Bregman hierarchical channel aggregation unified as constrained matrix factorisation.
-
-### Optional Cross-Platform GPU Acceleration (`gpu = TRUE / "auto"`) & HPC Threading
-
-`gmf()` support optional **OpenCL 1.2+ GPU acceleration** (`gpu = FALSE` default, `gpu = TRUE`, or `gpu = "auto"`) with **zero compile-time GPU SDK**, **zero extra R dependencies**, and **automatic CPU fallback**:
-
-- **Windows:** Works out of the box with standard NVIDIA, AMD, or Intel graphics drivers (`OpenCL.dll`). No CUDA toolkit or Visual Studio required.
-- **Linux / HPC clusters (e.g., KU Leuven VSC `wICE`/`mindwell`):** Uses the system OpenCL ICD loader (`ocl-icd-libopencl1` + vendor ICD such as `nvidia-opencl-icd`); on VSC GPU nodes `/usr/lib64/libOpenCL.so.1` and `/etc/OpenCL/vendors/nvidia.icd` are preinstalled system-wide (and `$EBROOTCUDA/lib64/libOpenCL.so.1` is also probed automatically).
-- **macOS:** Uses the preinstalled system `OpenCL.framework`.
-- **Diagnostics & HPC threading:** Check `autoGMF::gpu_available()` / `autoGMF::gpu_info()`. All solvers automatically respect `SLURM_CPUS_PER_TASK`, `OMP_NUM_THREADS`, `PBS_NUM_PPN`, and Linux cgroup quotas and dynamically coordinate FlexiBLAS, OpenBLAS, oneMKL, and BLIS threads at runtime.
 
 ## Citation
 

@@ -72,6 +72,26 @@ BEGIN_RCPP
     return rcpp_result_gen;
 END_RCPP
 }
+// complex_ilrma_cpp
+List complex_ilrma_cpp(NumericVector Y_re_arr, NumericVector Y_im_arr, IntegerVector dims_in, NumericMatrix proj_re, NumericMatrix proj_im, int k_sig, int n_basis, int max_iter, double tol, int ncores);
+RcppExport SEXP _autoGMF_complex_ilrma_cpp(SEXP Y_re_arrSEXP, SEXP Y_im_arrSEXP, SEXP dims_inSEXP, SEXP proj_reSEXP, SEXP proj_imSEXP, SEXP k_sigSEXP, SEXP n_basisSEXP, SEXP max_iterSEXP, SEXP tolSEXP, SEXP ncoresSEXP) {
+BEGIN_RCPP
+    Rcpp::RObject rcpp_result_gen;
+    Rcpp::RNGScope rcpp_rngScope_gen;
+    Rcpp::traits::input_parameter< NumericVector >::type Y_re_arr(Y_re_arrSEXP);
+    Rcpp::traits::input_parameter< NumericVector >::type Y_im_arr(Y_im_arrSEXP);
+    Rcpp::traits::input_parameter< IntegerVector >::type dims_in(dims_inSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type proj_re(proj_reSEXP);
+    Rcpp::traits::input_parameter< NumericMatrix >::type proj_im(proj_imSEXP);
+    Rcpp::traits::input_parameter< int >::type k_sig(k_sigSEXP);
+    Rcpp::traits::input_parameter< int >::type n_basis(n_basisSEXP);
+    Rcpp::traits::input_parameter< int >::type max_iter(max_iterSEXP);
+    Rcpp::traits::input_parameter< double >::type tol(tolSEXP);
+    Rcpp::traits::input_parameter< int >::type ncores(ncoresSEXP);
+    rcpp_result_gen = Rcpp::wrap(complex_ilrma_cpp(Y_re_arr, Y_im_arr, dims_in, proj_re, proj_im, k_sig, n_basis, max_iter, tol, ncores));
+    return rcpp_result_gen;
+END_RCPP
+}
 // complex_white_edges_cpp
 NumericVector complex_white_edges_cpp(int n, int p, int draws, int seed, int ncores);
 RcppExport SEXP _autoGMF_complex_white_edges_cpp(SEXP nSEXP, SEXP pSEXP, SEXP drawsSEXP, SEXP seedSEXP, SEXP ncoresSEXP) {
@@ -300,6 +320,7 @@ static const R_CallMethodDef CallEntries[] = {
     {"_autoGMF_complex_coordinate_sweep_cpp", (DL_FUNC) &_autoGMF_complex_coordinate_sweep_cpp, 13},
     {"_autoGMF_complex_nmf_mm_cpp", (DL_FUNC) &_autoGMF_complex_nmf_mm_cpp, 11},
     {"_autoGMF_complex_mnmf_em_cpp", (DL_FUNC) &_autoGMF_complex_mnmf_em_cpp, 8},
+    {"_autoGMF_complex_ilrma_cpp", (DL_FUNC) &_autoGMF_complex_ilrma_cpp, 10},
     {"_autoGMF_complex_white_edges_cpp", (DL_FUNC) &_autoGMF_complex_white_edges_cpp, 5},
     {"_autoGMF_coordinate_sweep", (DL_FUNC) &_autoGMF_coordinate_sweep, 22},
     {"_autoGMF_eval_loss_omp_cpp", (DL_FUNC) &_autoGMF_eval_loss_omp_cpp, 5},

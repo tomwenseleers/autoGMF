@@ -427,21 +427,22 @@ Single-matrix Poisson thinning & \code{confirm\_thinning()} & Confirmed terms & 
 Table~\ref{tab:glrm_harm} summarises these benchmarks: Student-$t$ matrix completion cuts missing-entry RMSE by \textbf{13.1$\times$} relative to Gaussian GMF under $8\%$ gross spikes ($0.159$ vs.\ $2.08$), ZINB recovers the true $40\%$ technical dropout rate accurately ($\widehat{\bar\pi}_0 = 0.39$) alongside held-out expression structure ($r = 0.8744$), mixed-type GLRM achieves $0.9764$ canonical correlation with the true 2-D latent space across five data modalities with missing entries, and simplex NMF satisfies exact row-stochasticity to machine precision ($2.2 \times 10^{-16}$).
 
 
-\subsection{Complex-Valued Modalities: Undersampled MRI, Unphased NMR, and Bioacoustic Bat Separation}\label{sec:app_complex}
+\subsection{Complex-Valued Modalities: Undersampled MRI, Unphased NMR, and Automatic-$k$ Cocktail-Party Audio Unmixing}\label{sec:app_complex}
 
-To validate native complex factorisation across imaging, spectroscopy, and bioacoustics, we benchmarked \pkg\ on three domain applications against real-valued competitors (Table~\ref{tab:complex_gmf}, Figure~\ref{fig:complex_gmf}):
+To validate native complex factorisation across imaging, spectroscopy, and multichannel audio source separation, we benchmarked \pkg\ on four domain applications against real-valued competitors (Table~\ref{tab:complex_gmf}, Figure~\ref{fig:complex_gmf}):
 \begin{enumerate}
   \item \textbf{Undersampled complex MRI $k$-space completion ($128\times 128$, $54\%$ missing phase-encode lines):} On a complex Shepp--Logan-inspired brain phantom carrying realistic spatial $B_0$ phase curvature and variable-density $k$-space undersampling \citep{lustig2007sparse}, CV-free \textbf{\pkg\ Complex Stagewise EM-SVD} ($\widehat k = 4$, $1.05$\,s) achieves \textbf{44.81\,dB PSNR} ($k$-space NRMSE $= \mathbf{0.0282}$, phase $r = 0.9994$), outperforming zero-filled IFFT ($39.36$\,dB), oracle-rank \code{softImpute} on split $\operatorname{Re}/\operatorname{Im}$ matrices ($39.45$\,dB, $+5.36$\,dB / $1.85\times$ lower $k$-space error), and separate real-split \pkg\ ($44.00$\,dB, NRMSE $0.0325$).
   \item \textbf{Raw unphased complex NMR FID metabolomics ($256 \times 40$, 4 metabolites with unknown phase shifts):} Combining complex frequency-domain spectra with nonnegative real sample concentrations (\code{nonnegative = c(FALSE, TRUE)}), \pkg\ automatically recovers the exact component count $\widehat k = 4/4$ in $0.08$\,s with metabolite concentration correlation \textbf{$r = 0.950$} (NRMSE $0.0266$; \textbf{4/4 confirmed} by split-sample complex \code{validate\_terms()}), dramatically outperforming magnitude-only \code{RcppML} NMF on $|Y|$ ($r = 0.636$, destroyed by destructive complex phase interference) and unphased real-part Semi-NMF ($r = 0.934$).
-  \item \textbf{Bioacoustic source separation of four overlapping European bat species ($f_s = 250$\,kHz, 4-microphone ultrasonic array):} We synthesised dense simultaneous echolocation mixtures of \emph{Nyctalus noctula} ($\sim 20$\,kHz qCF), \emph{Pipistrellus pipistrellus} ($45$\,kHz FM--qCF), \emph{Myotis daubentonii} ($86\to 34$\,kHz steep hyperbolic FM), and \emph{Rhinolophus ferrumequinum} ($82.5$\,kHz long CF--FM) recorded across a 4-microphone directional ultrasonic wildlife array, evaluating separated waveforms with exact optimal-permutation BSS-Eval metrics (SDR, SIR, SAR; \citealp{vincent2006performance}). Single-channel \code{complex\_nmf(loss = "kl")} matches \code{NNLM} KL-NMF on SAR ($2.89$\,dB) at faster runtime ($0.56$\,s vs.\ $0.78$\,s), while \textbf{4-microphone Multichannel Complex Spatial--Spectral IS-NMF (\code{complex\_nmf(S\_arr)})} exploits inter-microphone phase steering and isotropic sensor-noise modelling to lead \emph{every} metric: \textbf{Mean SDR $= +4.30$\,dB} (more than doubling the best competitor \code{NNLM} at $+2.14$\,dB, $+3.69$\,dB over 4-mic \code{rTensor} CP, $+5.30$\,dB over \code{RcppML}, and $+10.59$\,dB over 4-mic \code{fastICA}), \textbf{Mean SIR $= +21.37$\,dB}, and \textbf{Mean SAR $= +12.65$\,dB} (reaching $+23.68$\,dB SDR / $+45.42$\,dB SIR on \emph{N.\ noctula} and $+17.20$\,dB SDR / $+53.58$\,dB SIR on \emph{P.\ pipistrellus}).
+  \item \textbf{Automatic-$k$ 4-species European bat echolocation unmixing ($f_s = 250$\,kHz, 6-mic ultrasonic array):} On simultaneous overlapping echolocation mixtures of \emph{Nyctalus noctula} ($20$\,kHz qCF), \emph{Pipistrellus pipistrellus} ($45$\,kHz FM--qCF), \emph{Myotis daubentonii} ($86\to 34$\,kHz steep hyperbolic FM), and \emph{Rhinolophus ferrumequinum} ($82.5$\,kHz long CF--FM), \code{complex\_nmf(S\_arr, k = NULL)} combines exact $\beta=2$ Complex Wishart spatial-covariance eigenvalue screening ($q_{96}(\lambda_k/\lambda_M) = [68{,}885,\, 11{,}037,\, 83.1,\, 38.7 \mid 1.51,\, 1.00]$ vs.\ threshold $1.98$) with compiled OpenMP AuxIVA-warm-started ILRMA and frequency-invariant spatial-fingerprint harmonic merging. Without specifying $k$, \pkg\ automatically selects exact \textbf{$\widehat k = 4/4$ species in $1.10$\,s} and cleanly separates \emph{every} individual species (Figure~\ref{fig:complex_gmf}F1--F4): \textbf{Mean SDR $= +13.74$\,dB, Mean SIR $= +37.31$\,dB, Mean SAR $= +14.22$\,dB} (\emph{R.\ ferrumequinum} $+29.84$\,dB SDR / $+53.6$\,dB SIR, \emph{M.\ daubentonii} $+13.14$\,dB / $+67.3$\,dB, \emph{P.\ pipistrellus} $+9.14$\,dB / $+15.7$\,dB, and \emph{N.\ noctula} $+2.84$\,dB / $+12.6$\,dB).
+  \item \textbf{10-source overlapping cocktail-party unmixing ($f_s = 128$\,kHz, 12-mic 3D array, automatic $k$):} Stress-testing multichannel blind source separation at $K = 10$ simultaneous overlapping acoustic species (10 distinct FM, qCF, CF--FM, trill, and upsweep calls overlapping in both time and frequency across 12 microphones), exact $\beta=2$ Complex Wishart screening automatically infers \textbf{exact $\widehat k = 10/10$ sources in $3.58$\,s} ($q_{96}$ ratios $4.21\times 10^5$ down to $3.04$ vs.\ edge $2.67$, noise subspace $1.58,\, 1.00$). Even when competitors receive the \emph{oracle} count $k=10$, \textbf{\pkg\ Complex ILRMA (AUTO $k$)} dominates every metric (Table~\ref{tab:complex_gmf}C, Figure~\ref{fig:complex_gmf}G): \textbf{Mean SDR $= +1.16$\,dB} ($+13.05$ to $+19.93$\,dB ahead of \code{fastICA} at $-11.89$\,dB, 12-mic \code{rTensor} CP at $-13.71$\,dB, \code{RcppML} at $-15.73$\,dB, and \code{NNLM} at $-18.77$\,dB), \textbf{Mean SIR $= +26.84$\,dB} ($+28.34$ to $+36.46$\,dB higher; individual sources reaching $+15.55$\,dB SDR and $+65.03$\,dB SIR), and \textbf{Min SDR $= -6.94$\,dB} (zero collapsed sources vs.\ $-42.5$ to $-81.8$\,dB for all competitors).
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Native complex-valued benchmarks in \pkg: undersampled complex MRI $k$-space completion ($128\times 128$, 54\% missing), raw unphased complex NMR FID ($256\times 40$, 4 metabolites), and 4-species European bat echolocation separation ($f_s = 250$\,kHz, 4-mic array, BSS-Eval dB).}
+\caption{Native complex-valued benchmarks in \pkg: undersampled complex MRI $k$-space completion ($128\times 128$, 54\% missing), raw unphased complex NMR FID ($256\times 40$, 4 metabolites), and 10-source overlapping cocktail-party unmixing ($12$-mic array, automatic $\widehat k$ vs.\ oracle $k=10$ baselines, BSS-Eval dB).}
 \label{tab:complex_gmf}
 \scriptsize
-\setlength{\tabcolsep}{4.2pt}
+\setlength{\tabcolsep}{4.0pt}
 \begin{tabular}{@{}llrrrr@{}}
 \toprule
 \multicolumn{6}{@{}l}{\textbf{A.\;Complex MRI $k$-Space Completion ($128\times 128$, 54\% missing phase-encode lines)}} \\
@@ -461,16 +462,17 @@ Method & Selected $\widehat k$ & Conc.\ Corr.\ $r$ & Recon.\ NRMSE & Confirmed &
 \pkg\ $\operatorname{Re}(Y)$ Semi-NMF (unphased) & 4 & 0.934 & --- & --- & 0.11 \\
 \textbf{\pkg\ Complex Mixed-Mode (CV-free)} & \textbf{4 / 4} & \textbf{0.950} & \textbf{0.0266} & \textbf{4 / 4} & 0.08 \\
 \midrule
-\multicolumn{6}{@{}l}{\textbf{C.\;4-Species European Bat Echolocation Call Separation (250\,kHz, 4-Mic Ultrasonic Array)}} \\
+\multicolumn{6}{@{}l}{\textbf{C.\;Cocktail-Party Audio Unmixing (6-Mic 4-Bat \& 12-Mic 10-Source Arrays, Automatic $\widehat k$ vs.\ Oracle $k$)}} \\
 \midrule
-Method & Mean SDR (dB) & Mean SIR (dB) & Mean SAR (dB) & Peak Species SDR & Time (s) \\
+Method & $\widehat k$ & Mean SDR (dB) & Min SDR (dB) & Mean SIR (dB) & Time (s) \\
 \midrule
-\code{fastICA} (4-mic time-domain) & $-6.29$ & 0.82 & $-1.84$ & --- & 0.18 \\
-\code{RcppML} NMF (mono $|$STFT$|$) & $-1.00$ & 7.33 & 2.22 & 4.02 & 0.11 \\
-\code{rTensor} CP (4-mic $|$STFT$|$) & 0.61 & 8.89 & 3.16 & --- & 2.10 \\
-\code{NNLM} KL-NMF (mono $|$STFT$|$) & 2.14 & 21.10 & 2.89 & --- & 0.78 \\
-\pkg\ Complex KL-NMF (mono, SPA) & 1.76 & 11.00 & 2.89 & 7.10 (\emph{R.\ ferr.}) & 0.62 \\
-\textbf{\pkg\ Multichannel Complex IS-NMF (4-mic)} & \textbf{+4.30} & \textbf{+21.37} & \textbf{+12.65} & \textbf{+23.68} (\emph{N.\ noct.}) & 3.33 \\
+\textbf{\pkg\ Complex ILRMA (6-mic, 4 bats, AUTO $\widehat k$)} & \textbf{4 / 4} & \textbf{+13.74} & \textbf{+2.84} & \textbf{+37.31} & \textbf{1.10} \\
+\addlinespace[2pt]
+\code{fastICA} (12-mic 10-src, oracle $k=10$) & 10 & $-11.89$ & $-47.31$ & $-1.50$ & 0.86 \\
+\code{rTensor} CP (12-mic $|\text{STFT}|$, oracle $k=10$) & 10 & $-13.71$ & $-42.46$ & $-7.52$ & 4.13 \\
+\code{RcppML} NMF (mono $|\text{STFT}|$, oracle $k=10$) & 10 & $-15.73$ & $-45.38$ & $-8.11$ & 1.01 \\
+\code{NNLM} KL-NMF (mono $|\text{STFT}|$, oracle $k=10$) & 10 & $-18.77$ & $-81.82$ & $-9.62$ & 0.92 \\
+\textbf{\pkg\ Complex ILRMA (12-mic 10-src, AUTO $\widehat k$)} & \textbf{10 / 10} & \textbf{+1.16} & \textbf{$-$6.94} & \textbf{+26.84} & 3.58 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -478,6 +480,6 @@ Method & Mean SDR (dB) & Mean SIR (dB) & Mean SAR (dB) & Peak Species SDR & Time
 \begin{figure}[t]
   \centering
   \fig[0.98]{fig_complex_gmf.png}
-  \caption{Native complex-valued factorisation in \pkg. Top row (A--D): $128\times 128$ complex MRI $k$-space completion at 54\% undersampling---\pkg\ Complex EM-SVD ($44.8$\,dB) removes the aliasing stripes visible in zero-filled IFFT ($39.4$\,dB) and \code{softImpute} ($39.5$\,dB). Bottom row (E--H): overlapping 4-species European bat echolocation mixture ($250$\,kHz) separated by 4-microphone \code{complex\_nmf()} into clean species spectrograms (F--G), outperforming \code{fastICA}, \code{RcppML}, \code{rTensor}, and \code{NNLM} across BSS-Eval SDR, SIR, and SAR (H).}
+  \caption{Native complex-valued factorisation in \pkg. Top row (A--D): $128\times 128$ complex MRI $k$-space completion at 54\% undersampling---\pkg\ Complex EM-SVD ($44.8$\,dB) removes the aliasing stripes visible in zero-filled IFFT ($39.4$\,dB) and \code{softImpute} ($39.5$\,dB). Bottom row (E--G): 4-species European bat mixture ($250$\,kHz, E) automatically separated by \code{complex\_nmf(k = NULL)} into all four individual species ($\widehat k = 4/4$, Mean SDR $+13.74$\,dB, SIR $+37.31$\,dB; F1--F4), alongside the 10-source overlapping cocktail-party benchmark ($\widehat k = 10/10$ automatic, $+1.16$\,dB SDR / $+26.84$\,dB SIR vs.\ $-11.9$ to $-18.8$\,dB for oracle-$k$ \code{fastICA}, \code{RcppML}, \code{NNLM}, and \code{rTensor}; G).}
   \label{fig:complex_gmf}
 \end{figure}
